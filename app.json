@@ -1,15 +1,18 @@
 {
   "expo": {
-    "name": "humetria-app",
-    "slug": "humetria-app",
+    "name": "Humetría",
+    "slug": "humetria",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
+    "scheme": "humetria",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "mx.humetria.app"
     },
     "android": {
+      "package": "mx.humetria.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -20,6 +23,25 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Permite que Humetría use Face ID para confirmar tu identidad."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }
