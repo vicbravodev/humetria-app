@@ -16,7 +16,7 @@ export default function Welcome() {
       <BodyText muted>Elija cómo desea ingresar a su portal.</BodyText>
       <View style={styles.actions}>
         <PrimaryButton
-          title="Ingresar con mi enlace"
+          title="Tengo un código de invitación"
           onPress={() => {
             router.push("/link-entry");
           }}

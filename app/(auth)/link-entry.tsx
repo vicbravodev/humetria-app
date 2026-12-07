@@ -4,18 +4,13 @@ import { Image, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../../lib/api";
-import { previewInvitation, registerDevice } from "../../lib/auth";
+import { type OpenedInvitation, previewInvitation, registerDevice } from "../../lib/auth";
 import { BodyText } from "../../lib/components/BodyText";
 import { Label } from "../../lib/components/Label";
 import { PrimaryButton } from "../../lib/components/PrimaryButton";
 import { errorMessage } from "../../lib/error-messages";
-import { extractInvitationToken } from "../../lib/invitation-token";
+import { readInvitation } from "../../lib/invitation-token";
 import { fonts, MIN_TOUCH_TARGET, radius, spacing, useTheme } from "../../lib/tokens";
-import type { InvitationPreview } from "../../types/worker";
-
-interface PreviewedInvitation extends InvitationPreview {
-  token: string;
-}
 
 export default function LinkEntry() {
   const router = useRouter();
@@ -24,7 +19,7 @@ export default function LinkEntry() {
   const setSession = useSession((state) => state.setSession);
 
   const [input, setInput] = useState(params.token ?? "");
-  const [invitation, setInvitation] = useState<PreviewedInvitation | null>(null);
+  const [invitation, setInvitation] = useState<OpenedInvitation | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,11 +38,10 @@ export default function LinkEntry() {
   }
 
   async function preview() {
-    const token = extractInvitationToken(input);
-    setInvitation({ ...(await previewInvitation(token)), token });
+    setInvitation(await previewInvitation(readInvitation(input)));
   }
 
-  async function register({ token, challenge }: PreviewedInvitation) {
+  async function register({ token, challenge }: OpenedInvitation) {
     const { company, person, session } = await registerDevice(token, challenge);
     await setSession({ slug: company.slug, name: person.fullName, token: session.token });
     router.replace("/(worker)");
@@ -57,9 +51,14 @@ export default function LinkEntry() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {invitation === null ? (
         <>
-          <Label>Pegue el enlace de su invitación</Label>
+          <Label>Escriba el código de su invitación</Label>
+          <BodyText muted>
+            Viene en el correo de su empresa, o se lo da Recursos Humanos. También puede pegar el
+            enlace.
+          </BodyText>
           <TextInput
-            accessibilityLabel="Enlace de invitación"
+            accessibilityLabel="Código o enlace de invitación"
+            placeholder="K7Q4-MP2X"
             autoCapitalize="none"
             autoCorrect={false}
             editable={!loading}
