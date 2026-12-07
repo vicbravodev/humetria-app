@@ -37,7 +37,7 @@ const mockedFetch = jest.mocked(apiFetch);
 const mockedGenerate = jest.mocked(generateDeviceKey);
 const mockedSign = jest.mocked(signChallenge);
 
-const company = { slug: "acme", name: "Constructora Acme", logoUrl: null };
+const company = { slug: "acme", name: "Constructora Acme", logo: null };
 const person = { firstName: "María", fullName: "María López" };
 const session = { token: "s-1", idleMinutes: 30, expiresAt: "2026-12-07T20:00:00Z" };
 const preview = { company, challenge: "chal", challengeExpiresAt: "2026-12-07T18:00:00Z" };

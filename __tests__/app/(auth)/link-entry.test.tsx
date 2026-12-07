@@ -20,7 +20,7 @@ jest.mock("../../../lib/auth");
 const mockedPreview = jest.mocked(previewInvitation);
 const mockedRegister = jest.mocked(registerDevice);
 
-const company = { slug: "acme", name: "Constructora Acme", logoUrl: null };
+const company = { slug: "acme", name: "Constructora Acme", logo: null };
 const preview = {
   company,
   challenge: "chal",
@@ -86,7 +86,7 @@ describe("LinkEntry", () => {
   it("shows the company logo when there is one", async () => {
     mockedPreview.mockResolvedValue({
       ...preview,
-      company: { ...company, logoUrl: "https://cdn.test/logo.png" },
+      company: { ...company, logo: { url: "https://cdn.test/logo.png", width: 120, height: 32 } },
     });
     await render(<LinkEntry />);
 

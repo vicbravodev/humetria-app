@@ -21,7 +21,8 @@ export interface PendingItem {
 export interface Company {
   slug: string;
   name: string;
-  logoUrl?: string | null;
+  /** The company's logo with its size, or null: then the app looks like Humetría (contract §1, `company`). */
+  logo?: { url: string; width: number; height: number } | null;
 }
 
 export interface Person {

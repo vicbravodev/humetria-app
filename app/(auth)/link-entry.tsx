@@ -100,11 +100,11 @@ export default function LinkEntry() {
         </>
       ) : (
         <>
-          {invitation.company.logoUrl ? (
+          {invitation.company.logo ? (
             <Image
               accessibilityLabel={`Logotipo de ${invitation.company.name}`}
               resizeMode="contain"
-              source={{ uri: invitation.company.logoUrl }}
+              source={{ uri: invitation.company.logo.url }}
               style={styles.logo}
             />
           ) : null}
