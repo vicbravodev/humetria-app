@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { useSession } from "../../hooks/use-session";
@@ -40,6 +40,29 @@ export default function LinkEntry() {
   async function preview() {
     setInvitation(await previewInvitation(readInvitation(input)));
   }
+
+  // A link that opened the app brings its token: the invitation opens at once.
+  const linked = params.token;
+  useEffect(() => {
+    if (linked === undefined || linked === "") return;
+    let current = true;
+    setLoading(true);
+    previewInvitation({ token: linked })
+      .then(
+        (opened) => {
+          if (current) setInvitation(opened);
+        },
+        (caught: unknown) => {
+          if (current) setError(errorMessage(caught));
+        },
+      )
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [linked]);
 
   async function register({ token, challenge }: OpenedInvitation) {
     const { company, person, session } = await registerDevice(token, challenge);

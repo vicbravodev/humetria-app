@@ -95,11 +95,14 @@ describe("LinkEntry", () => {
     expect(await screen.findByLabelText("Logotipo de Constructora Acme")).toBeTruthy();
   });
 
-  it("fills the field with the token of a deep link", async () => {
+  it("opens the invitation of a link that opened the app, without asking anything", async () => {
     mockParams = { token: "from-link" };
+    mockedPreview.mockResolvedValue({ ...preview, token: "from-link" });
     await render(<LinkEntry />);
 
-    expect(screen.getByDisplayValue("from-link")).toBeTruthy();
+    expect(await screen.findByText("Registrar este teléfono")).toBeTruthy();
+    expect(mockedPreview).toHaveBeenCalledWith({ token: "from-link" });
+    expect(mockedPreview).toHaveBeenCalledTimes(1);
   });
 
   it("shows a loading state while previewing", async () => {

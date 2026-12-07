@@ -9,7 +9,10 @@
     "scheme": "humetria",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "mx.humetria.app"
+      "bundleIdentifier": "mx.humetria.app",
+      "associatedDomains": [
+        "applinks:humetria.com.mx"
+      ]
     },
     "android": {
       "package": "mx.humetria.app",
@@ -25,6 +28,28 @@
         "android.permission.USE_FINGERPRINT",
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "humetria.com.mx",
+              "pathPrefix": "/access/"
+            },
+            {
+              "scheme": "https",
+              "host": "humetria.com.mx",
+              "pathPattern": "/me/.*/link/.*"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {
