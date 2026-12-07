@@ -3,11 +3,14 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@tanstack/react-query": "^5.108.6",
     "expo": "~58.1.1",
     "expo-camera": "^58.0.14",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-linking": "~58.0.17",
     "expo-local-authentication": "^58.0.3",
     "expo-router": "^58.0.34",
@@ -46,7 +49,12 @@
     "types:check": "tsc --noEmit"
   },
   "jest": {
-    "preset": "jest-expo"
+    "preset": "jest-expo",
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@noble))",
+      "/node_modules/react-native-reanimated/plugin/",
+      "/node_modules/@react-native/babel-preset/"
+    ]
   },
   "private": true
 }

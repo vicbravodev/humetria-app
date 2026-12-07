@@ -1,5 +1,4 @@
 import { ApiError } from "./api";
-import { CryptoUnavailableError } from "./crypto";
 
 const BY_CODE: Partial<Record<string, string>> = {
   session_expired: "Su sesión terminó.",
@@ -15,9 +14,6 @@ const BY_STATUS: Partial<Record<number, string>> = {
 };
 
 export function errorMessage(error: unknown): string {
-  if (error instanceof CryptoUnavailableError) {
-    return "Esta versión de la app todavía no puede registrar su teléfono.";
-  }
   const known =
     error instanceof ApiError ? (BY_CODE[error.code] ?? BY_STATUS[error.status]) : undefined;
   return known ?? "Algo salió mal. Intente de nuevo.";

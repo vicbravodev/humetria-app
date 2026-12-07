@@ -1,3 +1,6 @@
+import { p256 } from "@noble/curves/nist.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { getRandomValues, randomUUID } from "expo-crypto";
 import { Platform } from "react-native";
 
 export type SignaturePrefix = "register:" | "session:";
@@ -6,15 +9,8 @@ export interface DeviceKey {
   deviceKeyId: string;
   /** SPKI DER, base64url. */
   publicKey: string;
-  /** PKCS8 DER, base64url. Only ever stored in SecureStore. */
+  /** Raw 32-byte P-256 scalar, base64url. Only ever stored in SecureStore. */
   privateKey: string;
-}
-
-export class CryptoUnavailableError extends Error {
-  constructor() {
-    super("WebCrypto is not available on this platform");
-    this.name = "CryptoUnavailableError";
-  }
 }
 
 // Web is only a development target: fixed values that no backend will accept.
@@ -25,56 +21,57 @@ const WEB_STUB_KEY: DeviceKey = {
 };
 const WEB_STUB_SIGNATURE = "A".repeat(86);
 
-const CURVE = { name: "ECDSA", namedCurve: "P-256" };
+// DER header of a SubjectPublicKeyInfo for an uncompressed P-256 point.
+const SPKI_HEADER = [
+  0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a,
+  0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00,
+];
 
-function webCryptoProvider(): Partial<Pick<Crypto, "subtle" | "randomUUID">> | undefined {
-  return globalThis.crypto;
-}
+// Bytes noble needs to derive an unbiased P-256 secret key.
+const SEED_LENGTH = 48;
 
-// Hermes ships no WebCrypto, so native needs a provider installed (see PR notes).
-function requireWebCrypto(): Pick<Crypto, "subtle" | "randomUUID"> {
-  const provider = webCryptoProvider();
-  const subtle = provider?.subtle;
-  const randomUUID = provider?.randomUUID?.bind(provider);
-  if (subtle === undefined || randomUUID === undefined) throw new CryptoUnavailableError();
-  return { subtle, randomUUID };
-}
-
-function toBase64Url(buffer: ArrayBuffer): string {
-  const binary = String.fromCharCode(...new Uint8Array(buffer));
+function toBase64Url(bytes: Uint8Array): string {
+  const binary = String.fromCharCode(...bytes);
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
+function fromBase64Url(value: string): Uint8Array {
   const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
-export async function generateDeviceKey(): Promise<DeviceKey> {
-  if (Platform.OS === "web") return WEB_STUB_KEY;
-
-  const { subtle, randomUUID } = requireWebCrypto();
-  const pair = await subtle.generateKey(CURVE, true, ["sign", "verify"]);
+function createKey(): DeviceKey {
+  // Hermes has no WebCrypto, so the entropy has to come from the native module.
+  const secretKey = p256.utils.randomSecretKey(getRandomValues(new Uint8Array(SEED_LENGTH)));
+  const point = p256.getPublicKey(secretKey, false);
   return {
     deviceKeyId: randomUUID(),
-    publicKey: toBase64Url(await subtle.exportKey("spki", pair.publicKey)),
-    privateKey: toBase64Url(await subtle.exportKey("pkcs8", pair.privateKey)),
+    publicKey: toBase64Url(Uint8Array.from([...SPKI_HEADER, ...point])),
+    privateKey: toBase64Url(secretKey),
   };
 }
 
-/** ECDSA SHA-256 over ASCII `prefix` + raw challenge bytes, as r‖s in base64url. */
-export async function signChallenge(
-  privateKey: string,
-  challengeBase64url: string,
-  prefix: SignaturePrefix,
-): Promise<string> {
-  if (Platform.OS === "web") return WEB_STUB_SIGNATURE;
-
-  const { subtle } = requireWebCrypto();
-  const key = await subtle.importKey("pkcs8", fromBase64Url(privateKey), CURVE, false, ["sign"]);
+function sign(privateKey: string, challengeBase64url: string, prefix: SignaturePrefix): string {
   const message = Uint8Array.from([
     ...Array.from(prefix, (char) => char.charCodeAt(0)),
     ...fromBase64Url(challengeBase64url),
   ]);
-  return toBase64Url(await subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, message));
+  const signature = p256.sign(sha256(message), fromBase64Url(privateKey), { prehash: false });
+  return toBase64Url(signature);
+}
+
+// Both are async so a native failure reaches the caller as a rejection.
+export function generateDeviceKey(): Promise<DeviceKey> {
+  if (Platform.OS === "web") return Promise.resolve(WEB_STUB_KEY);
+  return Promise.resolve().then(createKey);
+}
+
+/** ECDSA SHA-256 over ASCII `prefix` + raw challenge bytes, as r‖s in base64url. */
+export function signChallenge(
+  privateKey: string,
+  challengeBase64url: string,
+  prefix: SignaturePrefix,
+): Promise<string> {
+  if (Platform.OS === "web") return Promise.resolve(WEB_STUB_SIGNATURE);
+  return Promise.resolve().then(() => sign(privateKey, challengeBase64url, prefix));
 }

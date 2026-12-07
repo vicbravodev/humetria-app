@@ -1,20 +1,27 @@
 import { webcrypto } from "node:crypto";
 import { Platform } from "react-native";
 
-import { CryptoUnavailableError, generateDeviceKey, signChallenge } from "../../lib/crypto";
+// The native module does not exist in Jest: back it with Node's CSPRNG.
+jest.mock("expo-crypto", () => {
+  const node = jest.requireActual<typeof import("node:crypto")>("node:crypto");
+  return {
+    randomUUID: () => node.randomUUID(),
+    // Only getRandomValues: getRandomBytes falls back to Math.random in dev builds.
+    getRandomValues: (array: Uint8Array) => node.randomFillSync(array),
+  };
+});
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const originalOS = Platform.OS;
-const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
 
-function setCrypto(value: unknown) {
-  Object.defineProperty(globalThis, "crypto", { value, configurable: true });
-}
+// Hermes has no WebCrypto. noble probes for it while loading, so it has to be
+// gone before the module under test is required.
+Object.defineProperty(globalThis, "crypto", { value: undefined, configurable: true });
+const { generateDeviceKey, signChallenge } =
+  jest.requireActual<typeof import("../../lib/crypto")>("../../lib/crypto");
 
 afterEach(() => {
   Platform.OS = originalOS;
-  if (originalCrypto === undefined) Reflect.deleteProperty(globalThis, "crypto");
-  else Object.defineProperty(globalThis, "crypto", originalCrypto);
 });
 
 describe("crypto on web (stubs)", () => {
@@ -37,10 +44,9 @@ describe("crypto on web (stubs)", () => {
   });
 });
 
-describe("crypto on native with WebCrypto", () => {
+describe.each(["ios", "android"] as const)("crypto on %s", (os) => {
   beforeEach(() => {
-    Platform.OS = "ios";
-    setCrypto(webcrypto);
+    Platform.OS = os;
   });
 
   it("generates a uuid v4 and a P-256 SPKI DER public key in base64url", async () => {
@@ -50,8 +56,18 @@ describe("crypto on native with WebCrypto", () => {
     expect(key.publicKey).toMatch(/^[A-Za-z0-9_-]+$/);
     // SPKI DER for an uncompressed P-256 point is always 91 bytes.
     expect(Buffer.from(key.publicKey, "base64url")).toHaveLength(91);
+    expect(Buffer.from(key.privateKey, "base64url")).toHaveLength(32);
   });
 
+  it("generates a different key every time", async () => {
+    const first = await generateDeviceKey();
+    const second = await generateDeviceKey();
+
+    expect(second.privateKey).not.toBe(first.privateKey);
+    expect(second.deviceKeyId).not.toBe(first.deviceKeyId);
+  });
+
+  // Node's WebCrypto acts as an independent verifier, like the backend.
   it.each(["register:", "session:"] as const)(
     "signs '%s' followed by the raw challenge bytes as r‖s",
     async (prefix) => {
@@ -83,16 +99,4 @@ describe("crypto on native with WebCrypto", () => {
       expect(verified).toBe(true);
     },
   );
-});
-
-describe("crypto on native without WebCrypto", () => {
-  beforeEach(() => {
-    Platform.OS = "android";
-    setCrypto(undefined);
-  });
-
-  it("fails loudly instead of handing out stub keys", async () => {
-    await expect(generateDeviceKey()).rejects.toThrow(CryptoUnavailableError);
-    await expect(signChallenge("k", "AAAA", "session:")).rejects.toThrow(CryptoUnavailableError);
-  });
 });
