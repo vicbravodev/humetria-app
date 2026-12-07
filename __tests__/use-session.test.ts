@@ -1,13 +1,27 @@
-import { createMMKV } from "react-native-mmkv";
+import * as SecureStore from "expo-secure-store";
 
 import {
   SESSION_STORAGE_KEY,
   isWorkerSession,
   readStoredSession,
-  storage,
   useSession,
 } from "../hooks/use-session";
 import type { WorkerSession } from "../types/worker";
+
+jest.mock("expo-secure-store", () => {
+  const store = new Map<string, string>();
+  return {
+    getItemAsync: jest.fn((key: string) => Promise.resolve(store.get(key) ?? null)),
+    setItemAsync: jest.fn((key: string, value: string) => {
+      store.set(key, value);
+      return Promise.resolve();
+    }),
+    deleteItemAsync: jest.fn((key: string) => {
+      store.delete(key);
+      return Promise.resolve();
+    }),
+  };
+});
 
 const session: WorkerSession = {
   workerId: "w-1",
@@ -16,8 +30,9 @@ const session: WorkerSession = {
   token: "tok-123",
 };
 
-beforeEach(() => {
-  storage.clearAll();
+beforeEach(async () => {
+  await SecureStore.deleteItemAsync(SESSION_STORAGE_KEY);
+  jest.clearAllMocks();
   useSession.setState({ session: null });
 });
 
@@ -35,58 +50,61 @@ describe("isWorkerSession", () => {
 });
 
 describe("readStoredSession", () => {
-  it("returns null when nothing is stored", () => {
-    expect(readStoredSession()).toBeNull();
+  it("uses the worker_session key", () => {
+    expect(SESSION_STORAGE_KEY).toBe("worker_session");
   });
 
-  it("returns null for corrupt JSON", () => {
-    storage.set(SESSION_STORAGE_KEY, "{not json");
-    expect(readStoredSession()).toBeNull();
+  it("returns null when nothing is stored", async () => {
+    expect(await readStoredSession()).toBeNull();
   });
 
-  it("returns null for JSON that is not a session", () => {
-    storage.set(SESSION_STORAGE_KEY, JSON.stringify({ foo: "bar" }));
-    expect(readStoredSession()).toBeNull();
+  it("returns null for corrupt JSON", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, "{not json");
+    expect(await readStoredSession()).toBeNull();
   });
 
-  it("returns the stored session", () => {
-    storage.set(SESSION_STORAGE_KEY, JSON.stringify(session));
-    expect(readStoredSession()).toEqual(session);
+  it("returns null for JSON that is not a session", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify({ foo: "bar" }));
+    expect(await readStoredSession()).toBeNull();
+  });
+
+  it("returns the stored session", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify(session));
+    expect(await readStoredSession()).toEqual(session);
   });
 });
 
 describe("useSession", () => {
-  it("setSession stores the session in state and MMKV", () => {
-    useSession.getState().setSession(session);
+  it("setSession stores the session in state and SecureStore", async () => {
+    await useSession.getState().setSession(session);
 
     expect(useSession.getState().session).toEqual(session);
-    expect(readStoredSession()).toEqual(session);
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      "worker_session",
+      JSON.stringify(session),
+    );
   });
 
-  it("clearSession clears state and MMKV", () => {
-    useSession.getState().setSession(session);
-    useSession.getState().clearSession();
+  it("clearSession clears state and SecureStore", async () => {
+    await useSession.getState().setSession(session);
+    await useSession.getState().clearSession();
 
     expect(useSession.getState().session).toBeNull();
-    expect(readStoredSession()).toBeNull();
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith("worker_session");
+    expect(await readStoredSession()).toBeNull();
   });
 
-  it("loadFromStorage hydrates state from MMKV", () => {
-    storage.set(SESSION_STORAGE_KEY, JSON.stringify(session));
-    useSession.getState().loadFromStorage();
+  it("loadFromStorage hydrates state from SecureStore", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify(session));
+    await useSession.getState().loadFromStorage();
 
     expect(useSession.getState().session).toEqual(session);
   });
 
-  it("loadFromStorage leaves null when stored data is invalid", () => {
-    storage.set(SESSION_STORAGE_KEY, JSON.stringify({ foo: "bar" }));
-    useSession.getState().loadFromStorage();
+  it("loadFromStorage leaves null when stored data is invalid", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify({ foo: "bar" }));
+    await useSession.getState().loadFromStorage();
 
     expect(useSession.getState().session).toBeNull();
-  });
-
-  it("uses an MMKV instance", () => {
-    expect(storage).toBeDefined();
-    expect(typeof createMMKV).toBe("function");
   });
 });

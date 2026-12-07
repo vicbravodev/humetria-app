@@ -14,8 +14,6 @@
     "lucide-react-native": "^1.88.0",
     "react": "19.3.1",
     "react-native": "0.88.1",
-    "react-native-mmkv": "^4.3.2",
-    "react-native-nitro-modules": "^0.37.2",
     "react-native-safe-area-context": "^5.11.1",
     "react-native-svg": "^15.16.2",
     "zustand": "^5.1.0"
@@ -46,13 +44,7 @@
     "types:check": "tsc --noEmit"
   },
   "jest": {
-    "preset": "jest-expo",
-    "setupFiles": [
-      "<rootDir>/jest.setup.ts"
-    ],
-    "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|react-native-mmkv|react-native-nitro-modules|nitro-core)"
-    ]
+    "preset": "jest-expo"
   },
   "private": true
 }

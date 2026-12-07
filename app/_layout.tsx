@@ -12,8 +12,9 @@ export default function RootLayout() {
   const loadFromStorage = useSession((state) => state.loadFromStorage);
 
   useEffect(() => {
-    loadFromStorage();
-    setHydrated(true);
+    void loadFromStorage().then(() => {
+      setHydrated(true);
+    });
   }, [loadFromStorage]);
 
   if (!hydrated) return null;
