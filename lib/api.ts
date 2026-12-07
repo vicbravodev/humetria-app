@@ -6,7 +6,7 @@ export function resolveApiBaseUrl(configured: string | undefined): string {
 }
 
 // Configurable per environment with EXPO_PUBLIC_API_URL (Expo inlines it at build time).
-export const API_BASE_URL = resolveApiBaseUrl(process.env["EXPO_PUBLIC_API_URL"]);
+export const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL);
 
 export function apiUrl(path: string, baseUrl: string = API_BASE_URL): string {
   return `${baseUrl}${path}`;
