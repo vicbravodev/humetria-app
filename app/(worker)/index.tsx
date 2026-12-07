@@ -1,37 +1,45 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 
 import { useToday } from "../../hooks/use-today";
 import { ATTENDANCE_LABELS } from "../../lib/attendance";
+import { BodyText } from "../../lib/components/BodyText";
+import { Card } from "../../lib/components/Card";
+import { Label } from "../../lib/components/Label";
+import { fonts, spacing, useTheme } from "../../lib/tokens";
 
 export default function Home() {
   const { companyName, attendance, pending } = useToday();
+  const theme = useTheme();
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.greeting}>Bienvenido a {companyName}</Text>
+    <ScrollView
+      style={{ backgroundColor: theme.background }}
+      contentContainerStyle={styles.container}
+    >
+      <Text style={[styles.greeting, { color: theme.foreground }]}>
+        Bienvenido a {companyName}
+      </Text>
 
-      <View style={styles.card}>
-        <Text style={styles.cardLabel}>Asistencia de hoy</Text>
-        <Text style={styles.cardValue}>{ATTENDANCE_LABELS[attendance]}</Text>
-      </View>
+      <Card testID="attendance-card">
+        <Label>Asistencia de hoy</Label>
+        <Text style={[styles.cardValue, { color: theme.foreground }]}>
+          {ATTENDANCE_LABELS[attendance]}
+        </Text>
+      </Card>
 
-      <Text style={styles.sectionTitle}>Pendientes</Text>
+      <Text style={[styles.sectionTitle, { color: theme.foreground }]}>Pendientes</Text>
       {pending.map((item) => (
-        <View key={item.id} testID="pending-item" style={styles.pending}>
-          <Text style={styles.pendingText}>{item.title}</Text>
-        </View>
+        <Card key={item.id} testID="pending-item">
+          <BodyText>{item.title}</BodyText>
+        </Card>
       ))}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 24, gap: 16 },
-  greeting: { fontSize: 24, fontWeight: "700" },
-  card: { padding: 16, borderRadius: 12, backgroundColor: "#EFF6FF", gap: 4 },
-  cardLabel: { fontSize: 14, color: "#555" },
-  cardValue: { fontSize: 20, fontWeight: "600" },
-  sectionTitle: { fontSize: 18, fontWeight: "600", marginTop: 8 },
-  pending: { padding: 14, borderRadius: 10, borderWidth: 1, borderColor: "#ddd" },
-  pendingText: { fontSize: 16 },
+  container: { padding: spacing.lg, gap: spacing.md },
+  greeting: { fontSize: 24, fontFamily: fonts.bold },
+  cardValue: { fontSize: 20, fontFamily: fonts.semibold },
+  sectionTitle: { fontSize: 18, fontFamily: fonts.semibold, marginTop: spacing.sm },
 });
