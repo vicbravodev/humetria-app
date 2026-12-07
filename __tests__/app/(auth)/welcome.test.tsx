@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import Welcome from "../../../app/(auth)/welcome";
+import { colors } from "../../../lib/tokens";
 
 const mockPush = jest.fn();
 
@@ -13,6 +14,15 @@ beforeEach(() => {
 });
 
 describe("Welcome", () => {
+  it("shows the Humetría wordmark in jade on the background color", async () => {
+    await render(<Welcome />);
+
+    expect(screen.getByText("Humetría")).toHaveStyle({ color: colors.light.primary });
+    expect(screen.getByTestId("welcome-screen")).toHaveStyle({
+      backgroundColor: colors.light.background,
+    });
+  });
+
   it("shows both sign-in actions", async () => {
     await render(<Welcome />);
 
