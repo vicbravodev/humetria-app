@@ -68,7 +68,7 @@ describe.each(["ios", "android"] as const)("crypto on %s", (os) => {
   });
 
   // Node's WebCrypto acts as an independent verifier, like the backend.
-  it.each(["register:", "session:"] as const)(
+  it.each(["register:", "session:", "mark:", "sign:"] as const)(
     "signs '%s' followed by the raw challenge bytes as r‖s",
     async (prefix) => {
       const key = await generateDeviceKey();
