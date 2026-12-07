@@ -9,6 +9,36 @@ describe("app.json", () => {
   });
 });
 
+describe("the location", () => {
+  it("is asked only while marking, in «usted», and never in the background", () => {
+    expect(appConfig.expo.plugins).toContainEqual([
+      "expo-location",
+      {
+        locationWhenInUsePermission:
+          "Permite que Humetría tome su ubicación solo en el momento en que usted marca su asistencia.",
+        isIosBackgroundLocationEnabled: false,
+        isAndroidBackgroundLocationEnabled: false,
+      },
+    ]);
+    expect(appConfig.expo.android.permissions).toEqual(
+      expect.arrayContaining(["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]),
+    );
+    expect(appConfig.expo.android.permissions).not.toContain("android.permission.ACCESS_BACKGROUND_LOCATION");
+  });
+
+  it("asks for no microphone: the camera only reads the center's code", () => {
+    expect(appConfig.expo.android.permissions).not.toContain("android.permission.RECORD_AUDIO");
+    expect(appConfig.expo.plugins).toContainEqual([
+      "expo-camera",
+      {
+        cameraPermission: "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo.",
+        microphonePermission: false,
+        recordAudioAndroid: false,
+      },
+    ]);
+  });
+});
+
 describe("the invitation's links", () => {
   it("open the app on iOS from the site's domain", () => {
     expect(appConfig.expo.ios.associatedDomains).toEqual(["applinks:humetria.com.mx"]);

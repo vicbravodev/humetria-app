@@ -27,7 +27,8 @@
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT",
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
       ],
       "intentFilters": [
         {
@@ -67,7 +68,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo."
+          "cameraPermission": "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permite que Humetría tome su ubicación solo en el momento en que usted marca su asistencia.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
         }
       ]
     ],
