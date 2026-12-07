@@ -15,6 +15,7 @@
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-mmkv": "^4.3.2",
+    "react-native-nitro-modules": "^0.37.2",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
@@ -43,8 +44,9 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "setupFiles": ["<rootDir>/jest.setup.ts"],
     "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg)"
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|react-native-mmkv|react-native-nitro-modules|nitro-core)"
     ]
   },
   "private": true
