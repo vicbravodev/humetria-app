@@ -1,15 +1,10 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
 import { create } from "zustand";
 
+import { isRecord } from "../lib/guards";
+import { getItem, removeItem, setItem } from "../lib/storage";
 import type { WorkerSession } from "../types/worker";
 
 export const SESSION_STORAGE_KEY = "worker_session";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function isWorkerSession(value: unknown): value is WorkerSession {
   return (
@@ -19,21 +14,6 @@ export function isWorkerSession(value: unknown): value is WorkerSession {
     typeof value["name"] === "string" &&
     typeof value["token"] === "string"
   );
-}
-
-// expo-secure-store has no web implementation, so web falls back to AsyncStorage.
-function getItem(key: string): Promise<string | null> {
-  return Platform.OS === "web" ? AsyncStorage.getItem(key) : SecureStore.getItemAsync(key);
-}
-
-function setItem(key: string, value: string): Promise<void> {
-  return Platform.OS === "web"
-    ? AsyncStorage.setItem(key, value)
-    : SecureStore.setItemAsync(key, value);
-}
-
-function removeItem(key: string): Promise<void> {
-  return Platform.OS === "web" ? AsyncStorage.removeItem(key) : SecureStore.deleteItemAsync(key);
 }
 
 export async function readStoredSession(): Promise<WorkerSession | null> {

@@ -18,3 +18,38 @@ export interface PendingItem {
   title: string;
   kind: "document" | "vacation" | "other";
 }
+
+export interface Company {
+  slug: string;
+  name: string;
+  logoUrl?: string | null;
+}
+
+export interface Person {
+  firstName: string;
+  fullName: string;
+}
+
+export interface ApiSession {
+  token: string;
+  idleMinutes: number;
+  expiresAt: string;
+}
+
+export interface InvitationPreview {
+  company: Company;
+  challenge: string;
+  challengeExpiresAt: string;
+}
+
+export interface Registration {
+  company: Company;
+  person: Person;
+  deviceKeyId: string;
+  session: ApiSession;
+}
+
+export interface SignInResult {
+  session: ApiSession;
+  person: Person;
+}
