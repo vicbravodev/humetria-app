@@ -27,7 +27,6 @@
     "@types/react": "~19.3.0",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
-    "eas-cli": "^28.2.0",
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "jest": "^30.5.2",
