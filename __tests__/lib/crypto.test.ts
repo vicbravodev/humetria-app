@@ -1,0 +1,98 @@
+import { webcrypto } from "node:crypto";
+import { Platform } from "react-native";
+
+import { CryptoUnavailableError, generateDeviceKey, signChallenge } from "../../lib/crypto";
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const originalOS = Platform.OS;
+const originalCrypto = Object.getOwnPropertyDescriptor(globalThis, "crypto");
+
+function setCrypto(value: unknown) {
+  Object.defineProperty(globalThis, "crypto", { value, configurable: true });
+}
+
+afterEach(() => {
+  Platform.OS = originalOS;
+  if (originalCrypto === undefined) Reflect.deleteProperty(globalThis, "crypto");
+  else Object.defineProperty(globalThis, "crypto", originalCrypto);
+});
+
+describe("crypto on web (stubs)", () => {
+  beforeEach(() => {
+    Platform.OS = "web";
+  });
+
+  it("returns a uuid v4 and a non-empty public key", async () => {
+    const key = await generateDeviceKey();
+
+    expect(key.deviceKeyId).toMatch(UUID_V4);
+    expect(key.publicKey.length).toBeGreaterThan(0);
+    expect(key.privateKey.length).toBeGreaterThan(0);
+  });
+
+  it("returns a fixed 64-byte signature", async () => {
+    const signature = await signChallenge("stub", "AAAA", "session:");
+
+    expect(Buffer.from(signature, "base64url")).toHaveLength(64);
+  });
+});
+
+describe("crypto on native with WebCrypto", () => {
+  beforeEach(() => {
+    Platform.OS = "ios";
+    setCrypto(webcrypto);
+  });
+
+  it("generates a uuid v4 and a P-256 SPKI DER public key in base64url", async () => {
+    const key = await generateDeviceKey();
+
+    expect(key.deviceKeyId).toMatch(UUID_V4);
+    expect(key.publicKey).toMatch(/^[A-Za-z0-9_-]+$/);
+    // SPKI DER for an uncompressed P-256 point is always 91 bytes.
+    expect(Buffer.from(key.publicKey, "base64url")).toHaveLength(91);
+  });
+
+  it.each(["register:", "session:"] as const)(
+    "signs '%s' followed by the raw challenge bytes as r‖s",
+    async (prefix) => {
+      const key = await generateDeviceKey();
+      const challenge = Buffer.alloc(32, 0xfb);
+
+      const signature = await signChallenge(
+        key.privateKey,
+        challenge.toString("base64url"),
+        prefix,
+      );
+
+      const signatureBytes = Buffer.from(signature, "base64url");
+      expect(signatureBytes).toHaveLength(64);
+
+      const publicKey = await webcrypto.subtle.importKey(
+        "spki",
+        Buffer.from(key.publicKey, "base64url"),
+        { name: "ECDSA", namedCurve: "P-256" },
+        false,
+        ["verify"],
+      );
+      const verified = await webcrypto.subtle.verify(
+        { name: "ECDSA", hash: "SHA-256" },
+        publicKey,
+        signatureBytes,
+        Buffer.concat([Buffer.from(prefix, "ascii"), challenge]),
+      );
+      expect(verified).toBe(true);
+    },
+  );
+});
+
+describe("crypto on native without WebCrypto", () => {
+  beforeEach(() => {
+    Platform.OS = "android";
+    setCrypto(undefined);
+  });
+
+  it("fails loudly instead of handing out stub keys", async () => {
+    await expect(generateDeviceKey()).rejects.toThrow(CryptoUnavailableError);
+    await expect(signChallenge("k", "AAAA", "session:")).rejects.toThrow(CryptoUnavailableError);
+  });
+});
