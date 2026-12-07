@@ -38,7 +38,15 @@ __tests__/             tests (mirror de la estructura del código)
 
 ## Conexión al backend
 
-La app consume el backend Humetría (`../humetria/`) mediante su API REST. Las rutas del portal de la persona trabajadora viven bajo `/me/{slug}/` en el backend. Autenticación por passkey (WebAuthn) o enlace de un solo uso (OTP por correo).
+La app consume el backend Humetría (`../humetria/`) por su API JSON **`/api/worker/v1`** (no por las páginas `/me/{slug}/` del
+portal web, que son Inertia). El contrato manda y vive en el backend: `docs/api/*.md` (hoy `registro-e-inicio.md`). Un cambio
+de la API se hace primero allá, con su contrato, y la app lo sigue; nunca se inventa un campo aquí.
+
+- Registro: la persona abre la invitación de RH (el enlace o, cuando exista, su código corto), la app crea una llave P-256 del
+  teléfono y la registra firmando el reto. La llave privada vive solo en `expo-secure-store`.
+- Entrada: Face ID o huella desbloquea la llave, la app firma un reto y recibe un token de sesión (Sanctum, `Bearer`).
+- Base configurable con `EXPO_PUBLIC_API_URL` (siempre en la forma `process.env.EXPO_PUBLIC_API_URL`, que es la que Expo
+  sustituye al compilar).
 
 **Nunca** conectar directamente a la base de datos. Solo por HTTP al backend.
 
