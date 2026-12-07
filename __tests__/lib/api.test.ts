@@ -1,4 +1,11 @@
-import { apiUrl, DEFAULT_API_BASE_URL, resolveApiBaseUrl } from "../../lib/api";
+import {
+  API_BASE,
+  ApiError,
+  apiFetch,
+  apiUrl,
+  DEFAULT_API_BASE_URL,
+  resolveApiBaseUrl,
+} from "../../lib/api";
 
 describe("api", () => {
   it("defaults to the local Sail backend", () => {
@@ -15,5 +22,76 @@ describe("api", () => {
     expect(apiUrl("/api/worker/v1/me", "http://localhost")).toBe(
       "http://localhost/api/worker/v1/me",
     );
+  });
+});
+
+describe("apiFetch", () => {
+  let fetchSpy: jest.SpiedFunction<typeof fetch>;
+
+  function respond(status: number, body: string) {
+    fetchSpy.mockResolvedValue(new Response(body, { status }));
+  }
+
+  beforeEach(() => {
+    fetchSpy = jest.spyOn(globalThis, "fetch");
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  it("targets the worker API", () => {
+    expect(API_BASE).toBe("http://localhost/api/worker/v1");
+  });
+
+  it("sends Accept and X-App-Version and returns the parsed body", async () => {
+    respond(200, JSON.stringify({ ok: true }));
+
+    await expect(apiFetch("/ping")).resolves.toEqual({ ok: true });
+
+    expect(fetchSpy).toHaveBeenCalledWith("http://localhost/api/worker/v1/ping", {
+      method: "GET",
+      headers: { Accept: "application/json", "X-App-Version": "1.0.0" },
+      credentials: "omit",
+    });
+  });
+
+  it("sends a JSON body and a bearer token", async () => {
+    respond(201, "{}");
+
+    await apiFetch("/things", { method: "POST", body: { token: "abc" }, sessionToken: "s-1" });
+
+    expect(fetchSpy).toHaveBeenCalledWith("http://localhost/api/worker/v1/things", {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "X-App-Version": "1.0.0",
+        "Content-Type": "application/json",
+        Authorization: "Bearer s-1",
+      },
+      credentials: "omit",
+      body: JSON.stringify({ token: "abc" }),
+    });
+  });
+
+  it("throws ApiError with the code and status from the response", async () => {
+    respond(410, JSON.stringify({ code: "invitation_unusable" }));
+
+    const error: unknown = await apiFetch("/x").catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: "invitation_unusable", status: 410 });
+  });
+
+  it("throws ApiError even when the error body is not JSON", async () => {
+    respond(500, "<html>");
+
+    await expect(apiFetch("/x")).rejects.toMatchObject({ code: "unknown", status: 500 });
+  });
+
+  it("throws ApiError network_error when the request never arrives", async () => {
+    fetchSpy.mockRejectedValue(new TypeError("Network request failed"));
+
+    await expect(apiFetch("/x")).rejects.toMatchObject({ code: "network_error", status: 0 });
   });
 });

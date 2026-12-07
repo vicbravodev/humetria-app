@@ -11,3 +11,59 @@ export const API_BASE_URL = resolveApiBaseUrl(process.env["EXPO_PUBLIC_API_URL"]
 export function apiUrl(path: string, baseUrl: string = API_BASE_URL): string {
   return `${baseUrl}${path}`;
 }
+
+export const API_BASE = apiUrl("/api/worker/v1");
+export const APP_VERSION = "1.0.0";
+
+export class ApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(code: string, status: number) {
+    super(`API error ${String(status)}: ${code}`);
+    this.name = "ApiError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export interface ApiRequestOptions {
+  method?: "GET" | "POST";
+  body?: Record<string, unknown>;
+  sessionToken?: string;
+}
+
+function errorCode(body: unknown): string {
+  if (typeof body === "object" && body !== null && "code" in body && typeof body.code === "string") {
+    return body.code;
+  }
+  return "unknown";
+}
+
+// The body is `unknown` on purpose: callers validate the shape they expect.
+export async function apiFetch(path: string, options: ApiRequestOptions = {}): Promise<unknown> {
+  const { method = "GET", body, sessionToken } = options;
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "X-App-Version": APP_VERSION,
+  };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (sessionToken !== undefined) headers["Authorization"] = `Bearer ${sessionToken}`;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      // The contract uses no cookies.
+      credentials: "omit",
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch {
+    throw new ApiError("network_error", 0);
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(errorCode(payload), response.status);
+  return payload;
+}
