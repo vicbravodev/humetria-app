@@ -1,4 +1,6 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 
 import {
   SESSION_STORAGE_KEY,
@@ -20,6 +22,24 @@ jest.mock("expo-secure-store", () => {
       store.delete(key);
       return Promise.resolve();
     }),
+  };
+});
+
+jest.mock("@react-native-async-storage/async-storage", () => {
+  const store = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItem: jest.fn((key: string) => Promise.resolve(store.get(key) ?? null)),
+      setItem: jest.fn((key: string, value: string) => {
+        store.set(key, value);
+        return Promise.resolve();
+      }),
+      removeItem: jest.fn((key: string) => {
+        store.delete(key);
+        return Promise.resolve();
+      }),
+    },
   };
 });
 
@@ -106,5 +126,46 @@ describe("useSession", () => {
     await useSession.getState().loadFromStorage();
 
     expect(useSession.getState().session).toBeNull();
+  });
+});
+
+describe("useSession on web", () => {
+  const originalOS = Platform.OS;
+
+  beforeEach(async () => {
+    Platform.OS = "web";
+    await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    Platform.OS = originalOS;
+  });
+
+  it("setSession stores in AsyncStorage and not in SecureStore", async () => {
+    await useSession.getState().setSession(session);
+
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      "worker_session",
+      JSON.stringify(session),
+    );
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  });
+
+  it("loadFromStorage hydrates from AsyncStorage", async () => {
+    await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    await useSession.getState().loadFromStorage();
+
+    expect(useSession.getState().session).toEqual(session);
+    expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+  });
+
+  it("clearSession removes from AsyncStorage", async () => {
+    await useSession.getState().setSession(session);
+    await useSession.getState().clearSession();
+
+    expect(AsyncStorage.removeItem).toHaveBeenCalledWith("worker_session");
+    expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+    expect(await readStoredSession()).toBeNull();
   });
 });

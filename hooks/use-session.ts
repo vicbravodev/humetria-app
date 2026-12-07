@@ -1,4 +1,6 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { create } from "zustand";
 
 import type { WorkerSession } from "../types/worker";
@@ -19,8 +21,23 @@ export function isWorkerSession(value: unknown): value is WorkerSession {
   );
 }
 
+// expo-secure-store has no web implementation, so web falls back to AsyncStorage.
+function getItem(key: string): Promise<string | null> {
+  return Platform.OS === "web" ? AsyncStorage.getItem(key) : SecureStore.getItemAsync(key);
+}
+
+function setItem(key: string, value: string): Promise<void> {
+  return Platform.OS === "web"
+    ? AsyncStorage.setItem(key, value)
+    : SecureStore.setItemAsync(key, value);
+}
+
+function removeItem(key: string): Promise<void> {
+  return Platform.OS === "web" ? AsyncStorage.removeItem(key) : SecureStore.deleteItemAsync(key);
+}
+
 export async function readStoredSession(): Promise<WorkerSession | null> {
-  const raw = await SecureStore.getItemAsync(SESSION_STORAGE_KEY);
+  const raw = await getItem(SESSION_STORAGE_KEY);
   if (raw === null) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -40,11 +57,11 @@ interface SessionState {
 export const useSession = create<SessionState>((set) => ({
   session: null,
   setSession: async (session) => {
-    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify(session));
+    await setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
     set({ session });
   },
   clearSession: async () => {
-    await SecureStore.deleteItemAsync(SESSION_STORAGE_KEY);
+    await removeItem(SESSION_STORAGE_KEY);
     set({ session: null });
   },
   loadFromStorage: async () => {
