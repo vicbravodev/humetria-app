@@ -9,7 +9,6 @@ export const SESSION_STORAGE_KEY = "worker_session";
 export function isWorkerSession(value: unknown): value is WorkerSession {
   return (
     isRecord(value) &&
-    typeof value["workerId"] === "string" &&
     typeof value["slug"] === "string" &&
     typeof value["name"] === "string" &&
     typeof value["token"] === "string"

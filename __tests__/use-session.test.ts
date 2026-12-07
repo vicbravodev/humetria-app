@@ -44,7 +44,6 @@ jest.mock("@react-native-async-storage/async-storage", () => {
 });
 
 const session: WorkerSession = {
-  workerId: "w-1",
   slug: "acme",
   name: "María López",
   token: "tok-123",

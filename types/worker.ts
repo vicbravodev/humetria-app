@@ -1,5 +1,4 @@
 export interface WorkerSession {
-  workerId: string;
   slug: string;
   name: string;
   token: string;
