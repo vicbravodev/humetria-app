@@ -48,6 +48,24 @@ export interface Registration {
   session: ApiSession;
 }
 
+export type NextMark = "start" | "break_start" | "break_end" | "end";
+
+export interface HomeSection {
+  key: string;
+  label: string;
+  description: string;
+  pending?: unknown;
+  externalUrl?: unknown;
+}
+
+// Only the fields the app reads from GET /companies/{slug}/home.
+export interface HomeData {
+  company: { name: string };
+  person: { firstName: string };
+  day: { marks: unknown[]; next: NextMark[] } | null;
+  sections: HomeSection[];
+}
+
 export interface SignInResult {
   session: ApiSession;
   person: Person;
