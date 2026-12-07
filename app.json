@@ -36,7 +36,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Permite que Humetría use Face ID para confirmar tu identidad."
+          "faceIDPermission": "Permite que Humetría use Face ID para confirmar su identidad."
         }
       ],
       [
