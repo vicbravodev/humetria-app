@@ -8,6 +8,7 @@ import {
   readStoredSession,
   useSession,
 } from "../hooks/use-session";
+import { useBrand } from "../hooks/use-brand";
 import type { WorkerSession } from "../types/worker";
 
 jest.mock("expo-secure-store", () => {
@@ -111,6 +112,14 @@ describe("useSession", () => {
     expect(useSession.getState().session).toBeNull();
     expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith("worker_session");
     expect(await readStoredSession()).toBeNull();
+  });
+
+  it("clearSession leaves the company's look: the next person may be of another company", async () => {
+    useBrand.setState({ company: { name: "Alba", initials: "A", logo: null, logoDark: null, colors: null }, colors: null });
+    await useSession.getState().setSession(session);
+    await useSession.getState().clearSession();
+
+    expect(useBrand.getState().company).toBeNull();
   });
 
   it("loadFromStorage hydrates state from SecureStore", async () => {

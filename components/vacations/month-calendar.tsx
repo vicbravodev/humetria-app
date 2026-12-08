@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   arrows: { flexDirection: "row" },
   arrow: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
   week: { flexDirection: "row" },
-  letter: { flex: 1, textAlign: "center", fontSize: 12, fontFamily: fonts.semibold },
+  letter: { flex: 1, textAlign: "center", fontSize: 13, fontFamily: fonts.semibold },
   day: { flex: 1, height: MIN_TOUCH_TARGET, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   number: { fontSize: 16 },
   dot: { position: "absolute", bottom: 5, width: 4, height: 4, borderRadius: 999 },

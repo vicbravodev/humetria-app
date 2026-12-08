@@ -25,6 +25,7 @@ export const ICONS = {
   clock: { ios: "clock", android: "schedule" },
   cup: { ios: "cup.and.saucer", android: "restaurant" },
   check: { ios: "checkmark.circle", android: "check_circle" },
+  done: { ios: "checkmark", android: "check" },
   pin: { ios: "mappin.and.ellipse", android: "location_on" },
   key: { ios: "key", android: "key" },
   qr: { ios: "qrcode.viewfinder", android: "qr_code_scanner" },
@@ -38,4 +39,6 @@ export const ICONS = {
   bell: { ios: "bell", android: "notifications" },
   share: { ios: "square.and.arrow.up", android: "share" },
   lock: { ios: "lock.fill", android: "lock" },
+  faceid: { ios: "faceid", android: "fingerprint" },
+  offline: { ios: "wifi.slash", android: "wifi_off" },
 } as const satisfies Record<string, IconName>;

@@ -17,7 +17,7 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+jest.mock("expo-router", () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
 jest.mock("../../../lib/api", () => ({
   ...jest.requireActual<typeof import("../../../lib/api")>("../../../lib/api"),
   apiFetch: jest.fn(),
@@ -41,7 +41,7 @@ function mark(seq: number, state: QueuedMark["state"], reason: string | null = n
 
 const HOME = {
   now: "2026-12-07T18:12:00Z",
-  company: { slug: "alba", name: "Alba del Bajío" },
+  company: { slug: "alba", name: "Alba del Bajío", initials: "AB", logo: null, logoDark: null, colors: null },
   person: { firstName: "Ximena", fullName: "Ximena Chávez" },
   day: null,
   sections: [],
@@ -67,13 +67,12 @@ beforeEach(() => {
 });
 
 describe("Inicio and the marks without a connection", () => {
-  it("lists the marks that wait to be sent, with their hour", async () => {
-    useOffline.setState({ marks: [mark(1, "queued")] });
+  it("says on the band that marks wait to be sent, and keeps them out of the list of refused ones", async () => {
+    useOffline.setState({ marks: [mark(1, "queued"), mark(4, "queued")] });
     await renderHome();
 
-    expect(await screen.findByText("1 marca sin enviar")).toBeTruthy();
-    expect(screen.getByText("Entrada · 9:02")).toBeTruthy();
-    expect(screen.getByText("Guardada en el teléfono. Se enviará sola.")).toBeTruthy();
+    expect(await screen.findByText("Sin señal: 2 marcas se envían solas")).toBeTruthy();
+    expect(screen.queryByText("Marcas no aceptadas")).toBeNull();
   });
 
   it("says why a mark was not accepted and lets the person set it aside", async () => {

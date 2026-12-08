@@ -188,3 +188,11 @@ export function dayLine(day: WeekDay): string {
   if (day.restDay) return "Descanso";
   return day.uncovered ? "Sin marcas" : "—";
 }
+
+/**
+ * Semana opens on the week that ended, the one to confirm; when it has no marks at all (nothing to agree with), on the
+ * next one instead: this week, where today's marks are. It stays one tap back. Null: stay.
+ */
+export function openingWeek(week: Week): string | null {
+  return week.days.every((day) => day.marks.length === 0) ? week.next : null;
+}
