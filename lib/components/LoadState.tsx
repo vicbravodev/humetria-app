@@ -7,7 +7,8 @@ import { forgetDevice } from "../auth";
 import { errorMessage } from "../error-messages";
 import { fonts, useTheme } from "../tokens";
 import { Button } from "./Button";
-import { Pulse } from "./Motion";
+import { Icon, ICONS } from "./Icon";
+import { Enter, Pulse } from "./Motion";
 
 interface LoadStateProps {
   error: unknown;
@@ -59,7 +60,15 @@ export function LoadState({ error, onRetry, onBack, absent }: LoadStateProps) {
 
   return (
     <View style={[styles.page, styles.center, { backgroundColor: theme.background }]}>
-      {missing ? (
+      {unauthorized ? (
+        <Enter index={0} style={styles.words}>
+          <View style={[styles.seal, { backgroundColor: theme.secondaryContainer }]}>
+            <Icon name={ICONS.lock} color={theme.onSecondaryContainer} size={26} />
+          </View>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>Su sesión terminó</Text>
+          <Text style={[styles.detail, { color: theme.mutedForeground }]}>Por seguridad, vuelva a entrar con su llave. Sus marcas siguen guardadas.</Text>
+        </Enter>
+      ) : missing ? (
         <View style={styles.words}>
           <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>{absent.title}</Text>
           <Text style={[styles.detail, { color: theme.mutedForeground }]}>{absent.detail}</Text>
@@ -84,7 +93,8 @@ const styles = StyleSheet.create({
   skeleton: { gap: 12 },
   line: { borderRadius: 8 },
   card: { borderRadius: 26, padding: 20, gap: 14, marginTop: 8 },
-  words: { gap: 6, marginBottom: 8 },
+  words: { gap: 6, marginBottom: 8, alignItems: "center" },
+  seal: { width: 64, height: 64, borderRadius: 999, alignItems: "center", justifyContent: "center", marginBottom: 10 },
   title: { fontSize: 22, fontFamily: fonts.semibold, textAlign: "center" },
   detail: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular, textAlign: "center" },
 });

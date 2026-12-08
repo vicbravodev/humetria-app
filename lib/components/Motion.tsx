@@ -19,7 +19,12 @@ export function FocusFade({ children, style, rise = true }: { children: ReactNod
     }, [shown]),
   );
   const animated = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: reduced ? 0 : (1 - shown.value) * 8 }] }));
-  return <Animated.View style={[styles.fill, style, animated]}>{children}</Animated.View>;
+  // On Android a fading page is drawn once to a texture, not redrawn per frame: smooth on a modest phone too.
+  return (
+    <Animated.View renderToHardwareTextureAndroid style={[styles.fill, style, animated]}>
+      {children}
+    </Animated.View>
+  );
 }
 
 /** A row or a card of a list, entering after the ones before it. */
@@ -49,7 +54,11 @@ export function Pulse({ children, style }: { children: ReactNode; style?: StyleP
     level.value = withRepeat(withTiming(0.45, { duration: 800, easing: EASE_OUT, reduceMotion: ReduceMotion.System }), -1, true);
   }, [level]);
   const animated = useAnimatedStyle(() => ({ opacity: level.value }));
-  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
+  return (
+    <Animated.View renderToHardwareTextureAndroid style={[style, animated]}>
+      {children}
+    </Animated.View>
+  );
 }
 
 /** A pressed control sinks a little and comes back: the touch is felt before anything else happens. */

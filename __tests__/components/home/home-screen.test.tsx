@@ -286,6 +286,9 @@ describe("Hoy", () => {
     mockedFetch.mockRejectedValue(new ApiError("session_expired", 401));
     await renderHome();
 
+    // Said calmly, with why and what is kept: the marks already sent stay.
+    expect(await screen.findByText("Su sesión terminó")).toBeTruthy();
+    expect(screen.getByText("Por seguridad, vuelva a entrar con su llave. Sus marcas siguen guardadas.")).toBeTruthy();
     await fireEvent.press(await screen.findByText("Volver a entrar"));
 
     await waitFor(() => {
