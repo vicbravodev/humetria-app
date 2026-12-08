@@ -56,6 +56,11 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
         router.back();
         return;
       }
+      if (error instanceof ApiError && error.code === "network_error") {
+        // Without a connection the mark is kept in the phone, signed, and goes on its own later (jornada §4).
+        router.replace({ pathname: "/mark-offline", params: { type, ...(qr === null ? {} : { qr }) } });
+        return;
+      }
       void notificationAsync(NotificationFeedbackType.Error);
       setPhase({ kind: "refused", message: errorMessage(error) });
     }

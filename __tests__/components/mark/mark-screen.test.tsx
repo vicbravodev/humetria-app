@@ -172,6 +172,26 @@ describe("Marcar", () => {
     expect(router.replace).toHaveBeenCalledWith("/week");
   });
 
+  it("keeps the mark in the phone when the connection fails while marking, with the code already read", async () => {
+    jest.mocked(takeMark).mockRejectedValue(new ApiError("network_error", 0));
+    await renderMark("start");
+    await fireEvent.press(await screen.findByText("Cámara"));
+
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith({ pathname: "/mark-offline", params: { type: "start", qr: "CODE1" } });
+    });
+  });
+
+  // Inicio's own retries (1 s, then 2 s) go first.
+  it("goes to marking without a connection when the screen cannot load", async () => {
+    jest.mocked(apiFetch).mockRejectedValue(new ApiError("network_error", 0));
+    await renderMark("end");
+
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith({ pathname: "/mark-offline", params: { type: "end" } });
+    }, { timeout: 5000 });
+  });
+
   it("says why a mark was refused", async () => {
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     jest.mocked(takeMark).mockResolvedValue({ ok: false, reason: "outside_zone", next: ["start"], agreement: null, center: null });

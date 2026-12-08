@@ -7,6 +7,7 @@ import { useHome } from "../../hooks/use-home";
 import { useMarkFlow } from "../../hooks/use-mark-flow";
 import { usePunch } from "../../hooks/use-punch";
 import { useSession } from "../../hooks/use-session";
+import { ApiError } from "../../lib/api";
 import { LoadState } from "../../lib/components/LoadState";
 import { beforeMarking, type Confirmation } from "../../lib/mark-confirm";
 import type { PunchScreen } from "../../lib/punch";
@@ -90,9 +91,12 @@ export default function MarkScreen() {
   const punch = usePunch(session);
   const home = useHome(session);
 
+  const unreachable = [punch.error, home.error].some((error) => error instanceof ApiError && error.code === "network_error");
+
   useEffect(() => {
     if (type === null) router.back();
-  }, [type]);
+    else if (unreachable) router.replace({ pathname: "/mark-offline", params: { type } });
+  }, [type, unreachable]);
 
   if (type === null || session === null) return null;
   if (punch.data === undefined || home.data === undefined) {
