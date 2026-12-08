@@ -31,12 +31,10 @@ export function CodeStep({ value, loading, problem, onChange, onContinue, onBack
     >
       <Pressable accessible={false} onPress={() => input.current?.focus()} style={[styles.card, { backgroundColor: theme.card }]}>
         <View accessible={false} style={styles.boxes}>
-          {slots.map((letter, index) => (
-            <View key={index} style={styles.slot}>
-              {index === 4 ? <Text style={[styles.dash, { color: theme.mutedForeground }]}>–</Text> : null}
-              <Text testID="code-box" style={[styles.box, { borderColor: theme.border, backgroundColor: theme.background, color: theme.foreground }]}>{letter}</Text>
-            </View>
-          ))}
+          {slots.flatMap((letter, index) => [
+            ...(index === 4 ? [<Text key="dash" style={[styles.dash, { color: theme.mutedForeground }]}>–</Text>] : []),
+            <Text key={index} testID="code-box" style={[styles.box, { borderColor: theme.border, backgroundColor: theme.background, color: theme.foreground }]}>{letter}</Text>,
+          ])}
         </View>
         <TextInput
           ref={input}
@@ -64,10 +62,10 @@ export function CodeStep({ value, loading, problem, onChange, onContinue, onBack
 
 const styles = StyleSheet.create({
   card: { borderRadius: 26, padding: 18, gap: 14 },
-  boxes: { flexDirection: "row", justifyContent: "center", gap: 6 },
-  slot: { flexDirection: "row", alignItems: "center", gap: 6 },
-  box: { width: 34, height: 50, borderRadius: 14, borderWidth: 1, textAlign: "center", lineHeight: 48, fontSize: 22, fontFamily: fonts.semibold, overflow: "hidden" },
-  dash: { fontSize: 22 },
+  // Eight boxes and the dash share the card's width: on a narrow phone they shrink instead of leaving the card.
+  boxes: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 5 },
+  box: { flex: 1, maxWidth: 34, height: 50, borderRadius: 14, borderWidth: 1, textAlign: "center", lineHeight: 48, fontSize: 22, fontFamily: fonts.semibold, overflow: "hidden" },
+  dash: { fontSize: 22, flexShrink: 0 },
   hidden: { position: "absolute", width: 1, height: 1, opacity: 0 },
   once: { textAlign: "center", fontSize: 14, fontFamily: fonts.regular },
 });
