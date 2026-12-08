@@ -26,6 +26,7 @@ describe("the location", () => {
           "Solo si usted activa «Recordarme marcar al llegar»: Humetría le avisa al llegar a su centro. Su ubicación no sale del teléfono por esto.",
         isIosBackgroundLocationEnabled: false,
         isAndroidBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: false,
       },
     ]);
     expect(appConfig.expo.android.permissions).toEqual(
@@ -106,5 +107,21 @@ describe("the splash screen", () => {
         dark: { image: "./assets/splash-icon.png", backgroundColor: "#0B1211" },
       },
     ]);
+  });
+});
+
+describe("the Android permissions Google Play reviews", () => {
+  // The reminder on arrival watches circles (geofencing): it needs no foreground service, and Play asks a declaration
+  // with a video for every FOREGROUND_SERVICE_* the app holds.
+  it("holds no location foreground service: the reminder on arrival only watches circles", () => {
+    const location = appConfig.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-location");
+    expect(location).toEqual(["expo-location", expect.objectContaining({ isAndroidForegroundServiceEnabled: false })]);
+    expect(appConfig.expo.android.blockedPermissions).toEqual(
+      expect.arrayContaining(["android.permission.FOREGROUND_SERVICE_LOCATION"]),
+    );
+  });
+
+  it("never draws over other apps: the system's template asks for it and Humetría does not use it", () => {
+    expect(appConfig.expo.android.blockedPermissions).toEqual(expect.arrayContaining(["android.permission.SYSTEM_ALERT_WINDOW"]));
   });
 });
