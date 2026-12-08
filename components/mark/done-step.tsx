@@ -61,8 +61,8 @@ export function DoneStep({ result, center, position, zones, onDone, onWeek }: Do
             <Icon name={ICONS.check} color={theme.primaryForeground} size={24} />
           </View>
           <View style={styles.headText}>
-            <Text accessibilityRole="header" style={[styles.title, { color: theme.primary }]}>{doneTitle(last.type)}</Text>
-            <Text style={[styles.date, { color: theme.mutedForeground }]}>{date}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { color: theme.primary }]}>{doneTitle(last.type)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.date, { color: theme.mutedForeground }]}>{date}</Text>
           </View>
           <Text style={[styles.time, { color: theme.foreground }]}>{last.time.replace(/^0(\d)/, "$1")}</Text>
         </View>
