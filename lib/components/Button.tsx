@@ -1,6 +1,7 @@
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
 
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../tokens";
+import { Icon, type IconName } from "./Icon";
 
 export type ButtonKind = "prominent" | "secondary" | "plain";
 
@@ -10,13 +11,15 @@ interface ButtonProps {
   kind?: ButtonKind;
   disabled?: boolean;
   danger?: boolean;
+  /** A symbol before the words, for a step that is a thing to do with the phone (scan). */
+  icon?: IconName;
 }
 
 /**
  * The platform's buttons: a full capsule for the main step (iOS prominent, Material filled), a tinted one beside it
  * (glass / tonal) and plain text for the small step.
  */
-export function Button({ title, onPress, kind = "prominent", disabled = false, danger = false }: ButtonProps) {
+export function Button({ title, onPress, kind = "prominent", disabled = false, danger = false, icon }: ButtonProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
   const background = { prominent: theme.primary, secondary: android ? theme.secondaryContainer : theme.accent, plain: "transparent" }[kind];
@@ -32,13 +35,14 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
       android_ripple={{ color: theme.separator, borderless: false }}
       style={({ pressed }) => [styles.button, { minHeight: height, backgroundColor: background }, (pressed || disabled) && styles.dim]}
     >
+      {icon === undefined ? null : <Icon name={icon} color={foreground} size={20} />}
       <Text style={[styles.text, { color: foreground, fontFamily: kind === "plain" ? fonts.medium : fonts.semibold }]}>{title}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { borderRadius: 999, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  button: { borderRadius: 999, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
   dim: { opacity: 0.6 },
   text: { fontSize: 17 },
 });

@@ -28,4 +28,5 @@ export const ICONS = {
   pin: { ios: "mappin.and.ellipse", android: "location_on" },
   key: { ios: "key", android: "key" },
   qr: { ios: "qrcode.viewfinder", android: "qr_code_scanner" },
+  shield: { ios: "checkmark.shield", android: "verified_user" },
 } as const satisfies Record<string, IconName>;

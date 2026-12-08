@@ -1,48 +1,62 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import Welcome from "../../../app/(auth)/welcome";
-import { colors } from "../../../lib/tokens";
+import { readDevice } from "../../../lib/auth";
 
 const mockPush = jest.fn();
+const mockReplace = jest.fn();
 
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }));
+jest.mock("@react-native-async-storage/async-storage", () =>
+  jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
+jest.mock("../../../lib/auth");
+
+const mockedRead = jest.mocked(readDevice);
 
 beforeEach(() => {
-  mockPush.mockClear();
+  jest.clearAllMocks();
+  mockedRead.mockResolvedValue(null);
 });
 
 describe("Welcome", () => {
-  it("shows the Humetría wordmark in jade on the background color", async () => {
+  it("shows the Humetría logo and what the app is for", async () => {
     await render(<Welcome />);
 
-    expect(screen.getByText("Humetría")).toHaveStyle({ color: colors.light.primary });
-    expect(screen.getByTestId("welcome-screen")).toHaveStyle({
-      backgroundColor: colors.light.background,
-    });
+    expect(screen.getByLabelText("humetría")).toBeTruthy();
+    expect(screen.getByText("Marque su asistencia, vea su semana y firme sus documentos desde su teléfono.")).toBeTruthy();
   });
 
-  it("shows both sign-in actions", async () => {
+  it("scans the invitation as the main step", async () => {
     await render(<Welcome />);
 
-    expect(screen.getByText("Tengo un código de invitación")).toBeTruthy();
-    expect(screen.getByText("Usar Face ID o huella digital")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Escanear mi invitación" }));
+
+    expect(mockPush).toHaveBeenCalledWith("/scan-invitation");
   });
 
-  it("navigates to link entry", async () => {
+  it("takes the code of 8 letters as the other way", async () => {
     await render(<Welcome />);
 
-    await fireEvent.press(screen.getByText("Tengo un código de invitación"));
+    await fireEvent.press(screen.getByRole("button", { name: "Tengo un código de 8 letras" }));
 
     expect(mockPush).toHaveBeenCalledWith("/link-entry");
   });
 
-  it("navigates to passkey login", async () => {
+  it("tells that the link of WhatsApp or the mail opens here", async () => {
     await render(<Welcome />);
 
-    await fireEvent.press(screen.getByText("Usar Face ID o huella digital"));
+    expect(screen.getByText("¿Le llegó un enlace por WhatsApp o correo? Tóquelo y se abrirá aquí.")).toBeTruthy();
+  });
 
-    expect(mockPush).toHaveBeenCalledWith("/passkey-login");
+  it("goes straight to the key when this phone is already registered", async () => {
+    mockedRead.mockResolvedValue({ slug: "acme", deviceKeyId: "id-1", publicKey: "pub", privateKey: "priv" });
+    await render(<Welcome />);
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/passkey-login");
+    });
   });
 });

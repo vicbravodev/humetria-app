@@ -1,44 +1,48 @@
 import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { BodyText } from "../../lib/components/BodyText";
-import { OutlineButton } from "../../lib/components/OutlineButton";
-import { PrimaryButton } from "../../lib/components/PrimaryButton";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { Logo } from "../../components/entry/brand";
+import { EntryFooter } from "../../components/entry/entry-footer";
+import { readDevice } from "../../lib/auth";
+import { Button } from "../../lib/components/Button";
+import { ICONS } from "../../lib/components/Icon";
+import { fonts, useTheme } from "../../lib/tokens";
 
+/** The first screen: RH's link opens the app on its own; without it, scan the invitation or type its code. */
 export default function Welcome() {
   const router = useRouter();
   const theme = useTheme();
 
+  // A phone already registered goes to its key.
+  useEffect(() => {
+    void readDevice().then((device) => {
+      if (device !== null) router.replace("/passkey-login");
+    });
+  }, [router]);
+
   return (
-    <View testID="welcome-screen" style={[styles.container, { backgroundColor: theme.background }]}>
-      <Text style={[styles.logo, { color: theme.primary }]}>Humetría</Text>
-      <BodyText muted>Elija cómo desea ingresar a su portal.</BodyText>
-      <View style={styles.actions}>
-        <PrimaryButton
-          title="Tengo un código de invitación"
-          onPress={() => {
-            router.push("/link-entry");
-          }}
-        />
-        <OutlineButton
-          title="Usar Face ID o huella digital"
-          onPress={() => {
-            router.push("/passkey-login");
-          }}
-        />
+    <View testID="welcome-screen" style={[styles.page, { backgroundColor: theme.background }]}>
+      <View style={styles.center}>
+        <Logo />
+        <Text style={[styles.promise, { color: theme.mutedForeground }]}>
+          Marque su asistencia, vea su semana y firme sus documentos desde su teléfono.
+        </Text>
       </View>
+      <EntryFooter>
+        <Button title="Escanear mi invitación" icon={ICONS.qr} onPress={() => { router.push("/scan-invitation"); }} />
+        <Button title="Tengo un código de 8 letras" kind="plain" onPress={() => { router.push("/link-entry"); }} />
+        <Text style={[styles.note, { color: theme.mutedForeground }]}>
+          ¿Le llegó un enlace por WhatsApp o correo? Tóquelo y se abrirá aquí.
+        </Text>
+      </EntryFooter>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  logo: { fontSize: 36, fontFamily: fonts.semibold },
-  actions: { gap: spacing.sm, marginTop: spacing.md },
+  page: { flex: 1 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 28, gap: 16 },
+  promise: { fontSize: 17, lineHeight: 24, fontFamily: fonts.regular, textAlign: "center" },
+  note: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular, textAlign: "center", marginHorizontal: 8, marginTop: 4 },
 });

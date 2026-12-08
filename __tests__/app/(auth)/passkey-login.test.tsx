@@ -32,6 +32,13 @@ beforeEach(() => {
 });
 
 describe("PasskeyLogin", () => {
+  it("asks to enter with the key of this phone", async () => {
+    await render(<PasskeyLogin />);
+
+    expect(await screen.findByRole("header", { name: "Entre con su llave" })).toBeTruthy();
+    expect(screen.getByText("El teléfono le pedirá su rostro, su huella o su código.")).toBeTruthy();
+  });
+
   it("sends the person to their invitation when this phone is not registered", async () => {
     mockedRead.mockResolvedValue(null);
     await render(<PasskeyLogin />);
