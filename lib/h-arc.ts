@@ -8,7 +8,7 @@ const WIDTH = 64;
 const HEIGHT = 61;
 const TOP = 2;
 const STROKE = 7;
-const STEP = STROKE * 0.45;
+const STEP = STROKE * 0.3;
 
 type Point = [number, number];
 

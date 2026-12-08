@@ -1,6 +1,7 @@
 import { Circle, HStack, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
 import {
   background,
+  environment,
   containerBackground,
   font,
   foregroundStyle,
@@ -23,7 +24,7 @@ type DayWidgetProps = DayGlance & typeof H_ARC;
  * «Mi día» on the home and the locked screen, dressed in the company: its color and initials, the state, the time worked and
  * the next step (the canvas' «Actividad en vivo y widget», approved 2026-12-08). A tap opens Hoy.
  */
-function DayWidgetLayout(props: DayWidgetProps, environment: WidgetEnvironment) {
+function DayWidgetLayout(props: DayWidgetProps, context: WidgetEnvironment) {
   "widget";
   function arc(size: number, color: string, track: number) {
     const height = size * props.ratio;
@@ -39,21 +40,21 @@ function DayWidgetLayout(props: DayWidgetProps, environment: WidgetEnvironment) 
       return out;
     }
     return (
-      <ZStack alignment="topLeading" modifiers={[frame({ width: size, height })]}>
+      <ZStack alignment="topLeading" modifiers={[frame({ width: size, height, alignment: "topLeading" })]}>
         {dots(props.stem, 0)}
         {dots(props.arch, filled)}
       </ZStack>
     );
   }
   function timer(size: number) {
-    const style = [font({ size, weight: "semibold" }), monospacedDigit(), lineLimit(1)];
+    const style = [font({ size, weight: "semibold" }), monospacedDigit(), lineLimit(1), environment("locale", "es_MX")];
     if (props.timerFrom === "") return <Text modifiers={style}>{props.worked === "" ? " " : props.worked}</Text>;
     return <Text date={new Date(props.timerFrom)} dateStyle="timer" modifiers={style} />;
   }
   const next = props.next === "" ? props.detail : `Sig.: ${props.next.toLowerCase()}`;
   const status = props.status === "" ? props.title : props.status;
-  if (environment.widgetFamily === "accessoryInline") return <Text>{props.since === "" ? status : `${status} ${props.since}`}</Text>;
-  if (environment.widgetFamily === "accessoryRectangular") {
+  if (context.widgetFamily === "accessoryInline") return <Text modifiers={[environment("locale", "es_MX")]}>{props.since === "" ? status : `${status} ${props.since}`}</Text>;
+  if (context.widgetFamily === "accessoryRectangular") {
     return (
       <VStack alignment="leading" spacing={1} modifiers={[widgetURL(props.url)]}>
         <HStack spacing={6}>
