@@ -52,3 +52,41 @@ export function correctionChanges(date: string, draft: readonly DraftEntry[]): C
     .filter((entry) => entry.markId === null || entry.time !== entry.was)
     .map((entry) => ({ markId: entry.markId, type: entry.type, proposedAt: `${entry.nextDay ? nextDate(date) : date} ${entry.time}` }));
 }
+
+/** What a day can gain: its entry, a lunch (both halves) and its exit. */
+export type MissingMark = "start" | "lunch" | "end";
+
+/** The marks the day lacks; a day with half a lunch is not offered a second one. */
+export function missingMarks(draft: readonly DraftEntry[]): MissingMark[] {
+  const has = (type: NextMark) => draft.some((entry) => entry.type === type);
+  const missing: MissingMark[] = [];
+  if (!has("start")) missing.push("start");
+  if (!has("break_start") && !has("break_end")) missing.push("lunch");
+  if (!has("end")) missing.push("end");
+  return missing;
+}
+
+const ORDER: Record<NextMark, number> = { start: 0, break_start: 1, break_end: 2, end: 3 };
+
+function blank(type: NextMark): DraftEntry {
+  return { markId: null, type, was: null, time: "", nextDay: false };
+}
+
+/** The draft with the marks added, blank, where they fall in the day. */
+export function withMark(draft: readonly DraftEntry[], which: MissingMark): DraftEntry[] {
+  const first: NextMark = which === "lunch" ? "break_start" : which;
+  const added = which === "lunch" ? [blank("break_start"), blank("break_end")] : [blank(which)];
+  const rank = ORDER[first];
+  const at = draft.findIndex((entry) => ORDER[entry.type] > rank);
+  return at === -1 ? [...draft, ...added] : [...draft.slice(0, at), ...added, ...draft.slice(at)];
+}
+
+/** The picker's date for an hour written `H:i` (or its usual hour when blank), on the phone's own clock. */
+export function clockDate(time: string, usual: string): Date {
+  const [hours = 0, minutes = 0] = (TIME.test(time) ? time : usual).split(":").map(Number);
+  return new Date(2000, 0, 1, hours, minutes);
+}
+
+export function timeOfClock(date: Date): string {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}

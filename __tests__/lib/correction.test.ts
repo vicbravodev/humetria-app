@@ -1,4 +1,4 @@
-import { correctionChanges, dayDraft, draftProblem, nextDate, type DraftEntry } from "../../lib/correction";
+import { clockDate, correctionChanges, dayDraft, draftProblem, missingMarks, nextDate, timeOfClock, withMark, type DraftEntry } from "../../lib/correction";
 import type { WeekDay, WeekMark } from "../../lib/week";
 import type { NextMark } from "../../types/worker";
 
@@ -73,5 +73,41 @@ describe("nextDate", () => {
   it("crosses the end of a month and of a year", () => {
     expect(nextDate("2026-11-30")).toBe("2026-12-01");
     expect(nextDate("2026-12-31")).toBe("2027-01-01");
+  });
+});
+
+describe("missingMarks and withMark", () => {
+  const only = (types: NextMark[]): DraftEntry[] => types.map((type, index) => ({ markId: String(index), type, was: "10:00", time: "10:00", nextDay: false }));
+
+  it("offers what the day lacks: the entry, the lunch and the exit", () => {
+    expect(missingMarks([])).toEqual(["start", "lunch", "end"]);
+    expect(missingMarks(only(["start"]))).toEqual(["lunch", "end"]);
+    expect(missingMarks(only(["start", "end"]))).toEqual(["lunch"]);
+    expect(missingMarks(only(["start", "break_start", "break_end", "end"]))).toEqual([]);
+  });
+
+  it("does not offer a second lunch when the day already has one half of it", () => {
+    expect(missingMarks(only(["start", "break_start"]))).toEqual(["end"]);
+  });
+
+  it("adds the missing marks blank and in the order of the day", () => {
+    const draft = withMark(withMark(only(["end"]), "start"), "lunch");
+
+    expect(draft.map((entry) => entry.type)).toEqual(["start", "break_start", "break_end", "end"]);
+    expect(draft[0]).toEqual({ markId: null, type: "start", was: null, time: "", nextDay: false });
+  });
+});
+
+describe("clockDate and timeOfClock", () => {
+  it("goes from the hour written to the picker's date and back", () => {
+    const date = clockDate("07:05", "09:00");
+
+    expect(date.getHours()).toBe(7);
+    expect(date.getMinutes()).toBe(5);
+    expect(timeOfClock(date)).toBe("07:05");
+  });
+
+  it("starts a blank hour at its usual one", () => {
+    expect(timeOfClock(clockDate("", "14:00"))).toBe("14:00");
   });
 });
