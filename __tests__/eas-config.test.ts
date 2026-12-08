@@ -21,3 +21,10 @@ describe("the upload to Google Play", () => {
     expect(easConfig.submit.production.android).toEqual({ track: "alpha", releaseStatus: "draft" });
   });
 });
+
+describe("the upload to App Store Connect", () => {
+  // The app Victor created in App Store Connect (2026-12-08). Not a secret: it is the number in the App Store's address.
+  it("goes to Humetría's app, signed by Victor's team", () => {
+    expect(easConfig.submit.production.ios).toEqual({ ascAppId: "6844749333", appleTeamId: "2U3D87N9YL" });
+  });
+});
