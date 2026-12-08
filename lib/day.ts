@@ -140,26 +140,23 @@ export function dayPlan(day: Day, now: Date): DayPlan {
   };
 }
 
-function localParts(at: Date, timezone: string): Record<string, string> {
-  const parts = new Intl.DateTimeFormat("es-MX", {
-    timeZone: timezone,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    hour: "numeric",
-    hourCycle: "h23",
-  }).formatToParts(at);
-  return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+/**
+ * One field of the date in the center's zone. Each field is formatted alone: Hermes (the phone's engine) labels the parts of a
+ * combined format wrongly, and the phone read «Lunes 7 de 21».
+ */
+function localField(at: Date, timezone: string, field: "weekday" | "day" | "month" | "hour"): string {
+  const options: Intl.DateTimeFormatOptions =
+    field === "weekday" ? { weekday: "long" } : field === "day" ? { day: "numeric" } : field === "month" ? { month: "long" } : { hour: "numeric", hourCycle: "h23" };
+  return new Intl.DateTimeFormat("es-MX", { timeZone: timezone, ...options }).format(at);
 }
 
 export function greeting(firstName: string, at: Date, timezone: string): string {
-  const hour = Number(localParts(at, timezone)["hour"]);
+  const hour = Number.parseInt(localField(at, timezone, "hour"), 10);
   const salute = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
   return `${salute}, ${firstName}`;
 }
 
 export function longDate(at: Date, timezone: string): string {
-  const parts = localParts(at, timezone);
-  const weekday = parts["weekday"] ?? "";
-  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${parts["day"] ?? ""} de ${parts["month"] ?? ""}`;
+  const weekday = localField(at, timezone, "weekday");
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${localField(at, timezone, "day")} de ${localField(at, timezone, "month")}`;
 }
