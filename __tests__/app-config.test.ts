@@ -92,3 +92,19 @@ describe("the typeface", () => {
     expect(appConfig.expo.android.adaptiveIcon.backgroundColor).toBe("#FBFDFC");
   });
 });
+
+describe("the splash screen", () => {
+  // Without the plugin the iPhone opened on a blank storyboard: the symbol on the app's own background, light and dark.
+  it("shows the Humetría symbol on the app's background, light and dark", () => {
+    expect(appConfig.expo.plugins).toContainEqual([
+      "expo-splash-screen",
+      {
+        image: "./assets/splash-icon.png",
+        imageWidth: 120,
+        resizeMode: "contain",
+        backgroundColor: "#F2F6F5",
+        dark: { image: "./assets/splash-icon.png", backgroundColor: "#0B1211" },
+      },
+    ]);
+  });
+});

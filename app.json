@@ -130,6 +130,19 @@
           "cameraPermission": "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#F2F6F5",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0B1211"
+          }
+        }
       ]
     ],
     "experiments": {
