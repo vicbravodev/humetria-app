@@ -8,6 +8,7 @@ import AgreementScreen from "../../../components/agreement/agreement-screen";
 import type { PadDrawing } from "../../../lib/components/SignaturePad";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
+import { openActa } from "../../../lib/actas";
 import { signAgreement } from "../../../lib/mark-flow";
 import type { PunchScreen } from "../../../lib/punch";
 
@@ -48,6 +49,7 @@ jest.mock("../../../lib/api", () => ({
   apiFetch: jest.fn(),
 }));
 jest.mock("../../../lib/mark-flow");
+jest.mock("../../../lib/actas", () => ({ openActa: jest.fn(() => Promise.resolve()) }));
 
 const PUNCH: PunchScreen = {
   now: "2026-12-07T15:00:00Z",
@@ -82,7 +84,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
   jest.mocked(apiFetch).mockImplementation((path) => Promise.resolve(path.endsWith("/home") ? HOME : PUNCH));
-  jest.mocked(signAgreement).mockResolvedValue({ kind: "accepted" });
+  jest.mocked(signAgreement).mockResolvedValue({ kind: "accepted", acta: { id: "a-1", folio: "ACT-2026-7F3K92QD" } });
 });
 
 describe("Firmar el acuerdo", () => {
@@ -210,6 +212,45 @@ describe("Firmar el acuerdo", () => {
     await waitFor(() => {
       expect(router.back).toHaveBeenCalled();
     });
+  });
+
+  it("shows the acta's folio and opens it as a PDF", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
+
+    expect(await screen.findByText("ACT-2026-7F3K92QD")).toBeTruthy();
+    expect(screen.getByText("Folio")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Ver el acta" }));
+
+    expect(openActa).toHaveBeenCalledWith(expect.objectContaining({ slug: "alba", token: "s-1" }), { id: "a-1", folio: "ACT-2026-7F3K92QD" }, expect.any(Function));
+  });
+
+  it("says why the acta did not open", async () => {
+    jest.mocked(openActa).mockRejectedValueOnce(new ApiError("network_error", 0));
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Ver el acta" }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  it("shows no folio when another signature accepted it first", async () => {
+    jest.mocked(signAgreement).mockResolvedValue({ kind: "accepted", acta: null });
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
+
+    expect(await screen.findByText("Acuerdo firmado")).toBeTruthy();
+    expect(screen.queryByText("Folio")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ver el acta" })).toBeNull();
   });
 
   it("goes back when there is nothing left to sign", async () => {

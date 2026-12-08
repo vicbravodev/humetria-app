@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { router } from "expo-router";
 import { Alert, type AlertButton } from "react-native";
 
 import AccountScreen from "../../../components/account/account-screen";
@@ -37,6 +38,7 @@ jest.mock("../../../lib/components/Toggle", () => {
     ),
   };
 });
+jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("../../../lib/arrival", () => ({ arrivalOn: jest.fn(() => Promise.resolve(false)), turnArrival: jest.fn() }));
 
 const alert = jest.spyOn(Alert, "alert");
@@ -73,6 +75,17 @@ beforeEach(() => {
 });
 
 describe("Cuenta", () => {
+  it("opens Mis avisos and Mis firmas", async () => {
+    await renderAccount();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Mis avisos" }));
+    expect(router.push).toHaveBeenCalledWith("/notices");
+    expect(screen.getByText("También por WhatsApp")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Mis firmas" }));
+    expect(router.push).toHaveBeenCalledWith("/signatures");
+    expect(screen.getByText("Actas, marcas y correcciones")).toBeTruthy();
+  });
+
   it("lets the person choose the appearance: as the phone, light or dark", async () => {
     await renderAccount();
 
