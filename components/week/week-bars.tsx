@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
-import { mix } from "../../lib/brand";
 import { dayLine, type Week, type WeekDay } from "../../lib/week";
 import { type DayClock, dayDetail, dayShortfall, daySegments, openMinutes, weekScale } from "../../lib/week-bars";
 import { shortDay } from "../../lib/week-words";
@@ -11,37 +11,54 @@ function clock(minutes: number): string {
   return `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-/** The hours past the agreed ones: the company's color, darker, so they read apart from the rest. */
-function extraColor(primary: string): string {
-  return mix(primary.toLowerCase(), "#000000", 0.45);
-}
-
 function share(minutes: number, scale: number): `${string}%` {
   return `${String((minutes / scale) * 100)}%`;
 }
 
+/** The extra hours: the company's color in stripes, apart from the day without turning dark. */
+function Stripes({ color, id }: { color: string; id: string }) {
+  return (
+    <Svg style={StyleSheet.absoluteFill}>
+      <Defs>
+        <Pattern id={id} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <Rect width={6} height={6} fill={`${color}66`} />
+          <Rect width={3} height={6} fill={color} />
+        </Pattern>
+      </Defs>
+      <Rect width="100%" height="100%" fill={`url(#${id})`} />
+    </Svg>
+  );
+}
+
 /**
- * The day against its agreed hours (the line): filled what was worked, dashed amber what is missing, darker what went
- * past. No clock: when it was worked is in the words above it.
+ * Two bars: the long one is the agreed day, filled with what was worked or dashed amber with what is missing; the short one,
+ * apart, holds the extra hours in stripes. No clock: when it was worked is in the words above it.
  */
 function Bar({ day, scale, now }: { day: WeekDay; scale: number; now: DayClock }) {
   const theme = useTheme();
   const open = openMinutes(day, now);
   const worked = day.workedMinutes + open;
-  const agreed = day.scheduledMinutes;
+  const agreed = day.scheduledMinutes > 0 ? day.scheduledMinutes : 0;
   const short = dayShortfall(day);
-  const withinAgreed = agreed === 0 ? 0 : Math.min(worked, agreed);
-  const past = agreed === 0 ? worked : Math.max(0, worked - agreed);
+  const past = Math.max(0, worked - agreed);
+  const room = scale - agreed;
   return (
-    <View style={styles.barBox}>
-      <View style={[styles.track, { backgroundColor: theme.container }]}>
-        <View style={[styles.piece, { left: 0, width: share(withinAgreed, scale), backgroundColor: theme.primary, opacity: open > 0 ? 0.55 : 1 }]} />
-        {past > 0 ? <View style={[styles.piece, { left: share(withinAgreed, scale), width: share(past, scale), backgroundColor: extraColor(theme.primary) }]} /> : null}
-        {short > 0 ? (
-          <View style={[styles.piece, styles.missing, { left: share(worked, scale), width: share(short, scale), borderColor: theme.warningForeground, backgroundColor: theme.warning }]} />
+    <View style={styles.bars}>
+      {agreed > 0 ? (
+        <View style={[styles.track, { flex: agreed, backgroundColor: theme.container }]}>
+          <View style={[styles.piece, { left: 0, width: share(Math.min(worked, agreed), agreed), backgroundColor: theme.primary, opacity: open > 0 ? 0.55 : 1 }]} />
+          {short > 0 ? (
+            <View style={[styles.piece, styles.missing, { left: share(worked, agreed), right: 0, borderColor: theme.warningForeground, backgroundColor: theme.warning }]} />
+          ) : null}
+        </View>
+      ) : null}
+      <View style={[styles.track, styles.room, { flex: room, borderColor: theme.border }]}>
+        {past > 0 ? (
+          <View testID="extra" style={[styles.piece, { left: 0, width: share(Math.min(past, room), room), overflow: "hidden" }]}>
+            <Stripes color={theme.primary} id={`extra-${day.date}`} />
+          </View>
         ) : null}
       </View>
-      {agreed > 0 ? <View style={[styles.agreed, { left: share(agreed, scale), backgroundColor: theme.foreground }]} /> : null}
     </View>
   );
 }
@@ -49,9 +66,8 @@ function Bar({ day, scale, now }: { day: WeekDay; scale: number; now: DayClock }
 function Legend() {
   const theme = useTheme();
   const items = [
-    { label: "Trabajado", style: { backgroundColor: theme.primary } },
+    { label: "Su jornada", style: { backgroundColor: theme.primary } },
     { label: "Falta", style: [styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }] },
-    { label: "Extra", style: { backgroundColor: extraColor(theme.primary) } },
   ];
   return (
     <View style={styles.legend}>
@@ -62,8 +78,10 @@ function Legend() {
         </View>
       ))}
       <View style={styles.legendItem}>
-        <View style={[styles.tick, { backgroundColor: theme.foreground }]} />
-        <Text style={[styles.legendText, { color: theme.mutedForeground }]}>Su jornada</Text>
+        <View style={[styles.swatch, styles.swatchStripes]}>
+          <Stripes color={theme.primary} id="extra-key" />
+        </View>
+        <Text style={[styles.legendText, { color: theme.mutedForeground }]}>Extra</Text>
       </View>
     </View>
   );
@@ -117,14 +135,14 @@ const styles = StyleSheet.create({
   day: { fontSize: 17, fontFamily: fonts.semibold },
   hours: { fontSize: 17, fontFamily: fonts.semibold, fontVariant: ["tabular-nums"] },
   detail: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular, fontVariant: ["tabular-nums"] },
-  barBox: { height: 20, justifyContent: "center", marginTop: 4 },
+  bars: { flexDirection: "row", gap: 4, marginTop: 8 },
   track: { height: 12, borderRadius: 6, overflow: "hidden" },
+  room: { borderWidth: StyleSheet.hairlineWidth * 2 },
   piece: { position: "absolute", top: 0, bottom: 0 },
   missing: { borderWidth: 1.5, borderStyle: "dashed" },
-  agreed: { position: "absolute", top: 2, bottom: 2, width: 2, marginLeft: -1, borderRadius: 1 },
   legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 6, marginBottom: 4 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   swatch: { width: 16, height: 10, borderRadius: 3 },
-  tick: { width: 2, height: 14, borderRadius: 1 },
+  swatchStripes: { overflow: "hidden" },
   legendText: { fontSize: 13, fontFamily: fonts.regular },
 });

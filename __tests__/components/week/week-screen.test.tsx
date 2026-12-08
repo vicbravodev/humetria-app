@@ -111,8 +111,7 @@ describe("Mi semana", () => {
     expect(screen.getByLabelText("sáb 5, Descanso")).toBeTruthy();
     // No clock on the bars: each is the day against its agreed hours, with its key on top.
     expect(screen.queryByText("8")).toBeNull();
-    expect(screen.getAllByText(/^(Trabajado|lun 30)$/)[0]).toHaveTextContent("Trabajado");
-    expect(screen.getByText("Su jornada")).toBeTruthy();
+    expect(screen.getAllByText(/^(Su jornada|lun 30)$/)[0]).toHaveTextContent("Su jornada");
   });
 
   it("says under each day its entry and exit, its lunch and what it lacks, and tells work, lunch and missing apart", async () => {
@@ -127,9 +126,11 @@ describe("Mi semana", () => {
 
     expect(await screen.findByText("9:14 a 16:00 · faltan 1:14")).toBeTruthy();
     expect(screen.getByText("9:14 a 16:00 · faltan 1:14")).toBeTruthy();
-    expect(screen.getByText("Trabajado")).toBeTruthy();
+    expect(screen.getByText("Su jornada")).toBeTruthy();
     expect(screen.getByText("Falta")).toBeTruthy();
     expect(screen.getByText("Extra")).toBeTruthy();
+    // The extra hours go in their own short bar, apart from the agreed day.
+    expect(screen.getAllByTestId("extra")).toHaveLength(1);
     expect(screen.getByText("9:00 a 18:02 · comida 1:00 · extra 0:02")).toBeTruthy();
   });
 
