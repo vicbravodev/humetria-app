@@ -65,8 +65,8 @@ function Flow({ session, type, punch, confirmation }: FlowProps) {
         center={punch.center}
         position={phase.position}
         zones={punch.zones}
-        onDone={() => void flow.finish(null)}
-        onWeek={() => void flow.finish("/week")}
+        onDone={() => { flow.finish(null); }}
+        onWeek={() => { flow.finish("/week"); }}
       />
     );
   }

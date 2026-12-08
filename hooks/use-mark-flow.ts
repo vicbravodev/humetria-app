@@ -83,10 +83,13 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
     else setPhase({ kind: "scan", problem: QR_PROBLEMS[reading.reason] });
   }
 
-  async function finish(next: "/week" | null) {
-    await Promise.all([queryClient.invalidateQueries({ queryKey: ["home"] }), queryClient.invalidateQueries({ queryKey: ["punch"] })]);
-    if (next === null) router.back();
-    else router.replace(next);
+  // Inicio reloads behind; the person leaves at once. Opened from the widget or a link there is nothing to go back to.
+  function finish(next: "/week" | null) {
+    void queryClient.invalidateQueries({ queryKey: ["home"] });
+    void queryClient.invalidateQueries({ queryKey: ["punch"] });
+    if (next !== null) router.replace(next);
+    else if (router.canGoBack()) router.back();
+    else router.replace("/");
   }
 
   return { phase, begin, proceed, scanned, retryScan: () => {

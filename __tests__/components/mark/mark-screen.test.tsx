@@ -26,7 +26,7 @@ jest.mock("expo-haptics", () => ({
   NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
 }));
 jest.mock("expo-router", () => ({
-  router: { back: jest.fn(), replace: jest.fn(), push: jest.fn() },
+  router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(),
 }));
 jest.mock("expo-maps", () => {
@@ -105,6 +105,7 @@ async function renderMark(type: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(router.canGoBack).mockReturnValue(true);
   mockScanned = "https://humetria.com.mx/me/alba/punch?q=CODE1";
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
   useFlash.setState({ message: null });
@@ -194,6 +195,27 @@ describe("Marcar", () => {
     expect(router.back).toHaveBeenCalled();
   });
 
+  it("goes to Inicio when the mark was opened from outside the app and there is nothing to go back to", async () => {
+    jest.mocked(router.canGoBack).mockReturnValue(false);
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Listo" }));
+
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith("/");
+  });
+
+  it("leaves at once, without waiting for Inicio to reload", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+    jest.spyOn(client, "invalidateQueries").mockReturnValue(new Promise<void>(() => undefined));
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Listo" }));
+
+    expect(router.back).toHaveBeenCalled();
+  });
+
   it("shows on the map of the zone where the mark was taken, and how far from its center", async () => {
     serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
     await renderMark("start");
@@ -213,15 +235,23 @@ describe("Marcar", () => {
     expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
   });
 
-  it("says how far the mark was instead of an empty map when the zone is far away", async () => {
+  it("shows where the mark was taken even when the zone is far away, and how far it is", async () => {
     jest.mocked(takeMark).mockResolvedValue({ ...taken, flag: "outside_zone" });
     serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 25.79, longitude: -100.39, radius: 120 }] }, home([], ["start"]));
     await renderMark("start");
 
-    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
-    expect(screen.queryByRole("image")).toBeNull();
+    expect(await screen.findByRole("image", { name: "Mapa: marcó a 578 km de la zona de Oficinas Querétaro" })).toBeTruthy();
+    expect(screen.getByText("Fuera de la zona")).toBeTruthy();
     expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
     expect(screen.getByText("A 578 km de la zona")).toBeTruthy();
+  });
+
+  it("shows where the mark was taken when the center has no zone", async () => {
+    serve({ ...PUNCH, qrTypes: [], zones: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByRole("image", { name: "Mapa: donde marcó" })).toBeTruthy();
+    expect(screen.queryByText("Dentro de la zona")).toBeNull();
   });
 
   it("draws no map without a position or zones", async () => {

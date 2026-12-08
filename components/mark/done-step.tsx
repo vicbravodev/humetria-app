@@ -34,11 +34,16 @@ function Where({ center, position, zones, flag }: { center: string; position: Po
   const theme = useTheme();
   const near = position === null ? null : nearestZone(position, zones);
   const inside = flag !== "outside_zone" && flag !== "away_center";
-  if (position === null || near === null) return null;
-  if (!drawable(near)) {
-    return <Text style={[styles.far, { color: theme.mutedForeground }]}>{`A ${distanceLabel(near.meters)} de la zona`}</Text>;
-  }
-  return <MarkMap at={position} zone={near.zone} inside={inside} center={center} />;
+  if (position === null) return null;
+  // Always where the mark was taken; the zone's circle only when it fits beside it, else how far it is.
+  if (near === null) return <MarkMap at={position} zone={null} inside={null} center={center} />;
+  const far = !drawable(near);
+  return (
+    <>
+      <MarkMap at={position} zone={far ? null : near.zone} inside={inside} center={center} {...(far ? { away: distanceLabel(near.meters) } : {})} />
+      {far ? <Text style={[styles.far, { color: theme.mutedForeground }]}>{`A ${distanceLabel(near.meters)} de la zona`}</Text> : null}
+    </>
+  );
 }
 
 /** «Entrada registrada»: when, where on the map of the zone, how, and what comes next. */
