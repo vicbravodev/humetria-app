@@ -9,6 +9,9 @@ export default function WorkerLayout() {
       <Stack.Screen name="agreement" options={{ presentation: "fullScreenModal" }} />
       <Stack.Screen name="correction" options={{ presentation: "modal" }} />
       <Stack.Screen name="dispute" options={{ presentation: "modal" }} />
+      <Stack.Screen name="vacations/index" />
+      <Stack.Screen name="vacations/[id]" />
+      <Stack.Screen name="vacations/request" options={{ presentation: "modal" }} />
     </Stack>
   );
 }
