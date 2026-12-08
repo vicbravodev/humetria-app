@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
 import { dayLine, type Week, type WeekDay } from "../../lib/week";
-import { type DayClock, dayDetail, dayPieces, dayShortfall, daySegments, openMinutes, weekLunchRoom, weekScale } from "../../lib/week-bars";
+import { type DayClock, dayDetail, dayLength, dayPieces, dayShortfall, daySegments, openMinutes, weekLunchRoom, weekScale } from "../../lib/week-bars";
 import { shortDay } from "../../lib/week-words";
 import { fonts, useTheme } from "../../lib/tokens";
 
@@ -47,6 +47,7 @@ function Bar({ day, scale, lunchRoom, now }: { day: WeekDay; scale: number; lunc
   const worked = day.workedMinutes + openMinutes(day, now);
   const agreed = day.scheduledMinutes > 0 ? day.scheduledMinutes : 0;
   const shift = agreed + lunchRoom;
+  const length = Math.max(1, dayLength(day));
   const past = Math.max(0, worked - agreed);
   const room = scale - agreed;
   const pieceStyle = (kind: string) => {
@@ -62,7 +63,7 @@ function Bar({ day, scale, lunchRoom, now }: { day: WeekDay; scale: number; lunc
             <View
               key={`${piece.kind}-${String(piece.at)}`}
               testID={piece.kind === "lunch" ? "lunch" : undefined}
-              style={[styles.piece, { left: share(piece.at, shift), width: share(piece.minutes, shift) }, pieceStyle(piece.kind)]}
+              style={[styles.piece, { left: share(piece.at, length), width: share(piece.minutes, length) }, pieceStyle(piece.kind)]}
             />
           ))}
         </View>

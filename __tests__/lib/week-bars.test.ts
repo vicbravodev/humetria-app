@@ -1,4 +1,4 @@
-import { clockAt, dayDetail, dayExtra, dayGaps, dayPieces, dayShortfall, daySegments, openMinutes, weekLunchRoom, weekPlanned, weekScale } from "../../lib/week-bars";
+import { clockAt, dayDetail, dayExtra, dayGaps, dayLength, dayPieces, dayShortfall, daySegments, openMinutes, weekLunchRoom, weekPlanned, weekScale } from "../../lib/week-bars";
 import type { WeekDay, WeekMark } from "../../lib/week";
 
 function mark(type: WeekMark["type"], time: string, nextDay = false): WeekMark {
@@ -154,5 +154,12 @@ describe("weekLunchRoom", () => {
     const long = day([mark("start", "09:00"), mark("break_start", "13:00"), mark("break_end", "14:30"), mark("end", "18:30")], { workedMinutes: 480 });
     expect(weekLunchRoom([FULL, long])).toBe(90);
     expect(weekLunchRoom([day([mark("start", "09:00"), mark("end", "17:00")], { workedMinutes: 480 })])).toBe(0);
+  });
+});
+
+describe("dayLength", () => {
+  it("is the agreed hours plus that day's own lunch, so a day with a short lunch still fills its bar", () => {
+    expect(dayLength(FULL)).toBe(540);
+    expect(dayLength(day([mark("start", "09:00"), mark("end", "17:00")], { workedMinutes: 480 }))).toBe(480);
   });
 });

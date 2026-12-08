@@ -155,3 +155,8 @@ export function dayPieces(day: WeekDay, now: DayClock): Piece[] {
 export function weekLunchRoom(days: readonly WeekDay[]): number {
   return Math.max(0, ...days.flatMap((day) => dayGaps(day).map((gap) => (gap.to ?? gap.from) - gap.from)));
 }
+
+/** What a day's agreed bar measures: its agreed hours plus its own lunch, so the bar ends full when the day is complete. */
+export function dayLength(day: WeekDay): number {
+  return day.scheduledMinutes + dayGaps(day).reduce((total, gap) => total + ((gap.to ?? gap.from) - gap.from), 0);
+}
