@@ -10,6 +10,7 @@ import { removePhone, signOut } from "../../lib/account";
 import { APP_VERSION } from "../../lib/api";
 import { forgetDevice } from "../../lib/auth";
 import { Logo } from "../entry/brand";
+import { LogoChip } from "../home/logo-chip";
 import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
@@ -88,7 +89,7 @@ export default function AccountScreen() {
   }
 
   return (
-    <Screen title="Cuenta">
+    <Screen title="Cuenta" top={<LogoChip company={data.company} tint={theme.band} onTint={theme.onBand} outlined />}>
       <ListGroup>
         <ListRow
           first
