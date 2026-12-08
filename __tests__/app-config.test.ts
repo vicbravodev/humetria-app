@@ -83,4 +83,8 @@ describe("the typeface", () => {
       { fonts: ["./assets/fonts/Figtree-Regular.ttf", "./assets/fonts/Figtree-Medium.ttf", "./assets/fonts/Figtree-SemiBold.ttf"] },
     ]);
   });
+
+  it("shows Humetría's own symbol in Android's notifications, in the accent, not the system's generic one", () => {
+    expect(appConfig.expo.plugins).toContainEqual(["expo-notifications", { icon: "./assets/android-icon-monochrome.png", color: "#0B7A6F" }]);
+  });
 });

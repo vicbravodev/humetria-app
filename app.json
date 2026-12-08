@@ -63,7 +63,13 @@
       "expo-router",
       "expo-secure-store",
       "expo-background-task",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#0B7A6F"
+        }
+      ],
       [
         "expo-local-authentication",
         {
