@@ -6,6 +6,7 @@ export default function WorkerLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="mark" options={{ presentation: "fullScreenModal" }} />
+      <Stack.Screen name="agreement" options={{ presentation: "fullScreenModal" }} />
     </Stack>
   );
 }

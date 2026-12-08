@@ -7,6 +7,7 @@ import { signChallenge } from "../../lib/crypto";
 import { currentPosition, signAgreement, takeMark } from "../../lib/mark-flow";
 import type { MarkResult } from "../../lib/punch";
 import { acceptAgreement, beginAgreement, markChallenge, sendMark } from "../../lib/punch";
+import type { Stroke } from "../../lib/stroke";
 
 jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
 jest.mock("expo-location", () => ({
@@ -70,14 +71,16 @@ describe("takeMark", () => {
   });
 });
 
+const STROKE: Stroke = { w: 1000, h: 400, strokes: [[[0, 0], [10, 10]]] };
+
 describe("signAgreement", () => {
   it("signs the hash of the acta with sign: after the finger or the face", async () => {
     mockedBegin.mockResolvedValue({ kind: "sign", pending: "p-1", challenge: "hash" });
     mockedAccept.mockResolvedValue({ kind: "accepted" });
 
-    await expect(signAgreement("acme", "s-1", 4)).resolves.toEqual({ kind: "accepted" });
+    await expect(signAgreement("acme", "s-1", 4, STROKE)).resolves.toEqual({ kind: "accepted" });
 
-    expect(mockedBegin).toHaveBeenCalledWith("acme", "s-1", 4);
+    expect(mockedBegin).toHaveBeenCalledWith("acme", "s-1", 4, STROKE);
     expect(mockedSign).toHaveBeenCalledWith("priv", "hash", "sign:");
     expect(mockedAccept).toHaveBeenCalledWith("acme", "s-1", "p-1", "sig");
   });
@@ -85,7 +88,7 @@ describe("signAgreement", () => {
   it("asks for nothing when it was accepted or the text changed", async () => {
     mockedBegin.mockResolvedValue({ kind: "outdated", agreement: { version: 5, body: "Nuevo." } });
 
-    await expect(signAgreement("acme", "s-1", 4)).resolves.toEqual({ kind: "outdated", agreement: { version: 5, body: "Nuevo." } });
+    await expect(signAgreement("acme", "s-1", 4, null)).resolves.toEqual({ kind: "outdated", agreement: { version: 5, body: "Nuevo." } });
     expect(mockedAuthenticate).not.toHaveBeenCalled();
   });
 });

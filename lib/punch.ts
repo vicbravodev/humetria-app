@@ -1,3 +1,4 @@
+import type { Stroke } from "./stroke";
 import type { NextMark } from "../types/worker";
 import { ApiError, apiFetch } from "./api";
 import { isRecord } from "./guards";
@@ -259,8 +260,9 @@ export function beginAgreement(
   slug: string,
   sessionToken: string,
   version: number,
+  stroke: Stroke | null,
 ): Promise<AgreementStep> {
-  return agreementStep(slug, "agreement/challenge", sessionToken, { version });
+  return agreementStep(slug, "agreement/challenge", sessionToken, { version, stroke });
 }
 
 /** Sends the phone's signature (`sign:` and the hash) of the agreement begun. */

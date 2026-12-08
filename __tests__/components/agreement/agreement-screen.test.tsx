@@ -1,0 +1,161 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { router } from "expo-router";
+import type { ReactNode } from "react";
+
+import AgreementScreen from "../../../components/agreement/agreement-screen";
+import type { PadDrawing } from "../../../components/agreement/signature-pad";
+import { useSession } from "../../../hooks/use-session";
+import { ApiError, apiFetch } from "../../../lib/api";
+import { signAgreement } from "../../../lib/mark-flow";
+import type { PunchScreen } from "../../../lib/punch";
+
+jest.mock("@react-native-async-storage/async-storage", () =>
+  jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: jest.fn(() => Promise.resolve(null)),
+  setItemAsync: jest.fn(() => Promise.resolve()),
+  deleteItemAsync: jest.fn(() => Promise.resolve()),
+}));
+jest.mock("expo-haptics", () => ({
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
+}));
+jest.mock("expo-router", () => ({ router: { back: jest.fn(), replace: jest.fn() } }));
+// The pad draws one line across when the test presses it.
+jest.mock("../../../components/agreement/signature-pad", () => {
+  const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    SignaturePad: ({ onChange }: { onChange: (drawing: PadDrawing) => void }): ReactNode => (
+      <Pressable accessibilityRole="button" onPress={() => {
+          onChange({ width: 250, height: 100, lines: [[{ x: 0, y: 0 }, { x: 250, y: 100 }]] });
+        }}>
+        <Text>Trazar</Text>
+      </Pressable>
+    ),
+  };
+});
+jest.mock("../../../lib/api", () => ({
+  ...jest.requireActual<typeof import("../../../lib/api")>("../../../lib/api"),
+  apiFetch: jest.fn(),
+}));
+jest.mock("../../../lib/mark-flow");
+
+const PUNCH: PunchScreen = {
+  now: "2026-12-07T15:00:00Z",
+  center: "Oficinas Querétaro",
+  timezone: "America/Mexico_City",
+  mode: "onsite",
+  marks: [],
+  next: ["start"],
+  qrTypes: [],
+  agreement: { version: 4, body: "Acepto registrar mi asistencia con la llave de este teléfono." },
+};
+
+async function renderAgreement() {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+  await render(
+    <QueryClientProvider client={client}>
+      <AgreementScreen />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
+  jest.mocked(apiFetch).mockResolvedValue(PUNCH);
+  jest.mocked(signAgreement).mockResolvedValue({ kind: "accepted" });
+});
+
+describe("Firmar el acuerdo", () => {
+  it("shows the whole text before anything is signed", async () => {
+    await renderAgreement();
+
+    expect(await screen.findByText("Acepto registrar mi asistencia con la llave de este teléfono.")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Acuerdo de registro electrónico" })).toBeTruthy();
+    expect(signAgreement).not.toHaveBeenCalled();
+  });
+
+  it("signs the version read with the stroke, in the server's box", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    expect(screen.getByRole("button", { name: "Firmar" })).toBeDisabled();
+    await fireEvent.press(screen.getByText("Trazar"));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar" }));
+
+    expect(await screen.findByText("Acuerdo firmado")).toBeTruthy();
+    expect(signAgreement).toHaveBeenCalledWith("alba", "s-1", 4, { w: 1000, h: 400, strokes: [[[0, 0], [1000, 400]]] });
+  });
+
+  it("lets the person start the stroke over", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByText("Trazar"));
+    await fireEvent.press(screen.getByRole("button", { name: "Borrar" }));
+
+    expect(screen.getByRole("button", { name: "Firmar" })).toBeDisabled();
+  });
+
+  it("signs with the key alone when the person cannot trace, and the acta says so", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
+    expect(screen.getByText("Firmará solo con la llave de este teléfono. Su acta dirá que no trazó.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
+
+    expect(await screen.findByText("Acuerdo firmado")).toBeTruthy();
+    expect(signAgreement).toHaveBeenCalledWith("alba", "s-1", 4, null);
+  });
+
+  it("shows the new text when it changed while the person read", async () => {
+    jest.mocked(signAgreement).mockResolvedValue({ kind: "outdated", agreement: { version: 5, body: "Texto nuevo." } });
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
+
+    expect(await screen.findByText("El acuerdo cambió. Léalo de nuevo antes de firmar.")).toBeTruthy();
+    expect(screen.getByText("Texto nuevo.")).toBeTruthy();
+  });
+
+  it("keeps the stroke and says so when the person cancels the finger or the face", async () => {
+    jest.mocked(signAgreement).mockRejectedValue(new ApiError("cancelled", 0));
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByText("Trazar"));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar" }));
+
+    expect(await screen.findByText("No se confirmó su huella o su rostro. Intente de nuevo.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Firmar" })).toBeEnabled();
+  });
+
+  it("goes back to Inicio to mark once signed", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Ir a marcar" }));
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+  });
+
+  it("goes back when there is nothing left to sign", async () => {
+    jest.mocked(apiFetch).mockResolvedValue({ ...PUNCH, agreement: null });
+    await renderAgreement();
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+  });
+});

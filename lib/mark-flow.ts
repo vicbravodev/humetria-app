@@ -7,6 +7,7 @@ import { readDevice } from "./auth";
 import { signChallenge } from "./crypto";
 import type { AgreementStep, MarkResult, Position } from "./punch";
 import { acceptAgreement, beginAgreement, markChallenge, sendMark } from "./punch";
+import type { Stroke } from "./stroke";
 
 export interface MarkAttempt {
   slug: string;
@@ -33,9 +34,9 @@ export async function takeMark({ slug, token, type, qr, position }: MarkAttempt)
   return sendMark(slug, token, { type, challenge, signature, qr, position });
 }
 
-/** Signs the version of the agreement the person read: the phone signs the acta's hash (`sign:`). */
-export async function signAgreement(slug: string, token: string, version: number): Promise<AgreementStep> {
-  const step = await beginAgreement(slug, token, version);
+/** Signs the version of the agreement the person read, with their stroke or without («No puedo trazar»): the phone signs the acta's hash (`sign:`). */
+export async function signAgreement(slug: string, token: string, version: number, stroke: Stroke | null): Promise<AgreementStep> {
+  const step = await beginAgreement(slug, token, version, stroke);
   if (step.kind !== "sign") return step;
   const privateKey = await confirm("Confirme que es usted para firmar el acuerdo");
   const signature = await signChallenge(privateKey, step.challenge, "sign:");

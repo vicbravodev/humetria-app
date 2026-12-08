@@ -1,3 +1,4 @@
+import type { Stroke } from "../../lib/stroke";
 import { ApiError } from "../../lib/api";
 import {
   acceptAgreement,
@@ -150,15 +151,15 @@ describe("punch", () => {
       challenge: "h",
       challengeExpiresAt: "2026-11-09T15:01:00Z",
     });
-    await expect(beginAgreement("acme", "s-1", 4)).resolves.toEqual({
+    await expect(beginAgreement("acme", "s-1", 4, null)).resolves.toEqual({
       kind: "sign",
       pending: "p-1",
       challenge: "h",
     });
-    expect(lastCall().body).toEqual({ version: 4 });
+    expect(lastCall().body).toEqual({ version: 4, stroke: null });
 
     respond(200, { accepted: true });
-    await expect(beginAgreement("acme", "s-1", 4)).resolves.toEqual({
+    await expect(beginAgreement("acme", "s-1", 4, null)).resolves.toEqual({
       kind: "accepted",
     });
 
@@ -166,10 +167,19 @@ describe("punch", () => {
       code: "agreement_outdated",
       agreement: { version: 5, body: "Nuevo." },
     });
-    await expect(beginAgreement("acme", "s-1", 4)).resolves.toEqual({
+    await expect(beginAgreement("acme", "s-1", 4, null)).resolves.toEqual({
       kind: "outdated",
       agreement: { version: 5, body: "Nuevo." },
     });
+  });
+
+  it("sends the stroke the person drew with the version read", async () => {
+    respond(200, { pending: "p-1", challenge: "h", challengeExpiresAt: "2026-11-09T15:01:00Z" });
+    const stroke: Stroke = { w: 1000, h: 400, strokes: [[[0, 0], [10, 10]]] };
+
+    await beginAgreement("acme", "s-1", 4, stroke);
+
+    expect(lastCall().body).toEqual({ version: 4, stroke });
   });
 
   it("accepts the agreement with the phone's signature", async () => {
