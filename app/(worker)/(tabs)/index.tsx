@@ -1,18 +1,18 @@
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { useHome } from "../../hooks/use-home";
-import { useSession } from "../../hooks/use-session";
-import { ApiError } from "../../lib/api";
-import { ATTENDANCE_LABELS, MARK_LABELS } from "../../lib/attendance";
-import { forgetDevice } from "../../lib/auth";
-import { BodyText } from "../../lib/components/BodyText";
-import { Card } from "../../lib/components/Card";
-import { Label } from "../../lib/components/Label";
-import { PrimaryButton } from "../../lib/components/PrimaryButton";
-import { errorMessage } from "../../lib/error-messages";
-import { attendanceState } from "../../lib/home";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
-import type { HomeData, NextMark } from "../../types/worker";
+import { useHome } from "../../../hooks/use-home";
+import { useSession } from "../../../hooks/use-session";
+import { ApiError } from "../../../lib/api";
+import { ATTENDANCE_LABELS, MARK_LABELS } from "../../../lib/attendance";
+import { forgetDevice } from "../../../lib/auth";
+import { BodyText } from "../../../lib/components/BodyText";
+import { Card } from "../../../lib/components/Card";
+import { Label } from "../../../lib/components/Label";
+import { PrimaryButton } from "../../../lib/components/PrimaryButton";
+import { errorMessage } from "../../../lib/error-messages";
+import { attendanceState } from "../../../lib/home";
+import { fonts, spacing, useTheme } from "../../../lib/tokens";
+import type { HomeData, NextMark } from "../../../types/worker";
 
 const KNOWN_SECTIONS = ["vacations", "attendance", "survey"];
 

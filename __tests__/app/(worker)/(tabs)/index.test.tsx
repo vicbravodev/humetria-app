@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
-import Home from "../../../app/(worker)/index";
-import { useSession } from "../../../hooks/use-session";
-import { ApiError, apiFetch } from "../../../lib/api";
-import { forgetDevice } from "../../../lib/auth";
-import { colors } from "../../../lib/tokens";
+import Home from "../../../../app/(worker)/(tabs)/index";
+import { useSession } from "../../../../hooks/use-session";
+import { ApiError, apiFetch } from "../../../../lib/api";
+import { forgetDevice } from "../../../../lib/auth";
+import { colors } from "../../../../lib/tokens";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -15,11 +15,11 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
-jest.mock("../../../lib/api", () => ({
-  ...jest.requireActual<typeof import("../../../lib/api")>("../../../lib/api"),
+jest.mock("../../../../lib/api", () => ({
+  ...jest.requireActual<typeof import("../../../../lib/api")>("../../../../lib/api"),
   apiFetch: jest.fn(),
 }));
-jest.mock("../../../lib/auth");
+jest.mock("../../../../lib/auth");
 
 const mockedFetch = jest.mocked(apiFetch);
 

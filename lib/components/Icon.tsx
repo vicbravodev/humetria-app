@@ -1,0 +1,23 @@
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+
+export type IconName = Exclude<SymbolViewProps["name"], string>;
+
+interface IconProps {
+  name: IconName;
+  color: string;
+  size?: number;
+}
+
+/** SF Symbols on iOS and Material Symbols on Android: the platform's own icons. */
+export function Icon({ name, color, size = 20 }: IconProps) {
+  return <SymbolView name={name} tintColor={color} size={size} />;
+}
+
+export const ICONS = {
+  chevron: { ios: "chevron.right", android: "chevron_right" },
+  external: { ios: "arrow.up.right.square", android: "open_in_new" },
+  person: { ios: "person.text.rectangle", android: "badge" },
+  calendar: { ios: "calendar", android: "calendar_month" },
+  sun: { ios: "sun.max", android: "beach_access" },
+  document: { ios: "doc.text", android: "description" },
+} as const satisfies Record<string, IconName>;
