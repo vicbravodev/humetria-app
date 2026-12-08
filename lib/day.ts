@@ -144,9 +144,19 @@ export function dayPlan(day: Day, now: Date): DayPlan {
  * One field of the date in the center's zone. Each field is formatted alone: Hermes (the phone's engine) labels the parts of a
  * combined format wrongly, and the phone read «Lunes 7 de 21».
  */
-function localField(at: Date, timezone: string, field: "weekday" | "day" | "month" | "hour"): string {
-  const options: Intl.DateTimeFormatOptions =
-    field === "weekday" ? { weekday: "long" } : field === "day" ? { day: "numeric" } : field === "month" ? { month: "long" } : { hour: "numeric", hourCycle: "h23" };
+type Field = "weekday" | "day" | "month" | "year" | "hour" | "minute";
+
+const FIELDS: Record<Field, Intl.DateTimeFormatOptions> = {
+  weekday: { weekday: "long" },
+  day: { day: "numeric" },
+  month: { month: "long" },
+  year: { year: "numeric" },
+  hour: { hour: "numeric", hourCycle: "h23" },
+  minute: { minute: "numeric" },
+};
+
+function localField(at: Date, timezone: string, field: Field): string {
+  const options = FIELDS[field];
   return new Intl.DateTimeFormat("es-MX", { timeZone: timezone, ...options }).format(at);
 }
 
@@ -159,4 +169,17 @@ export function greeting(firstName: string, at: Date, timezone: string): string 
 export function longDate(at: Date, timezone: string): string {
   const weekday = localField(at, timezone, "weekday");
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${localField(at, timezone, "day")} de ${localField(at, timezone, "month")}`;
+}
+
+/** «7 de diciembre de 2026»: the day under a signature. */
+export function fullDate(at: Date, timezone: string): string {
+  return `${localField(at, timezone, "day")} de ${localField(at, timezone, "month")} de ${localField(at, timezone, "year")}`;
+}
+
+/** «7 dic · 9:01»: when something was signed, short. */
+export function shortStamp(at: Date, timezone: string): string {
+  const month = localField(at, timezone, "month").slice(0, 3);
+  const minute = localField(at, timezone, "minute").padStart(2, "0");
+  const hour = Number.parseInt(localField(at, timezone, "hour"), 10);
+  return `${localField(at, timezone, "day")} ${month} · ${String(hour)}:${minute}`;
 }

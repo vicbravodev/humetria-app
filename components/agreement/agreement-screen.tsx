@@ -2,22 +2,25 @@ import { useQueryClient } from "@tanstack/react-query";
 import { NotificationFeedbackType, notificationAsync } from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
 
+import { useHome } from "../../hooks/use-home";
 import { usePunch } from "../../hooks/use-punch";
 import { useTurnable } from "../../hooks/use-turnable";
 import { useSession } from "../../hooks/use-session";
-import { Button } from "../../lib/components/Button";
-import { Icon, ICONS } from "../../lib/components/Icon";
+import { agreementSections } from "../../lib/agreement-sections";
 import { LoadState } from "../../lib/components/LoadState";
 import { errorMessage } from "../../lib/error-messages";
 import { signAgreement } from "../../lib/mark-flow";
 import type { Agreement } from "../../lib/punch";
 import { toStroke } from "../../lib/stroke";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { fullDate, shortStamp } from "../../lib/day";
 import type { WorkerSession } from "../../types/worker";
-import { type PadDrawing, SignaturePad } from "../../lib/components/SignaturePad";
+import type { PadDrawing } from "../../lib/components/SignaturePad";
+import { AgreementRead } from "./agreement-read";
+import { AgreementSigned } from "./agreement-signed";
+import { KeyOnly } from "./key-only";
+import { TraceSheet } from "./trace-sheet";
 
 type Step = "read" | "trace" | "no_trace" | "signed";
 
@@ -29,6 +32,7 @@ function useSigning(session: WorkerSession, initial: Agreement) {
   const [step, setStep] = useState<Step>("read");
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [signed, setSigned] = useState<{ at: Date; traced: boolean } | null>(null);
 
   async function sign(drawing: PadDrawing | null) {
     setBusy(true);
@@ -43,6 +47,7 @@ function useSigning(session: WorkerSession, initial: Agreement) {
         return;
       }
       void notificationAsync(NotificationFeedbackType.Success);
+      setSigned({ at: new Date(), traced: stroke !== null });
       await queryClient.invalidateQueries({ queryKey: ["punch"] });
       setStep("signed");
     } catch (error) {
@@ -52,68 +57,58 @@ function useSigning(session: WorkerSession, initial: Agreement) {
     }
   }
 
-  return { agreement, step, setStep, notice, busy, sign };
+  return { agreement, step, setStep, notice, busy, sign, signed };
 }
 
-function Signing({ session, initial }: { session: WorkerSession; initial: Agreement }) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const { agreement, step, setStep, notice, busy, sign } = useSigning(session, initial);
+interface SigningProps {
+  session: WorkerSession;
+  initial: Agreement;
+  company: string | null;
+  now: string;
+  timezone: string;
+}
+
+function Signing({ session, initial, company, now, timezone }: SigningProps) {
+  const { agreement, step, setStep, notice, busy, sign, signed } = useSigning(session, initial);
   const [drawing, setDrawing] = useState<PadDrawing>(EMPTY);
   const drawn = toStroke(drawing.lines, drawing.width, drawing.height) !== null;
   useTurnable(step === "trace");
 
-  if (step === "signed") {
+  if (step === "signed" && signed !== null) {
     return (
-      <View style={[styles.signed, { backgroundColor: theme.background, paddingTop: insets.top + spacing.xl }]}>
-        <Icon name={ICONS.check} color={theme.primary} size={64} />
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>Acuerdo firmado</Text>
-        <Text style={[styles.body, { color: theme.mutedForeground, textAlign: "center" }]}>
-          Su acta queda en «Mis documentos firmados». Ya puede marcar.
-        </Text>
-        <Button title="Ir a marcar" onPress={() => {
-          router.back();
-        }} />
-      </View>
+      <AgreementSigned signedAt={shortStamp(signed.at, timezone)} traced={signed.traced} onMark={() => {
+        router.back();
+      }} />
     );
+  }
+  if (step === "no_trace") {
+    return <KeyOnly name={session.name} busy={busy} onSign={() => void sign(null)} onTrace={() => {
+      setStep("trace");
+    }} />;
   }
 
   return (
-    <View style={[styles.page, { backgroundColor: Platform.OS === "android" ? theme.surface : theme.background }]}>
-      <ScrollView contentContainerStyle={[styles.text, { paddingTop: insets.top + spacing.md }]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>Acuerdo de registro electrónico</Text>
-        {notice !== null ? <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
-        <Text style={[styles.body, { color: theme.foreground }]}>{agreement.body}</Text>
-      </ScrollView>
-      <View style={[styles.bottom, { backgroundColor: theme.card, paddingBottom: insets.bottom + spacing.md }]}>
-        {step === "read" ? <Button title="Firmar el acuerdo" onPress={() => {
-          setStep("trace");
-        }} /> : null}
-        {step === "trace" ? (
-          <>
-            <Text style={[styles.sheetTitle, { color: theme.foreground }]}>Trace su firma</Text>
-            <SignaturePad drawing={drawing} onChange={setDrawing} />
-            <View style={styles.row}>
-              <View style={styles.half}><Button title="Borrar" kind="plain" onPress={() => {
-                setDrawing(EMPTY);
-              }} /></View>
-              <View style={styles.half}><Button title="Firmar" disabled={!drawn || busy} onPress={() => void sign(drawing)} /></View>
-            </View>
-            <Button title="No puedo trazar" kind="plain" onPress={() => {
-              setStep("no_trace");
-            }} />
-          </>
-        ) : null}
-        {step === "no_trace" ? (
-          <>
-            <Text style={[styles.body, { color: theme.foreground }]}>Firmará solo con la llave de este teléfono. Su acta dirá que no trazó.</Text>
-            <Button title="Firmar con mi llave" disabled={busy} onPress={() => void sign(null)} />
-            <Button title="Prefiero trazar" kind="plain" onPress={() => {
-              setStep("trace");
-            }} />
-          </>
-        ) : null}
-      </View>
+    <View style={styles.page}>
+      <AgreementRead company={company} sections={agreementSections(agreement.body)} notice={notice} onBack={() => {
+        router.back();
+      }} onSign={() => {
+        setStep("trace");
+      }} />
+      {step === "trace" ? (
+        <TraceSheet
+          drawing={drawing}
+          onChange={setDrawing}
+          signer={`${session.name} · ${fullDate(new Date(now), timezone)}`}
+          canSign={drawn && !busy}
+          onClear={() => {
+            setDrawing(EMPTY);
+          }}
+          onNoTrace={() => {
+            setStep("no_trace");
+          }}
+          onSign={() => void sign(drawing)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -122,6 +117,7 @@ function Signing({ session, initial }: { session: WorkerSession; initial: Agreem
 export default function AgreementScreen() {
   const session = useSession((state) => state.session);
   const { data, error, refetch } = usePunch(session);
+  const home = useHome(session);
   const nothingToSign = data !== undefined && data.agreement === null;
 
   useEffect(() => {
@@ -130,18 +126,9 @@ export default function AgreementScreen() {
 
   if (session === null || nothingToSign) return null;
   if (data?.agreement == null) return <LoadState error={error} onRetry={() => void refetch()} />;
-  return <Signing session={session} initial={data.agreement} />;
+  return <Signing session={session} initial={data.agreement} company={home.data?.company.name ?? null} now={data.now} timezone={data.timezone} />;
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  text: { padding: spacing.lg, gap: spacing.md },
-  title: { fontSize: 26, lineHeight: 32, fontFamily: fonts.semibold },
-  body: { fontSize: 17, lineHeight: 25, fontFamily: fonts.regular },
-  notice: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
-  bottom: { padding: spacing.md, gap: spacing.sm, borderTopLeftRadius: 32, borderTopRightRadius: 32 },
-  sheetTitle: { fontSize: 20, fontFamily: fonts.semibold },
-  row: { flexDirection: "row", gap: spacing.sm },
-  half: { flex: 1 },
-  signed: { flex: 1, alignItems: "center", gap: spacing.md, padding: spacing.lg },
 });

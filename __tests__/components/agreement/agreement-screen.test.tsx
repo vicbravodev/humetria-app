@@ -58,7 +58,15 @@ const PUNCH: PunchScreen = {
   next: ["start"],
   qrTypes: [],
   zones: [],
-  agreement: { version: 4, body: "Acepto registrar mi asistencia con la llave de este teléfono." },
+  agreement: { version: 4, body: "Cómo se registra. Acepto registrar mi asistencia con la llave de este teléfono." },
+};
+
+const HOME = {
+  now: "2026-12-07T15:00:00Z",
+  company: { name: "Alba del Bajío" },
+  person: { firstName: "Ximena", fullName: "Ximena Chávez" },
+  day: null,
+  sections: [],
 };
 
 async function renderAgreement() {
@@ -73,17 +81,40 @@ async function renderAgreement() {
 beforeEach(() => {
   jest.clearAllMocks();
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
-  jest.mocked(apiFetch).mockResolvedValue(PUNCH);
+  jest.mocked(apiFetch).mockImplementation((path) => Promise.resolve(path.endsWith("/home") ? HOME : PUNCH));
   jest.mocked(signAgreement).mockResolvedValue({ kind: "accepted" });
 });
 
 describe("Firmar el acuerdo", () => {
-  it("shows the whole text before anything is signed", async () => {
+  it("shows the whole text, by section, before anything is signed", async () => {
     await renderAgreement();
 
     expect(await screen.findByText("Acepto registrar mi asistencia con la llave de este teléfono.")).toBeTruthy();
     expect(screen.getByRole("header", { name: "Acuerdo de registro electrónico" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Cómo se registra" })).toBeTruthy();
+    expect(screen.getByText("1 de 2 · Leer")).toBeTruthy();
+    expect(await screen.findByText("Alba del Bajío · versión vigente")).toBeTruthy();
+    expect(screen.getByText("Se firma una vez por versión.")).toBeTruthy();
     expect(signAgreement).not.toHaveBeenCalled();
+  });
+
+  it("goes back without signing", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Atrás" }));
+
+    expect(router.back).toHaveBeenCalled();
+    expect(signAgreement).not.toHaveBeenCalled();
+  });
+
+  it("names who signs and the day under the pad", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+
+    expect(screen.getByRole("header", { name: "Trace su firma" })).toBeTruthy();
+    expect(screen.getByText("2 de 2")).toBeTruthy();
+    expect(screen.getByText("Ximena Chávez · 7 de diciembre de 2026")).toBeTruthy();
   });
 
   it("lets the phone turn sideways only while the person traces", async () => {
@@ -99,11 +130,14 @@ describe("Firmar el acuerdo", () => {
     await renderAgreement();
 
     await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
-    expect(screen.getByRole("button", { name: "Firmar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Firmar con mi llave" })).toBeDisabled();
     await fireEvent.press(screen.getByText("Trazar"));
-    await fireEvent.press(screen.getByRole("button", { name: "Firmar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
 
     expect(await screen.findByText("Acuerdo firmado")).toBeTruthy();
+    expect(screen.getByText("Ya puede marcar con este teléfono. Su acta queda en Cuenta.")).toBeTruthy();
+    expect(screen.getByText("Trazo y su llave")).toBeTruthy();
+    expect(screen.getByText("Firmado")).toBeTruthy();
     expect(signAgreement).toHaveBeenCalledWith("alba", "s-1", 4, { w: 1000, h: 400, strokes: [[[0, 0], [1000, 400]]] });
   });
 
@@ -114,7 +148,7 @@ describe("Firmar el acuerdo", () => {
     await fireEvent.press(screen.getByText("Trazar"));
     await fireEvent.press(screen.getByRole("button", { name: "Borrar" }));
 
-    expect(screen.getByRole("button", { name: "Firmar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Firmar con mi llave" })).toBeDisabled();
   });
 
   it("signs with the key alone when the person cannot trace, and the acta says so", async () => {
@@ -122,10 +156,12 @@ describe("Firmar el acuerdo", () => {
 
     await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
     await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
-    expect(screen.getByText("Firmará solo con la llave de este teléfono. Su acta dirá que no trazó.")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Firmar solo con su llave" })).toBeTruthy();
+    expect(screen.getByText("Si no puede trazar, firme solo con su llave. El acta lo dirá y mostrará su nombre: Ximena Chávez.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
 
     expect(await screen.findByText("Acuerdo firmado")).toBeTruthy();
+    expect(screen.getByText("Solo su llave")).toBeTruthy();
     expect(signAgreement).toHaveBeenCalledWith("alba", "s-1", 4, null);
   });
 
@@ -147,10 +183,20 @@ describe("Firmar el acuerdo", () => {
 
     await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
     await fireEvent.press(screen.getByText("Trazar"));
-    await fireEvent.press(screen.getByRole("button", { name: "Firmar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
 
     expect(await screen.findByText("No se confirmó su huella o su rostro. Intente de nuevo.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Firmar" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Firmar con mi llave" })).toBeEnabled();
+  });
+
+  it("goes back to tracing from the key-only page", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Volver a trazar" }));
+
+    expect(screen.getByRole("header", { name: "Trace su firma" })).toBeTruthy();
   });
 
   it("goes back to Inicio to mark once signed", async () => {
@@ -167,7 +213,7 @@ describe("Firmar el acuerdo", () => {
   });
 
   it("goes back when there is nothing left to sign", async () => {
-    jest.mocked(apiFetch).mockResolvedValue({ ...PUNCH, agreement: null });
+    jest.mocked(apiFetch).mockImplementation((path) => Promise.resolve(path.endsWith("/home") ? HOME : { ...PUNCH, agreement: null }));
     await renderAgreement();
 
     await waitFor(() => {

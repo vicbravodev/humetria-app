@@ -1,4 +1,4 @@
-import { dayPlan, durationLabel, greeting, longDate, workedMinutes, type DayMark } from "../../lib/day";
+import { dayPlan, durationLabel, fullDate, greeting, longDate, shortStamp, workedMinutes, type DayMark } from "../../lib/day";
 
 function mark(type: DayMark["type"], at: string, time: string): DayMark {
   return { type, at, time };
@@ -155,5 +155,19 @@ describe("greeting and date, in the center's time", () => {
   it("reads the day as «Lunes 7 de diciembre»", () => {
     expect(longDate(new Date("2026-12-07T15:00:00Z"), "America/Mexico_City")).toBe("Lunes 7 de diciembre");
     expect(longDate(new Date("2026-12-08T03:00:00Z"), "America/Mexico_City")).toBe("Lunes 7 de diciembre");
+  });
+});
+
+describe("fullDate", () => {
+  it("says the day under the signature, in the center's zone", () => {
+    expect(fullDate(new Date("2026-12-07T15:00:00Z"), "America/Mexico_City")).toBe("7 de diciembre de 2026");
+    expect(fullDate(new Date("2027-01-01T03:00:00Z"), "America/Mexico_City")).toBe("31 de diciembre de 2026");
+  });
+});
+
+describe("shortStamp", () => {
+  it("says the day and the minute of a signature, short", () => {
+    expect(shortStamp(new Date("2026-12-07T15:01:00Z"), "America/Mexico_City")).toBe("7 dic · 9:01");
+    expect(shortStamp(new Date("2026-09-30T23:45:00Z"), "America/Mexico_City")).toBe("30 sep · 17:45");
   });
 });
