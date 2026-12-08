@@ -43,7 +43,7 @@ export function answeredLine(week: Week): string | null {
   return `${verb} el ${date.charAt(0).toLowerCase()}${date.slice(1)} a las ${clockLabel(time)}.`;
 }
 
-const NAMES: Record<WeekRequest["type"], string> = { start: "Entrada", break_start: "Salida a comer", break_end: "Regreso de comer", end: "Salida" };
+export const MARK_NAMES: Record<WeekRequest["type"], string> = { start: "Entrada", break_start: "Salida a comer", break_end: "Regreso de comer", end: "Salida" };
 
 export const REQUEST_STATUS: Partial<Record<string, { label: string; tone: BadgeTone }>> = {
   pending: { label: "Pendiente", tone: "warning" },
@@ -54,5 +54,15 @@ export const REQUEST_STATUS: Partial<Record<string, { label: string; tone: Badge
 /** «Entrada del mar 1: 9:14 → 9:00», or the hour asked for a mark that was missing. */
 export function requestLine(request: WeekRequest): string {
   const change = request.previous === null ? clockLabel(request.time) : `${clockLabel(request.previous)} → ${clockLabel(request.time)}`;
-  return `${NAMES[request.type]} del ${shortDay(request.day)}: ${change}`;
+  return `${MARK_NAMES[request.type]} del ${shortDay(request.day)}: ${change}`;
 }
+
+export const CORRECTION_REFUSALS: Partial<Record<string, string>> = {
+  reason_invalid: "Escriba el motivo con al menos 10 letras.",
+  future_time: "Una de las horas aún no llega. Revise que sea la del día que corrige.",
+  too_old: "Ese día tiene más de 35 días. Pida el cambio directamente a RH.",
+  too_many_pending: "Ya tiene 10 correcciones sin respuesta. Espere a que RH las revise.",
+  sequence_invalid: "Las horas no siguen el orden del día. Revíselas.",
+  type_mismatch: "Una marca de ese día cambió mientras la corregía. Vuelva a abrir el día.",
+  already_requested: "Ya pidió esta corrección. RH la está revisando.",
+};

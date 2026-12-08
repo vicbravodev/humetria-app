@@ -90,3 +90,18 @@ export function clockDate(time: string, usual: string): Date {
 export function timeOfClock(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
+
+function hourOf(draft: readonly DraftEntry[], type: NextMark): string | null {
+  const found = draft.find((entry) => entry.type === type);
+  return found === undefined ? null : found.time.replace(/^0(\d)/, "$1");
+}
+
+/** «9:00 a 18:00, comida de 14:00 a 15:00»: the day as the draft would leave it. */
+export function draftLine(draft: readonly DraftEntry[]): string {
+  const start = hourOf(draft, "start");
+  const end = hourOf(draft, "end");
+  const lunchFrom = hourOf(draft, "break_start");
+  const lunchTo = hourOf(draft, "break_end");
+  const span = end === null ? `Desde las ${start ?? ""}, sin salida` : `${start ?? ""} a ${end}`;
+  return lunchFrom !== null && lunchTo !== null ? `${span}, comida de ${lunchFrom} a ${lunchTo}` : span;
+}

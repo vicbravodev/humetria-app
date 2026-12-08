@@ -1,4 +1,4 @@
-import { clockDate, correctionChanges, dayDraft, draftProblem, missingMarks, nextDate, timeOfClock, withMark, type DraftEntry } from "../../lib/correction";
+import { clockDate, correctionChanges, dayDraft, draftLine, draftProblem, missingMarks, nextDate, timeOfClock, withMark, type DraftEntry } from "../../lib/correction";
 import type { WeekDay, WeekMark } from "../../lib/week";
 import type { NextMark } from "../../types/worker";
 
@@ -109,5 +109,20 @@ describe("clockDate and timeOfClock", () => {
 
   it("starts a blank hour at its usual one", () => {
     expect(timeOfClock(clockDate("", "14:00"))).toBe("14:00");
+  });
+});
+
+describe("draftLine", () => {
+  const entry = (type: NextMark, time: string): DraftEntry => ({ markId: null, type, was: null, time, nextDay: false });
+
+  it("tells the day as it would stay, with its lunch", () => {
+    expect(draftLine([entry("start", "09:00"), entry("break_start", "14:00"), entry("break_end", "15:00"), entry("end", "18:00")])).toBe(
+      "9:00 a 18:00, comida de 14:00 a 15:00",
+    );
+    expect(draftLine([entry("start", "09:00"), entry("end", "18:30")])).toBe("9:00 a 18:30");
+  });
+
+  it("says when the day still lacks its exit", () => {
+    expect(draftLine([entry("start", "08:05")])).toBe("Desde las 8:05, sin salida");
   });
 });
