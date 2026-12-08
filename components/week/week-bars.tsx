@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { mix } from "../../lib/brand";
 import { dayLine, type Week, type WeekDay } from "../../lib/week";
 import { type DayClock, dayDetail, dayGaps, dayShortfall, daySegments, type Axis, openMinutes, weekAxis } from "../../lib/week-bars";
 import { shortDay } from "../../lib/week-words";
@@ -8,6 +9,11 @@ import { fonts, useTheme } from "../../lib/tokens";
 
 function clock(minutes: number): string {
   return `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** The lunch: the company's color, pale and solid, so the hour lines under it do not show through. */
+function lunchColor(primary: string, page: string): string {
+  return mix(page.toLowerCase(), primary.toLowerCase(), 0.25);
 }
 
 /** A stretch still open, drawn short and paler: it has no end yet. */
@@ -29,9 +35,6 @@ function Bar({ day, axis, now }: { day: WeekDay; axis: Axis; now: DayClock }) {
   const hours = Array.from({ length: (axis.to - axis.from) / 60 - 1 }, (_, index) => axis.from + (index + 1) * 60);
   return (
     <View style={[styles.track, { backgroundColor: theme.container }]}>
-      {dayGaps(day).map((gap) => (
-        <Piece key={`gap-${String(gap.from)}`} from={gap.from} to={gap.to ?? gap.from} axis={axis} style={{ backgroundColor: `${theme.primary}40` }} />
-      ))}
       {segments.map((segment) => (
         <Piece
           key={`work-${String(segment.from)}`}
@@ -41,12 +44,16 @@ function Bar({ day, axis, now }: { day: WeekDay; axis: Axis; now: DayClock }) {
           style={{ backgroundColor: theme.primary, opacity: segment.to === null ? 0.55 : 1 }}
         />
       ))}
-      {last !== null && short > 0 ? (
-        <Piece from={last} to={last + short} axis={axis} style={[styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }]} />
-      ) : null}
       {hours.map((hour) => (
         <View key={hour} style={[styles.hour, { left: `${String(((hour - axis.from) / (axis.to - axis.from)) * 100)}%`, backgroundColor: theme.card }]} />
       ))}
+      {/* The lunch over the hour lines: one calm stretch, not thin strips where it does not fall on the hour. */}
+      {dayGaps(day).map((gap) => (
+        <Piece key={`gap-${String(gap.from)}`} from={gap.from} to={gap.to ?? gap.from} axis={axis} style={{ backgroundColor: lunchColor(theme.primary, theme.card) }} />
+      ))}
+      {last !== null && short > 0 ? (
+        <Piece from={last} to={last + short} axis={axis} style={[styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }]} />
+      ) : null}
     </View>
   );
 }
@@ -55,7 +62,7 @@ function Legend() {
   const theme = useTheme();
   const items = [
     { label: "Trabajo", style: { backgroundColor: theme.primary } },
-    { label: "Comida", style: { backgroundColor: `${theme.primary}40` } },
+    { label: "Comida", style: { backgroundColor: lunchColor(theme.primary, theme.card) } },
     { label: "Faltante", style: [styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }] },
   ];
   return (
