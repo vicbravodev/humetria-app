@@ -8,9 +8,16 @@ export interface BrandTone {
   soft: string;
 }
 
+/** The color as the company picked it, for a band with text on it, and the text that reads best there. */
+export interface BrandBand {
+  color: string;
+  onColor: string;
+}
+
 export interface CompanyColors {
   light: BrandTone;
   dark: BrandTone;
+  band?: BrandBand;
 }
 
 /** The palette with the company's color, and the band on top of Hoy with its text. */
@@ -51,10 +58,15 @@ function isTone(value: unknown): value is BrandTone {
 }
 
 /** The colors the API sends, or null: then the app looks like Humetría. */
+function isBand(value: unknown): value is BrandBand {
+  return isRecord(value) && [value["color"], value["onColor"]].every((color) => typeof color === "string" && HEX.test(color));
+}
+
 export function companyColors(value: unknown): CompanyColors | null {
   if (!isRecord(value)) return null;
-  const { light, dark } = value;
-  return isTone(light) && isTone(dark) ? { light, dark } : null;
+  const { light, dark, band } = value;
+  if (!isTone(light) || !isTone(dark)) return null;
+  return isBand(band) ? { light, dark, band } : { light, dark };
 }
 
 /**
@@ -68,9 +80,11 @@ export function brandPalette(scheme: "light" | "dark", brand: CompanyColors | nu
     return { ...base, band, onBand: colors.light.primaryForeground };
   }
   const tone = brand[scheme];
-  const lightColor = luminance(brand.light.primary) > 0.4;
-  const band = scheme === "light" ? brand.light.primary : mix(brand.light.primary, "#000000", lightColor ? 0.7 : 0.45);
-  const onBand = scheme === "light" ? brand.light.onPrimary : "#ffffff";
+  // The band keeps the color as picked (a lime stays lime, with dark text); older servers send only the readable one.
+  const picked = brand.band ?? { color: brand.light.primary, onColor: brand.light.onPrimary };
+  const lightColor = luminance(picked.color) > 0.4;
+  const band = scheme === "light" ? picked.color : mix(picked.color, "#000000", lightColor ? 0.7 : 0.45);
+  const onBand = scheme === "light" ? picked.onColor : "#ffffff";
   return {
     ...base,
     primary: tone.primary,

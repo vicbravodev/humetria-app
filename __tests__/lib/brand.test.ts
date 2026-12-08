@@ -6,10 +6,11 @@ const ALBA = {
   dark: { primary: "#9db8f0", onPrimary: "#0f1716", soft: "#1b2a45" },
 };
 
-// A light brand color: the server gives it dark text (item 10 of the review).
+// A light brand color, as the server sends it: darkened to olive where it is text, picked lime for the band (§1, `band`).
 const LIMA = {
-  light: { primary: "#c6e84a", onPrimary: "#14211f", soft: "#f4fadf" },
-  dark: { primary: "#c6e84a", onPrimary: "#14211f", soft: "#2c3316" },
+  light: { primary: "#677926", onPrimary: "#ffffff", soft: "#f4fadf" },
+  dark: { primary: "#c6e84a", onPrimary: "#0f1716", soft: "#2c3316" },
+  band: { color: "#c6e84a", onColor: "#14211f" },
 };
 
 describe("brandPalette", () => {
@@ -32,8 +33,12 @@ describe("brandPalette", () => {
     });
   });
 
-  it("keeps the dark text of a light company color on its buttons and its band", () => {
-    expect(brandPalette("light", LIMA)).toMatchObject({ primary: "#c6e84a", primaryForeground: "#14211f", band: "#c6e84a", onBand: "#14211f" });
+  it("keeps a light company color as picked on its band, with dark text; the readable olive stays for links and buttons", () => {
+    expect(brandPalette("light", LIMA)).toMatchObject({ primary: "#677926", primaryForeground: "#ffffff", band: "#c6e84a", onBand: "#14211f" });
+  });
+
+  it("falls back to the readable color for the band when the API sends no picked one", () => {
+    expect(brandPalette("light", { light: LIMA.light, dark: LIMA.dark })).toMatchObject({ band: "#677926", onBand: "#ffffff" });
   });
 
   it("puts the company's own dark tone on top in the dark look, never a gray band", () => {
@@ -65,6 +70,8 @@ describe("mix", () => {
 describe("companyColors", () => {
   it("reads the colors the API sends, and nothing that is not a color", () => {
     expect(companyColors(ALBA)).toEqual(ALBA);
+    expect(companyColors(LIMA)).toEqual(LIMA);
+    expect(companyColors({ ...LIMA, band: { color: "lime", onColor: "#14211f" } })).toEqual({ light: LIMA.light, dark: LIMA.dark });
     expect(companyColors(null)).toBeNull();
     expect(companyColors({ light: ALBA.light })).toBeNull();
     expect(companyColors({ ...ALBA, dark: { ...ALBA.dark, primary: "blue" } })).toBeNull();
