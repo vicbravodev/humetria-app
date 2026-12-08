@@ -1,4 +1,4 @@
-import { addMonths, monthGrid, monthTitle, pickDay, type DateRange } from "../../lib/calendar";
+import { addMonths, dayName, monthGrid, monthTitle, pickDay, shortDate, type DateRange } from "../../lib/calendar";
 
 describe("monthGrid", () => {
   it("lays the month in weeks from Monday, with blanks before the first day", () => {
@@ -38,5 +38,12 @@ describe("pickDay", () => {
   it("starts again when the last day is before the first, or the range was complete", () => {
     expect(pickDay({ start: "2026-12-22", end: null }, "2026-12-20")).toEqual({ start: "2026-12-20", end: null });
     expect(pickDay({ start: "2026-12-22", end: "2026-12-24" }, "2026-12-28")).toEqual({ start: "2026-12-28", end: null });
+  });
+});
+
+describe("dayName and shortDate", () => {
+  it("names the day in full for the reader, and short for the cell", () => {
+    expect(dayName("2026-12-22")).toBe("martes 22 de diciembre");
+    expect(shortDate("2026-12-26")).toBe("sáb 26 dic");
   });
 });

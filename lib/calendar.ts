@@ -45,3 +45,24 @@ export function pickDay(range: DateRange, date: string): DateRange {
   if (range.start === null || range.end !== null || date < range.start) return { start: date, end: null };
   return { start: range.start, end: date };
 }
+
+const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const SHORT_WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const SHORT_MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+function weekday(date: string): number {
+  const [year = 1970, month = 1, day = 1] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+/** «martes 22 de diciembre»: how a screen reader says a day of the calendar. */
+export function dayName(date: string): string {
+  const [, month = 1, day = 1] = date.split("-").map(Number);
+  return `${WEEKDAYS[weekday(date)] ?? ""} ${String(day)} de ${(MONTH_NAMES[month - 1] ?? "").toLowerCase()}`;
+}
+
+/** «sáb 26 dic». */
+export function shortDate(date: string): string {
+  const [, month = 1, day = 1] = date.split("-").map(Number);
+  return `${SHORT_WEEKDAYS[weekday(date)] ?? ""} ${String(day)} ${SHORT_MONTHS[month - 1] ?? ""}`;
+}
