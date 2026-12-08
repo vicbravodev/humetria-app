@@ -120,6 +120,15 @@ describe("useSession", () => {
     expect(useSession.getState().session).toEqual(session);
   });
 
+  it("loadFromStorage opens without a session when the keychain cannot be read, instead of a blank screen forever", async () => {
+    jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error("keychain locked"));
+    useSession.setState({ session });
+
+    await useSession.getState().loadFromStorage();
+
+    expect(useSession.getState().session).toBeNull();
+  });
+
   it("loadFromStorage leaves null when stored data is invalid", async () => {
     await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify({ foo: "bar" }));
     await useSession.getState().loadFromStorage();

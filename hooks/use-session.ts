@@ -51,7 +51,9 @@ export const useSession = create<SessionState>((set) => ({
     await removeItem(SESSION_STORAGE_KEY);
     set({ session: null, verifiedAt: null });
   },
+  // A keychain that cannot be read opens the app without a session (the person enters again), never a blank screen.
   loadFromStorage: async () => {
-    set({ session: await readStoredSession(), verifiedAt: null });
+    const session = await readStoredSession().catch(() => null);
+    set({ session, verifiedAt: null });
   },
 }));
