@@ -1,6 +1,7 @@
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
 
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../tokens";
+import { Glass } from "./Glass";
 import { Icon, type IconName } from "./Icon";
 
 export type ButtonKind = "prominent" | "secondary" | "plain";
@@ -26,6 +27,22 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
   const foreground = danger ? theme.danger : { prominent: theme.primaryForeground, secondary: android ? theme.onSecondaryContainer : theme.foreground, plain: theme.primary }[kind];
   const height = kind === "prominent" ? (android ? 60 : 56) : kind === "secondary" ? 52 : MIN_TOUCH_TARGET;
 
+  const content = (
+    <>
+      {icon === undefined ? null : <Icon name={icon} color={foreground} size={20} />}
+      <Text style={[styles.text, { color: foreground, fontFamily: kind === "plain" ? fonts.medium : fonts.semibold }]}>{title}</Text>
+    </>
+  );
+
+  // On iOS the step beside the main one is glass, as the system's own.
+  if (kind === "secondary" && !android) {
+    return (
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => (pressed || disabled ? styles.dim : null)}>
+        <Glass style={[styles.button, { minHeight: height }]}>{content}</Glass>
+      </Pressable>
+    );
+  }
+
   return (
     <Pressable
       accessibilityRole="button"
@@ -35,8 +52,7 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
       android_ripple={{ color: theme.separator, borderless: false }}
       style={({ pressed }) => [styles.button, { minHeight: height, backgroundColor: background }, (pressed || disabled) && styles.dim]}
     >
-      {icon === undefined ? null : <Icon name={icon} color={foreground} size={20} />}
-      <Text style={[styles.text, { color: foreground, fontFamily: kind === "plain" ? fonts.medium : fonts.semibold }]}>{title}</Text>
+      {content}
     </Pressable>
   );
 }

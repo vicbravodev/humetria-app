@@ -10,11 +10,13 @@ interface ScreenProps {
   subtitle?: string;
   /** A page opened from another: «Regresar» above the title. */
   onBack?: () => void;
+  /** A row above the title: Inicio names the company and opens the account. */
+  top?: ReactNode;
   children: ReactNode;
 }
 
 /** A tab's page: large title on the grouped background, scrolling under the system's bars. */
-export function Screen({ title, subtitle, onBack, children }: ScreenProps) {
+export function Screen({ title, subtitle, onBack, top, children }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const background = Platform.OS === "android" ? theme.surface : theme.background;
@@ -34,6 +36,7 @@ export function Screen({ title, subtitle, onBack, children }: ScreenProps) {
           <Icon name={ICONS.back} color={theme.foreground} />
         </Pressable>
       ) : null}
+      {top}
       <View style={styles.head}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>
           {title}

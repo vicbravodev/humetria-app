@@ -12,16 +12,8 @@ import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
+import { initials } from "../../lib/initials";
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
-
-function initials(fullName: string): string {
-  return fullName
-    .split(/\s+/)
-    .filter((word) => word.length > 0)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
-}
 
 function Action({ title, danger = false, onPress }: { title: string; danger?: boolean; onPress: () => void }) {
   const theme = useTheme();

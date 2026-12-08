@@ -16,6 +16,7 @@ import { dayPlan, greeting, longDate } from "../../lib/day";
 import { useTheme } from "../../lib/tokens";
 import type { HomeSection } from "../../types/worker";
 import { DayCard } from "./day-card";
+import { HomeHeader } from "./home-header";
 import { OfflineHome } from "./offline-home";
 import { OfflineQueue } from "./offline-queue";
 
@@ -74,7 +75,11 @@ export default function HomeScreen() {
   const place = data.day?.center ?? data.company.name;
 
   return (
-    <Screen title={greeting(data.person.firstName, now, timezone)} subtitle={`${longDate(now, timezone)} · ${place}`}>
+    <Screen
+      top={<HomeHeader company={data.company.name} person={data.person.fullName} />}
+      title={greeting(data.person.firstName, now, timezone)}
+      subtitle={`${longDate(now, timezone)} · ${place}`}
+    >
       <FlashBanner />
       {data.day !== null ? <DayCard plan={dayPlan(data.day, now)} /> : null}
       <OfflineQueue />

@@ -74,6 +74,17 @@ afterEach(() => {
 });
 
 describe("Inicio", () => {
+  it("names the company at the top, and opens the account from the person's initials", async () => {
+    await renderHome();
+
+    expect(await screen.findByText("Alba del Bajío")).toBeTruthy();
+    expect(screen.getByText("AB")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cuenta" }));
+
+    expect(screen.getByText("XC")).toBeTruthy();
+    expect(router.push).toHaveBeenCalledWith("/account");
+  });
+
   it("greets the person in the center's time, with the date and the center", async () => {
     await renderHome();
 
