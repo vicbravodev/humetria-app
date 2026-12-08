@@ -34,6 +34,10 @@
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION"
       ],
+      "blockedPermissions": [
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "intentFilters": [
         {
           "action": "VIEW",
@@ -91,7 +95,8 @@
           "locationWhenInUsePermission": "Permite que Humetría tome su ubicación en el momento en que usted marca su asistencia.",
           "locationAlwaysAndWhenInUsePermission": "Solo si usted activa «Recordarme marcar al llegar»: Humetría le avisa al llegar a su centro. Su ubicación no sale del teléfono por esto.",
           "isIosBackgroundLocationEnabled": false,
-          "isAndroidBackgroundLocationEnabled": true
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": false
         }
       ],
       [
@@ -156,9 +161,9 @@
         }
       },
       "eas": {
-        "projectId": "fa09d420-05fb-4d96-bdd0-3688076b02a5"
+        "projectId": "2f13fa9d-4b69-42e2-affa-0d70e12c242a"
       }
     },
-    "owner": "vicbravodelap"
+    "owner": "humetriadev"
   }
 }
