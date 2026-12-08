@@ -1,0 +1,24 @@
+import { createLiveActivity, createWidget } from "expo-widgets";
+
+import type { DayGlance } from "../../lib/glance";
+import DayActivity from "../../widgets/day-activity.android";
+import DayWidget from "../../widgets/day-widget.android";
+
+jest.mock("expo-widgets", () => ({ createWidget: jest.fn(), createLiveActivity: jest.fn() }));
+
+const GLANCE: DayGlance = { state: "working", title: "Está trabajando", detail: "Desde las 9:02", next: "Salir a comer", url: "humetria://" };
+
+// Android has no widget nor Live Activity of expo-widgets: creating them there threw and closed the app after the finger.
+describe("Android", () => {
+  it("never creates the iOS widget nor the Live Activity", () => {
+    // The same calls lib/glance.ts makes on iOS.
+    const show: (props: DayGlance) => void = DayWidget.show;
+    const start: (props: DayGlance, url: string) => unknown = DayActivity.start;
+    show(GLANCE);
+    start(GLANCE, GLANCE.url);
+    expect(DayActivity.getInstances()).toEqual([]);
+
+    expect(createWidget).not.toHaveBeenCalled();
+    expect(createLiveActivity).not.toHaveBeenCalled();
+  });
+});

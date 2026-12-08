@@ -39,13 +39,28 @@ function isOpen(glance: DayGlance): boolean {
   return glance.state === "working" || glance.state === "on_break";
 }
 
-async function syncActivity(glance: DayGlance): Promise<void> {
+/**
+ * The widget and the Live Activity read their props through the App Group, which a free signature (Personal Team) cannot
+ * have: there they show black. Such a build says `EXPO_PUBLIC_IOS_EXTENSIONS=off`.
+ */
+export function extensionsOn(value: string | undefined): boolean {
+  return value !== "off";
+}
+
+const EXTENSIONS = extensionsOn(process.env.EXPO_PUBLIC_IOS_EXTENSIONS);
+
+async function syncActivity(glance: DayGlance, extensions: boolean): Promise<void> {
   const current = DayActivity.getInstances();
+  if (!extensions) {
+    await Promise.all(current.map((activity) => activity.end("immediate")));
+    return;
+  }
   if (!isOpen(glance)) {
     await Promise.all(current.map((activity) => activity.end("default")));
     return;
   }
-  const [first] = current;
+  const [first, ...extra] = current;
+  await Promise.all(extra.map((activity) => activity.end("immediate")));
   if (first === undefined) DayActivity.start(glance, glance.url);
   else await first.update(glance);
 }
@@ -72,12 +87,14 @@ async function attempt(step: () => Promise<void>): Promise<void> {
 }
 
 /** Puts the day on every glance of this phone; one that is not available never fails the screen. */
-export async function syncGlances(glance: DayGlance): Promise<void> {
-  await attempt(() => {
-    DayWidget.show(glance);
-    return Promise.resolve();
-  });
+export async function syncGlances(glance: DayGlance, extensions: boolean = EXTENSIONS): Promise<void> {
+  if (extensions) {
+    await attempt(() => {
+      DayWidget.show(glance);
+      return Promise.resolve();
+    });
+  }
   await syncQuickActions(glance);
-  if (Platform.OS === "ios") await attempt(() => syncActivity(glance));
+  if (Platform.OS === "ios") await attempt(() => syncActivity(glance, extensions));
   if (Platform.OS === "android") await attempt(() => syncOngoing(glance));
 }

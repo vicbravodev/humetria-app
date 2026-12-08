@@ -2,7 +2,7 @@ import { dismissNotificationAsync, scheduleNotificationAsync } from "expo-notifi
 import { Platform } from "react-native";
 
 import type { Day, DayMark } from "../../lib/day";
-import { DAY_ONGOING_ID, dayGlance, syncGlances } from "../../lib/glance";
+import { DAY_ONGOING_ID, dayGlance, extensionsOn, syncGlances } from "../../lib/glance";
 import { syncQuickActions } from "../../lib/quick-actions";
 import DayActivity from "../../widgets/day-activity";
 import DayWidget from "../../widgets/day-widget";
@@ -77,6 +77,31 @@ describe("syncGlances", () => {
     expect(update).toHaveBeenCalledWith(lunch);
   });
 
+  it("keeps a single Live Activity, ending one left over", async () => {
+    Platform.OS = "ios";
+    const update = jest.fn(() => Promise.resolve());
+    const end = jest.fn(() => Promise.resolve());
+    jest.mocked(DayActivity.getInstances).mockReturnValue([{ update, end: jest.fn() }, { update: jest.fn(), end }]);
+
+    await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW));
+
+    expect(update).toHaveBeenCalled();
+    expect(end).toHaveBeenCalledWith("immediate");
+  });
+
+  it("shows no widget nor Live Activity where the build cannot share them, and ends any left (a free signature)", async () => {
+    Platform.OS = "ios";
+    const end = jest.fn(() => Promise.resolve());
+    jest.mocked(DayActivity.getInstances).mockReturnValue([{ update: jest.fn(), end }]);
+
+    await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW), false);
+
+    expect(end).toHaveBeenCalledWith("immediate");
+    expect(DayActivity.start).not.toHaveBeenCalled();
+    expect(DayWidget.show).not.toHaveBeenCalled();
+    expect(syncQuickActions).toHaveBeenCalled();
+  });
+
   it("ends the Live Activity when the day closes", async () => {
     Platform.OS = "ios";
     const end = jest.fn(() => Promise.resolve());
@@ -108,5 +133,13 @@ describe("syncGlances", () => {
     });
 
     await expect(syncGlances(dayGlance(null, NOW))).resolves.toBeUndefined();
+  });
+});
+
+describe("extensionsOn", () => {
+  it("is on unless the build says off", () => {
+    expect(extensionsOn(undefined)).toBe(true);
+    expect(extensionsOn("")).toBe(true);
+    expect(extensionsOn("off")).toBe(false);
   });
 });
