@@ -1,39 +1,111 @@
-import { Image, Spacer, Text, VStack } from "@expo/ui/swift-ui";
-import { containerBackground, font, foregroundStyle, lineLimit, widgetURL } from "@expo/ui/swift-ui/modifiers";
+import { Circle, HStack, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
+import {
+  background,
+  containerBackground,
+  font,
+  foregroundStyle,
+  frame,
+  lineLimit,
+  monospacedDigit,
+  offset,
+  opacity,
+  shapes,
+  widgetURL,
+} from "@expo/ui/swift-ui/modifiers";
 import { createWidget, type WidgetEnvironment } from "expo-widgets";
 
 import type { DayGlance } from "../lib/glance";
+import { H_ARC } from "../lib/h-arc";
 
-/** «Mi día» on the home and the locked screen: the state of the day and its next step; a tap opens that step. */
-function DayWidgetLayout(props: DayGlance, environment: WidgetEnvironment) {
+type DayWidgetProps = DayGlance & typeof H_ARC;
+
+/**
+ * «Mi día» on the home and the locked screen, dressed in the company: its color and initials, the state, the time worked and
+ * the next step (the canvas' «Actividad en vivo y widget», approved 2026-12-08). A tap opens Hoy.
+ */
+function DayWidgetLayout(props: DayWidgetProps, environment: WidgetEnvironment) {
   "widget";
-  const symbol = props.state === "on_break" ? "fork.knife" : props.state === "working" ? "briefcase.fill" : "clock";
-  if (environment.widgetFamily === "accessoryInline") return <Text>{props.next === "" ? props.title : `${props.title} · ${props.next}`}</Text>;
+  function arc(size: number, color: string, track: number) {
+    const height = size * props.ratio;
+    const dot = size * props.dot;
+    const filled = Math.round(props.share * (props.arch.length / 2));
+    function dots(points: number[], lit: number) {
+      const out = [];
+      for (let index = 0; index < points.length / 2; index += 1) {
+        const x = (points[index * 2] ?? 0) * size - dot / 2;
+        const y = (points[index * 2 + 1] ?? 0) * height - dot / 2;
+        out.push(<Circle key={`${String(lit)}-${String(index)}`} modifiers={[frame({ width: dot, height: dot }), foregroundStyle(color), opacity(index < lit ? 1 : track), offset({ x, y })]} />);
+      }
+      return out;
+    }
+    return (
+      <ZStack alignment="topLeading" modifiers={[frame({ width: size, height })]}>
+        {dots(props.stem, 0)}
+        {dots(props.arch, filled)}
+      </ZStack>
+    );
+  }
+  function timer(size: number) {
+    const style = [font({ size, weight: "semibold" }), monospacedDigit(), lineLimit(1)];
+    if (props.timerFrom === "") return <Text modifiers={style}>{props.worked === "" ? " " : props.worked}</Text>;
+    return <Text date={new Date(props.timerFrom)} dateStyle="timer" modifiers={style} />;
+  }
+  const next = props.next === "" ? props.detail : `Sig.: ${props.next.toLowerCase()}`;
+  const status = props.status === "" ? props.title : props.status;
+  if (environment.widgetFamily === "accessoryInline") return <Text>{props.since === "" ? status : `${status} ${props.since}`}</Text>;
   if (environment.widgetFamily === "accessoryRectangular") {
     return (
-      <VStack alignment="leading" spacing={1}>
-        <Text modifiers={[font({ size: 15, weight: "semibold" })]}>{props.title}</Text>
-        <Text modifiers={[lineLimit(1)]}>{props.next === "" ? props.detail : props.next}</Text>
+      <VStack alignment="leading" spacing={1} modifiers={[widgetURL(props.url)]}>
+        <HStack spacing={6}>
+          {arc(16, "#FFFFFF", 0.3)}
+          <Text modifiers={[font({ size: 15, weight: "bold" }), lineLimit(1)]}>{status}</Text>
+        </HStack>
+        <Text modifiers={[font({ size: 14 }), monospacedDigit(), lineLimit(1)]}>{props.since === "" ? props.detail : `${props.worked} ${props.since}`}</Text>
+        <Text modifiers={[font({ size: 14 }), opacity(0.8), lineLimit(1)]}>{next}</Text>
       </VStack>
     );
   }
   return (
-    <VStack alignment="leading" spacing={4} modifiers={[containerBackground({ type: "material", material: "regular" }, "widget"), widgetURL(props.url)]}>
-      <Image systemName={symbol} size={22} color="#1F7A6B" />
+    <VStack alignment="leading" spacing={0} modifiers={[containerBackground(props.band, "widget"), foregroundStyle(props.onBand), widgetURL(props.url)]}>
+      <HStack alignment="top">
+        <Text modifiers={[font({ size: 13, weight: "heavy" }), foregroundStyle(props.band), frame({ width: 28, height: 28 }), background("#FFFFFF", shapes.roundedRectangle({ cornerRadius: 8 }))]}>{props.initials}</Text>
+        <Spacer />
+        {arc(34, props.onBand, 0.24)}
+      </HStack>
       <Spacer />
-      <Text modifiers={[font({ size: 17, weight: "semibold" }), lineLimit(2)]}>{props.title}</Text>
-      <Text modifiers={[font({ size: 13 }), foregroundStyle({ type: "hierarchical", style: "secondary" }), lineLimit(1)]}>{props.detail}</Text>
-      {props.next === "" ? null : <Text modifiers={[font({ size: 13, weight: "medium" }), foregroundStyle("#1F7A6B"), lineLimit(1)]}>{props.next}</Text>}
+      <Text modifiers={[font({ size: 15, weight: "semibold" }), lineLimit(1)]}>{status}</Text>
+      {props.state === "working" || props.state === "on_break" ? timer(34) : <Text modifiers={[font({ size: 13 }), lineLimit(2)]}>{props.detail}</Text>}
+      {next === "" ? null : <Text modifiers={[font({ size: 13, weight: "medium" }), opacity(0.85), lineLimit(1)]}>{next}</Text>}
     </VStack>
   );
 }
 
-const widget = createWidget<DayGlance>("DayWidget", DayWidgetLayout, { state: "none", title: "Abra Humetría para ver su día", detail: "", next: "", url: "humetria://", markUrl: "" });
+const EMPTY: DayGlance = {
+  state: "none",
+  title: "Abra Humetría para ver su día",
+  detail: "",
+  next: "",
+  url: "humetria://",
+  markUrl: "",
+  company: "Humetría",
+  initials: "H",
+  band: "#0B7A6F",
+  onBand: "#FFFFFF",
+  soft: "#0B7A6F",
+  status: "",
+  since: "",
+  worked: "",
+  timerFrom: "",
+  share: 0,
+  steps: [],
+};
+
+const widget = createWidget<DayWidgetProps>("DayWidget", DayWidgetLayout, { ...EMPTY, ...H_ARC });
 
 /** «Mi día»: what the widget shows now, replaced each time the day changes. */
 const DayWidget = {
   show: (props: DayGlance): void => {
-    widget.updateSnapshot(props);
+    widget.updateSnapshot({ ...props, ...H_ARC });
   },
 };
 

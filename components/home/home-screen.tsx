@@ -109,7 +109,7 @@ export default function HomeScreen() {
     if (data === undefined) return;
     const now = new Date(data.now);
     void syncExitReminder(data.day, now);
-    void syncGlances(dayGlance(data.day, now));
+    void syncGlances(dayGlance(data.day, now, data.company));
   }, [data]);
 
   if (data === undefined) {

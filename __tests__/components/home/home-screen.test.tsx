@@ -127,7 +127,9 @@ describe("Hoy", () => {
     await renderHome();
 
     await screen.findByText("Trabajando desde las 9:02");
-    expect(syncGlances).toHaveBeenCalledWith({ state: "working", title: "Está trabajando", detail: "Entró a las 9:02", next: "Salir a comer", url: "humetria://", markUrl: "humetria://mark?type=break_start" });
+    expect(syncGlances).toHaveBeenCalledWith(
+      expect.objectContaining({ state: "working", title: "Está trabajando", next: "Salir a comer", url: "humetria://", company: "Alba del Bajío", initials: "AB" }),
+    );
   });
 
   it("hides the hours until the person confirms it is them", async () => {

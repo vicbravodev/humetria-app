@@ -2,6 +2,7 @@ import { dismissNotificationAsync, scheduleNotificationAsync } from "expo-notifi
 import { Platform } from "react-native";
 
 import type { Day, DayMark } from "../../lib/day";
+import type { HomeCompany } from "../../types/worker";
 import { DAY_ONGOING_ID, dayGlance, extensionsOn, syncGlances } from "../../lib/glance";
 import { syncQuickActions } from "../../lib/quick-actions";
 import DayActivity from "../../widgets/day-activity";
@@ -24,27 +25,86 @@ function day(marks: DayMark[], next: Day["next"]): Day {
   return { center: "CEDIS", timezone: "America/Mexico_City", schedule: { start: "09:00", minutes: 480 }, marks, next };
 }
 
+const ALBA: HomeCompany = {
+  name: "Alba del Bajío",
+  initials: "AB",
+  logo: null,
+  logoDark: null,
+  colors: {
+    light: { primary: "#1F4FA3", onPrimary: "#FFFFFF", soft: "#E4EBF7" },
+    dark: { primary: "#9DB8F0", onPrimary: "#0B1A33", soft: "#1A2A47" },
+    band: { color: "#1F4FA3", onColor: "#FFFFFF" },
+  },
+};
+
+const BREAK_START: DayMark = { type: "break_start", time: "14:00", at: "2026-12-08T20:00:00Z" };
+
 describe("dayGlance", () => {
   // Victor, 2026-12-08: a tap on the Live Activity marked straight away; a tap by mistake must never record a mark.
   it("says the state, when it began and the probable next step, and a tap only opens Hoy", () => {
-    expect(dayGlance(day([START], ["break_start", "end"]), NOW)).toEqual({
-      state: "working",
-      title: "Está trabajando",
-      detail: "Entró a las 9:02",
-      next: "Salir a comer",
-      url: "humetria://",
-      markUrl: "humetria://mark?type=break_start",
-    });
+    expect(dayGlance(day([START], ["break_start", "end"]), NOW, ALBA)).toEqual(
+      expect.objectContaining({
+        state: "working",
+        title: "Está trabajando",
+        detail: "Entró a las 9:02",
+        next: "Salir a comer",
+        url: "humetria://",
+        markUrl: "humetria://mark?type=break_start",
+      }),
+    );
+  });
+
+  // Victor approved the glances of the canvas (2026-12-08): the company's color and initials, the time and the arc of Hoy.
+  it("dresses the glance in the company: its name, initials, band and the soft tone that reads on black", () => {
+    expect(dayGlance(day([START], ["break_start", "end"]), NOW, ALBA)).toEqual(
+      expect.objectContaining({ company: "Alba del Bajío", initials: "AB", band: "#1F4FA3", onBand: "#FFFFFF", soft: "#9DB8F0" }),
+    );
+  });
+
+  it("looks like Humetría without a company", () => {
+    expect(dayGlance(day([START], ["break_start", "end"]), NOW, null)).toEqual(
+      expect.objectContaining({ company: "Humetría", initials: "H", band: "#0B7A6F", onBand: "#FFFFFF" }),
+    );
+  });
+
+  it("counts the time worked from the moment that makes the timer right, and fills the arc with it", () => {
+    const glance = dayGlance(day([START], ["break_start", "end"]), NOW, ALBA);
+    expect(glance).toEqual(expect.objectContaining({ status: "Trabajando", since: "desde las 9:02", worked: "1:58", timerFrom: "2026-12-08T15:02:00.000Z" }));
+    expect(glance.share).toBeCloseTo(118 / 480, 3);
+  });
+
+  it("after the lunch, starts the timer earlier by the hours already worked, so it shows the whole day", () => {
+    const back: DayMark = { type: "break_end", time: "15:00", at: "2026-12-08T21:00:00Z" };
+    const glance = dayGlance(day([START, BREAK_START, back], ["end"]), new Date("2026-12-08T22:00:00Z"), ALBA);
+    // 4:58 before the lunch: the timer starts 4:58 before the return.
+    expect(glance.timerFrom).toBe("2026-12-08T16:02:00.000Z");
+    expect(glance.worked).toBe("5:58");
+  });
+
+  it("during the lunch, times the lunch from its start", () => {
+    const glance = dayGlance(day([START, BREAK_START], ["break_end", "end"]), new Date("2026-12-08T20:24:00Z"), ALBA);
+    expect(glance).toEqual(expect.objectContaining({ status: "En comida", since: "desde las 14:00", timerFrom: "2026-12-08T20:00:00.000Z" }));
+  });
+
+  it("lists the four marks of the day: the ones taken with their time, the next one, and what is left", () => {
+    expect(dayGlance(day([START], ["break_start", "end"]), NOW, ALBA).steps).toEqual([
+      { name: "Entrada", time: "9:02", kind: "done" },
+      { name: "Comida", time: "", kind: "next" },
+      { name: "Regreso", time: "", kind: "todo" },
+      { name: "Salida", time: "", kind: "todo" },
+    ]);
   });
 
   it("opens Hoy when there is no step, and says nothing of a day without marks", () => {
-    expect(dayGlance(null, NOW)).toEqual({ state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: "humetria://", markUrl: "" });
+    expect(dayGlance(null, NOW, ALBA)).toEqual(
+      expect.objectContaining({ state: "none", title: "Hoy no tiene marcas por hacer", next: "", url: "humetria://", markUrl: "", timerFrom: "", status: "" }),
+    );
   });
 
   it("never carries a null, which iOS cannot keep for the widget and closes the app", () => {
     const finished = day([START, { type: "end", time: "18:00", at: "2026-12-09T00:00:00Z" }], []);
-    for (const glance of [dayGlance(null, NOW), dayGlance(finished, NOW), dayGlance(day([START], ["break_start", "end"]), NOW)]) {
-      expect(Object.values(glance)).not.toContain(null);
+    for (const glance of [dayGlance(null, NOW, null), dayGlance(finished, NOW, ALBA), dayGlance(day([START], ["break_start", "end"]), NOW, ALBA)]) {
+      expect(JSON.stringify(glance)).not.toContain("null");
     }
   });
 });
