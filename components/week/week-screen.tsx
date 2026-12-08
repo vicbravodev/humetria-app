@@ -18,12 +18,12 @@ import { errorMessage } from "../../lib/error-messages";
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
 import { answerWeek, openingWeek, rangeLabel, type Week } from "../../lib/week";
 import { clockAt, type DayClock, openMinutes, weekPlanned } from "../../lib/week-bars";
-
-/** Where the week's days are counted, as the rest of the app shows them. */
-const DISPLAY_ZONE = "America/Mexico_City";
 import { WeekBars } from "./week-bars";
 import { answeredLine, BLOCKED, REQUEST_STATUS, requestLine, WEEK_REFUSALS, WEEK_STATUS } from "../../lib/week-words";
 import type { WorkerSession } from "../../types/worker";
+
+/** Where the week's days are counted, as the rest of the app shows them. */
+const DISPLAY_ZONE = "America/Mexico_City";
 
 function Nav({ week, onGo }: { week: Week; onGo: (start: string) => void }) {
   const theme = useTheme();
