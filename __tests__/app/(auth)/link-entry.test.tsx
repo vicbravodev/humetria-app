@@ -20,8 +20,13 @@ jest.mock("../../../lib/auth");
 const mockedPreview = jest.mocked(previewInvitation);
 const mockedRegister = jest.mocked(registerDevice);
 
-const company = { slug: "acme", name: "Constructora Acme", logoUrl: null };
-const preview = { company, challenge: "chal", challengeExpiresAt: "2026-12-07T18:00:00Z" };
+const company = { slug: "acme", name: "Constructora Acme", logo: null };
+const preview = {
+  company,
+  challenge: "chal",
+  challengeExpiresAt: "2026-12-07T18:00:00Z",
+  token: "abc123",
+};
 const registration = {
   company,
   person: { firstName: "María", fullName: "María López" },
@@ -30,7 +35,7 @@ const registration = {
 };
 
 async function previewToken(value: string) {
-  await fireEvent.changeText(screen.getByLabelText("Enlace de invitación"), value);
+  await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), value);
   await fireEvent.press(screen.getByText("Continuar"));
 }
 
@@ -44,7 +49,7 @@ describe("LinkEntry", () => {
   it("shows the field and a disabled button until something is typed", async () => {
     await render(<LinkEntry />);
 
-    expect(screen.getByLabelText("Enlace de invitación")).toBeTruthy();
+    expect(screen.getByLabelText("Código o enlace de invitación")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
   });
 
@@ -54,15 +59,34 @@ describe("LinkEntry", () => {
 
     await previewToken("https://humetria.mx/invitacion/abc123");
 
-    expect(mockedPreview).toHaveBeenCalledWith("abc123");
+    expect(mockedPreview).toHaveBeenCalledWith({ token: "abc123" });
     expect(await screen.findByText("Constructora Acme")).toBeTruthy();
     expect(screen.getByText("Registrar este teléfono")).toBeTruthy();
+  });
+
+  it("asks for the code first, and takes a link too", async () => {
+    await render(<LinkEntry />);
+
+    expect(screen.getByText("Escriba el código de su invitación")).toBeTruthy();
+    expect(screen.getByText(/También puede pegar el enlace/)).toBeTruthy();
+  });
+
+  it("previews a code as a code, and registers with the token it brings", async () => {
+    mockedPreview.mockResolvedValue({ ...preview, token: "from-code" });
+    mockedRegister.mockResolvedValue(registration);
+    await render(<LinkEntry />);
+
+    await previewToken("k7q4-mp2x");
+    await fireEvent.press(await screen.findByText("Registrar este teléfono"));
+
+    expect(mockedPreview).toHaveBeenCalledWith({ code: "k7q4-mp2x" });
+    expect(mockedRegister).toHaveBeenCalledWith("from-code", "chal");
   });
 
   it("shows the company logo when there is one", async () => {
     mockedPreview.mockResolvedValue({
       ...preview,
-      company: { ...company, logoUrl: "https://cdn.test/logo.png" },
+      company: { ...company, logo: { url: "https://cdn.test/logo.png", width: 120, height: 32 } },
     });
     await render(<LinkEntry />);
 
@@ -71,11 +95,14 @@ describe("LinkEntry", () => {
     expect(await screen.findByLabelText("Logotipo de Constructora Acme")).toBeTruthy();
   });
 
-  it("fills the field with the token of a deep link", async () => {
+  it("opens the invitation of a link that opened the app, without asking anything", async () => {
     mockParams = { token: "from-link" };
+    mockedPreview.mockResolvedValue({ ...preview, token: "from-link" });
     await render(<LinkEntry />);
 
-    expect(screen.getByDisplayValue("from-link")).toBeTruthy();
+    expect(await screen.findByText("Registrar este teléfono")).toBeTruthy();
+    expect(mockedPreview).toHaveBeenCalledWith({ token: "from-link" });
+    expect(mockedPreview).toHaveBeenCalledTimes(1);
   });
 
   it("shows a loading state while previewing", async () => {

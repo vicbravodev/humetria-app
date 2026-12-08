@@ -3,7 +3,8 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { getRandomValues, randomUUID } from "expo-crypto";
 import { Platform } from "react-native";
 
-export type SignaturePrefix = "register:" | "session:";
+// Each purpose its own prefix: a signature to mark never enters, and none is an acta but `sign:` (contract of the backend).
+export type SignaturePrefix = "register:" | "session:" | "mark:" | "sign:";
 
 export interface DeviceKey {
   deviceKeyId: string;

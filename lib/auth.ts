@@ -11,6 +11,7 @@ import type {
 import { ApiError, apiFetch } from "./api";
 import { type DeviceKey, generateDeviceKey, signChallenge } from "./crypto";
 import { isRecord } from "./guards";
+import type { InvitationInput } from "./invitation-token";
 import { getItem, removeItem, setItem } from "./storage";
 
 const DEVICE_KEY = "worker_device";
@@ -120,9 +121,20 @@ export function forgetDevice(): Promise<void> {
   return removeItem(DEVICE_KEY);
 }
 
-export async function previewInvitation(token: string): Promise<InvitationPreview> {
-  const response = await apiFetch("/invitations/preview", { method: "POST", body: { token } });
-  return expectShape(response, isPreview);
+/** The invitation as the app goes on with it: always by its token, even when the person typed its code. */
+export interface OpenedInvitation extends InvitationPreview {
+  token: string;
+}
+
+function isPreviewWithToken(value: unknown): value is InvitationPreview & { token: string } {
+  return isPreview(value) && "token" in value && typeof value.token === "string";
+}
+
+export async function previewInvitation(invitation: InvitationInput): Promise<OpenedInvitation> {
+  const response = await apiFetch("/invitations/preview", { method: "POST", body: invitation });
+  if ("code" in invitation) return expectShape(response, isPreviewWithToken);
+  const { company, challenge, challengeExpiresAt } = expectShape(response, isPreview);
+  return { company, challenge, challengeExpiresAt, token: invitation.token };
 }
 
 // The key is persisted before sending so that a retry after a lost response

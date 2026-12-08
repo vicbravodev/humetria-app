@@ -26,14 +26,14 @@ describe("Welcome", () => {
   it("shows both sign-in actions", async () => {
     await render(<Welcome />);
 
-    expect(screen.getByText("Ingresar con mi enlace")).toBeTruthy();
+    expect(screen.getByText("Tengo un código de invitación")).toBeTruthy();
     expect(screen.getByText("Usar Face ID o huella digital")).toBeTruthy();
   });
 
   it("navigates to link entry", async () => {
     await render(<Welcome />);
 
-    await fireEvent.press(screen.getByText("Ingresar con mi enlace"));
+    await fireEvent.press(screen.getByText("Tengo un código de invitación"));
 
     expect(mockPush).toHaveBeenCalledWith("/link-entry");
   });

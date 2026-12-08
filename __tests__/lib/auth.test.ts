@@ -37,7 +37,7 @@ const mockedFetch = jest.mocked(apiFetch);
 const mockedGenerate = jest.mocked(generateDeviceKey);
 const mockedSign = jest.mocked(signChallenge);
 
-const company = { slug: "acme", name: "Constructora Acme", logoUrl: null };
+const company = { slug: "acme", name: "Constructora Acme", logo: null };
 const person = { firstName: "María", fullName: "María López" };
 const session = { token: "s-1", idleMinutes: 30, expiresAt: "2026-12-07T20:00:00Z" };
 const preview = { company, challenge: "chal", challengeExpiresAt: "2026-12-07T18:00:00Z" };
@@ -57,20 +57,43 @@ beforeEach(async () => {
 });
 
 describe("previewInvitation", () => {
-  it("posts the token and returns the preview", async () => {
+  it("posts the token and returns the preview with that token", async () => {
     mockedFetch.mockResolvedValue(preview);
 
-    await expect(previewInvitation("tok")).resolves.toEqual(preview);
+    await expect(previewInvitation({ token: "tok" })).resolves.toEqual({ ...preview, token: "tok" });
     expect(mockedFetch).toHaveBeenCalledWith("/invitations/preview", {
       method: "POST",
       body: { token: "tok" },
     });
   });
 
+  it("posts the code and goes on with the token the server hands for it", async () => {
+    mockedFetch.mockResolvedValue({ ...preview, token: "from-code" });
+
+    await expect(previewInvitation({ code: "K7Q4-MP2X" })).resolves.toEqual({
+      ...preview,
+      token: "from-code",
+    });
+    expect(mockedFetch).toHaveBeenCalledWith("/invitations/preview", {
+      method: "POST",
+      body: { code: "K7Q4-MP2X" },
+    });
+  });
+
+  it("rejects an answer to a code that brings no token", async () => {
+    mockedFetch.mockResolvedValue(preview);
+
+    await expect(previewInvitation({ code: "K7Q4-MP2X" })).rejects.toMatchObject({
+      code: "invalid_response",
+    });
+  });
+
   it("rejects a response with an unexpected shape", async () => {
     mockedFetch.mockResolvedValue({ nope: true });
 
-    await expect(previewInvitation("tok")).rejects.toMatchObject({ code: "invalid_response" });
+    await expect(previewInvitation({ token: "tok" })).rejects.toMatchObject({
+      code: "invalid_response",
+    });
   });
 });
 

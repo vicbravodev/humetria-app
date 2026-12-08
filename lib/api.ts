@@ -6,7 +6,7 @@ export function resolveApiBaseUrl(configured: string | undefined): string {
 }
 
 // Configurable per environment with EXPO_PUBLIC_API_URL (Expo inlines it at build time).
-export const API_BASE_URL = resolveApiBaseUrl(process.env["EXPO_PUBLIC_API_URL"]);
+export const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL);
 
 export function apiUrl(path: string, baseUrl: string = API_BASE_URL): string {
   return `${baseUrl}${path}`;
@@ -18,12 +18,15 @@ export const APP_VERSION = "1.0.0";
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
+  /** The error's body as it came, for the few errors whose contract puts more in it (a mark refused). */
+  readonly body: unknown;
 
-  constructor(code: string, status: number) {
+  constructor(code: string, status: number, body: unknown = null) {
     super(`API error ${String(status)}: ${code}`);
     this.name = "ApiError";
     this.code = code;
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -64,6 +67,6 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
   }
 
   const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(errorCode(payload), response.status);
+  if (!response.ok) throw new ApiError(errorCode(payload), response.status, payload);
   return payload;
 }

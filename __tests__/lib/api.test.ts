@@ -83,6 +83,15 @@ describe("apiFetch", () => {
     expect(error).toMatchObject({ code: "invitation_unusable", status: 410 });
   });
 
+  it("keeps the error body for the caller to read what the contract puts there", async () => {
+    respond(422, JSON.stringify({ code: "mark_rejected", reason: "outside_zone", next: ["start"] }));
+
+    await expect(apiFetch("/x")).rejects.toMatchObject({
+      code: "mark_rejected",
+      body: { code: "mark_rejected", reason: "outside_zone", next: ["start"] },
+    });
+  });
+
   it("throws ApiError even when the error body is not JSON", async () => {
     respond(500, "<html>");
 

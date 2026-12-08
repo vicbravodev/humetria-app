@@ -14,3 +14,16 @@ export function extractInvitationToken(input: string): string {
   const [path = ""] = location.split("?");
   return path.split("/").filter(Boolean).pop() ?? "";
 }
+
+/** What the person typed or pasted: the short code of their invitation, or its link (or bare token). */
+export type InvitationInput = { code: string } | { token: string };
+
+/**
+ * A code is 8 letters and digits, with spaces or a dash as the person typed it (the server reads it); anything
+ * else is a link, or its bare token.
+ */
+export function readInvitation(input: string): InvitationInput {
+  const value = input.trim();
+  if (/^[A-Za-z0-9]{8}$/.test(value.replace(/[\s-]+/g, ""))) return { code: value };
+  return { token: extractInvitationToken(value) };
+}

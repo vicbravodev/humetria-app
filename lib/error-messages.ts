@@ -5,6 +5,8 @@ const BY_CODE: Partial<Record<string, string>> = {
   key_unusable: "Abra su invitación para registrar este teléfono.",
   invitation_unusable: "Esta invitación ya no sirve.",
   network_error: "Revise su conexión e intente de nuevo.",
+  cancelled: "No se confirmó su huella o su rostro. Intente de nuevo.",
+  signature_invalid: "No se pudo comprobar su teléfono. Intente de nuevo.",
 };
 
 const BY_STATUS: Partial<Record<number, string>> = {
