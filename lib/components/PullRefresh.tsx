@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RefreshControl } from "react-native";
+import { RefreshControl, type RefreshControlProps } from "react-native";
 
 import { useTheme } from "../tokens";
 
@@ -17,9 +17,14 @@ export function usePull(onRefresh: () => Promise<unknown>) {
   return { refreshing, pull };
 }
 
-/** Pull to reload, in the company's color. */
-export function PullRefresh({ onRefresh }: { onRefresh: () => Promise<unknown> }) {
+type PullRefreshProps = Omit<RefreshControlProps, "refreshing" | "onRefresh"> & { onRefresh: () => Promise<unknown> };
+
+/**
+ * Pull to reload, in the company's color. On Android the scroll view puts itself inside this control (with its style and
+ * its children): they pass through, or the page is blank.
+ */
+export function PullRefresh({ onRefresh, ...passed }: PullRefreshProps) {
   const theme = useTheme();
   const { refreshing, pull } = usePull(onRefresh);
-  return <RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.primary} colors={[theme.primary]} progressBackgroundColor={theme.card} />;
+  return <RefreshControl {...passed} refreshing={refreshing} onRefresh={pull} tintColor={theme.primary} colors={[theme.primary]} progressBackgroundColor={theme.card} />;
 }
