@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { useHome } from "../../hooks/use-home";
 import { useSession } from "../../hooks/use-session";
@@ -15,6 +16,7 @@ import { LoadState } from "../../lib/components/LoadState";
 import { Screen } from "../../lib/components/Screen";
 import { durationLabel } from "../../lib/day";
 import { errorMessage } from "../../lib/error-messages";
+import { enterFrom } from "../../lib/motion";
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
 import { answerWeek, openingWeek, rangeLabel, type Week } from "../../lib/week";
 import { clockAt, type DayClock, openMinutes, weekPlanned } from "../../lib/week-bars";
@@ -108,7 +110,7 @@ function Requests({ week }: { week: Week }) {
   );
 }
 
-function WeekView({ session, week, onGo }: { session: WorkerSession; week: Week; onGo: (start: string) => void }) {
+function WeekView({ session, week, onGo, onRefresh }: { session: WorkerSession; week: Week; onGo: (start: string) => void; onRefresh: () => Promise<unknown> }) {
   const theme = useTheme();
   const queryClient = useQueryClient();
   const now = clockAt(new Date(), DISPLAY_ZONE);
@@ -117,6 +119,12 @@ function WeekView({ session, week, onGo }: { session: WorkerSession; week: Week;
   const asked = new Set(week.requests.filter((request) => request.status === "pending").map((request) => request.day));
   const blocked = week.status === "pending" && week.blocked !== null ? BLOCKED[week.blocked] : undefined;
   const answered = answeredLine(week);
+  const [direction, setDirection] = useState<1 | -1>(1);
+
+  function go(start: string) {
+    setDirection(start < week.week.start ? -1 : 1);
+    onGo(start);
+  }
 
   async function confirm() {
     setBusy(true);
@@ -135,11 +143,14 @@ function WeekView({ session, week, onGo }: { session: WorkerSession; week: Week;
   }
 
   return (
-    <Screen title="Semana">
-      <Nav week={week} onGo={onGo} />
-      <Total week={week} now={now} />
-      {notice !== null ? <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
-      <WeekBars week={week} asked={asked} now={now} />
+    <Screen title="Semana" onRefresh={onRefresh}>
+      <Nav week={week} onGo={go} />
+      {/* Another week slides in from the side it comes from; the bars grow again. */}
+      <Animated.View key={week.week.start} entering={enterFrom(direction)} style={styles.days}>
+        <Total week={week} now={now} />
+        {notice !== null ? <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
+        <WeekBars week={week} asked={asked} now={now} />
+      </Animated.View>
       <Text style={[styles.hint, { color: theme.mutedForeground }]}>Toque un día para corregirlo.</Text>
       {blocked !== undefined ? <Text style={[styles.hint, { color: theme.foreground }]}>{blocked}</Text> : null}
       {answered !== null ? <Text style={[styles.hint, { color: theme.mutedForeground }]}>{answered}</Text> : null}
@@ -166,10 +177,11 @@ export default function WeekScreen() {
   }, [skip]);
 
   if (session === null || data === undefined) return <LoadState error={error} onRetry={() => void refetch()} />;
-  return <WeekView session={session} week={data} onGo={setStart} />;
+  return <WeekView session={session} week={data} onGo={setStart} onRefresh={refetch} />;
 }
 
 const styles = StyleSheet.create({
+  days: { gap: 18 },
   nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   navButton: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
   range: { fontSize: 17, fontFamily: fonts.semibold },

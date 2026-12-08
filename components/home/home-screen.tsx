@@ -12,6 +12,7 @@ import { ApiError } from "../../lib/api";
 import { Button } from "../../lib/components/Button";
 import { FlashBanner } from "../../lib/components/FlashBanner";
 import { LoadState } from "../../lib/components/LoadState";
+import { PullRefresh } from "../../lib/components/PullRefresh";
 import { bandDate, type Day, dayPlan } from "../../lib/day";
 import { syncExitReminder } from "../../lib/exit-reminder";
 import { dayGlance, syncGlances } from "../../lib/glance";
@@ -57,7 +58,7 @@ function Actions({ day, now }: { day: Day; now: Date }) {
   );
 }
 
-function Today({ data }: { data: HomeData }) {
+function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<unknown> }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const session = useSession((state) => state.session);
@@ -84,6 +85,7 @@ function Today({ data }: { data: HomeData }) {
     <View style={styles.page}>
       <ScrollView
         style={{ backgroundColor: Platform.OS === "android" ? theme.surface : theme.card }}
+        refreshControl={<PullRefresh onRefresh={onRefresh} />}
         contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
       >
         <DayBand company={data.company} date={bandDate(now, timezone)} place={day?.center ?? data.company.name} day={day} now={now} waiting={queued.length} />
@@ -116,7 +118,7 @@ export default function HomeScreen() {
     if (error instanceof ApiError && error.code === "network_error") return <OfflineHome />;
     return <LoadState error={error} onRetry={() => void refetch()} />;
   }
-  return <Today data={data} />;
+  return <Today data={data} onRefresh={refetch} />;
 }
 
 const styles = StyleSheet.create({

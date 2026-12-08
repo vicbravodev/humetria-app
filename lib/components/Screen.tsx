@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { fonts, MIN_TOUCH_TARGET, spacing, useTheme } from "../tokens";
 import { Icon, ICONS } from "./Icon";
+import { PullRefresh } from "./PullRefresh";
 
 interface ScreenProps {
   title: string;
@@ -13,10 +14,12 @@ interface ScreenProps {
   /** A row above the title: Inicio names the company and opens the account. */
   top?: ReactNode;
   children: ReactNode;
+  /** A page that reloads when pulled down: what its data asks again. */
+  onRefresh?: () => Promise<unknown>;
 }
 
 /** A tab's page: large title on the grouped background, scrolling under the system's bars. */
-export function Screen({ title, subtitle, onBack, top, children }: ScreenProps) {
+export function Screen({ title, subtitle, onBack, top, children, onRefresh }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const background = Platform.OS === "android" ? theme.surface : theme.background;
@@ -25,6 +28,7 @@ export function Screen({ title, subtitle, onBack, top, children }: ScreenProps) 
     <View style={styles.page}>
       <ScrollView
         style={{ backgroundColor: background }}
+        {...(onRefresh === undefined ? {} : { refreshControl: <PullRefresh onRefresh={onRefresh} /> })}
         contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + 120 }]}
       >
         {onBack !== undefined ? (

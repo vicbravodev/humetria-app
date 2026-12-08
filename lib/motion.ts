@@ -1,4 +1,4 @@
-import { Easing, FadeIn, FadeInDown, ReduceMotion, ZoomIn } from "react-native-reanimated";
+import { Easing, FadeIn, FadeInDown, FadeInLeft, FadeInRight, ReduceMotion, ZoomIn } from "react-native-reanimated";
 
 /*
  * The app's motion (agreed with Victor, 2026-12-08): a touch answers in 150 ms, what changes in 250 ms, what fills (the arc,
@@ -35,4 +35,10 @@ export function enterFade(delay = 0) {
 /** The check of a mark recorded: it pops in with a soft spring, the one place that springs. */
 export function enterPop() {
   return ZoomIn.springify().damping(14).stiffness(180).reduceMotion(ReduceMotion.System);
+}
+
+/** Another week, a step to the side: it comes in from the side it is on (the week before, from the left). */
+export function enterFrom(direction: 1 | -1) {
+  const from = direction === 1 ? FadeInRight : FadeInLeft;
+  return from.duration(DURATION.change).easing(EASE_OUT).withInitialValues({ opacity: 0, translateX: 24 * direction }).reduceMotion(ReduceMotion.System);
 }
