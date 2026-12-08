@@ -225,7 +225,7 @@ describe("Firmar el acuerdo", () => {
     expect(screen.getByText("Folio")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ver el acta" }));
 
-    expect(openActa).toHaveBeenCalledWith(expect.objectContaining({ slug: "alba", token: "s-1" }), "a-1", expect.any(Function));
+    expect(openActa).toHaveBeenCalledWith(expect.objectContaining({ slug: "alba", token: "s-1" }), { id: "a-1", folio: "ACT-2026-7F3K92QD" }, expect.any(Function));
   });
 
   it("says why the acta did not open", async () => {

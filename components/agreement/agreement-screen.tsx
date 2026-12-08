@@ -91,7 +91,7 @@ function Signing({ session, initial, company, now, timezone }: SigningProps) {
           const { acta } = signed;
           if (acta === null) return;
           setActaFailure(null);
-          openActa(session, acta.id, setSession).catch((error: unknown) => {
+          openActa(session, acta, setSession).catch((error: unknown) => {
             setActaFailure(errorMessage(error));
           });
         }}

@@ -91,7 +91,7 @@ describe("Su contrato", () => {
     expect(screen.getByText("Acta ACT-2026-0418C2E1")).toBeTruthy();
     expect(screen.getByText("Su acta queda en «Mis firmas», en Cuenta.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Ver el acta" }));
-    expect(openActa).toHaveBeenCalledWith(SESSION, "a-1", expect.any(Function));
+    expect(openActa).toHaveBeenCalledWith(SESSION, { id: "a-1", folio: "ACT-2026-0418C2E1" }, expect.any(Function));
   });
 
   it("lets the phone turn sideways only while the person traces", async () => {

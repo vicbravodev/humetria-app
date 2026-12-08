@@ -32,10 +32,10 @@ function Signed({ session, acta, signedAt }: { session: WorkerSession | null; ac
   const setSession = useSession((state) => state.setSession);
   const [failure, setFailure] = useState<string | null>(null);
 
-  function view(id: string) {
+  function view(shown: SignedActa) {
     if (session === null) return;
     setFailure(null);
-    openActa(session, id, setSession).catch((error: unknown) => { setFailure(errorMessage(error)); });
+    openActa(session, shown, setSession).catch((error: unknown) => { setFailure(errorMessage(error)); });
   }
 
   return (
@@ -45,7 +45,7 @@ function Signed({ session, acta, signedAt }: { session: WorkerSession | null; ac
         {acta === null ? null : <Text style={[styles.folio, { color: theme.foreground }]}>{`Acta ${acta.folio}`}</Text>}
         {signedAt === null ? null : <Text style={[styles.body, { color: theme.mutedForeground }]}>{`Firmó que lo recibió el ${fullDate(new Date(signedAt), "America/Mexico_City")}.`}</Text>}
         {signedAt === null ? <Text style={[styles.body, { color: theme.mutedForeground }]}>Su acta queda en «Mis firmas», en Cuenta.</Text> : null}
-        {acta === null ? null : <Button kind="plain" title="Ver el acta" onPress={() => { view(acta.id); }} />}
+        {acta === null ? null : <Button kind="plain" title="Ver el acta" onPress={() => { view(acta); }} />}
         {failure === null ? null : <Text accessibilityRole="alert" style={[styles.note, { color: theme.warningForeground }]}>{failure}</Text>}
       </View>
     </Screen>

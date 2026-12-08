@@ -63,7 +63,7 @@ describe("Acta", () => {
 
     await fireEvent.press(screen.getByRole("button", { name: "Ver el acta" }));
 
-    expect(openActa).toHaveBeenCalledWith(SESSION, "a-1", expect.any(Function));
+    expect(openActa).toHaveBeenCalledWith(SESSION, { id: "a-1", folio: "ACT-2026-7F3K92QD" }, expect.any(Function));
   });
 
   it("says why the acta did not open", async () => {

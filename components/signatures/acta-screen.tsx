@@ -45,7 +45,7 @@ export default function ActaScreen() {
   function view() {
     if (session === null) return;
     setFailure(null);
-    openActa(session, id, setSession).catch((error: unknown) => {
+    openActa(session, { id, folio: param(params["folio"]) }, setSession).catch((error: unknown) => {
       setFailure(errorMessage(error));
     });
   }
