@@ -1,4 +1,4 @@
-import { clockAt, dayDetail, dayGaps, dayShortfall, daySegments, openMinutes, weekAxis, weekPlanned } from "../../lib/week-bars";
+import { clockAt, dayDetail, dayExtra, dayGaps, dayShortfall, daySegments, openMinutes, weekPlanned, weekScale } from "../../lib/week-bars";
 import type { WeekDay, WeekMark } from "../../lib/week";
 
 function mark(type: WeekMark["type"], time: string, nextDay = false): WeekMark {
@@ -22,19 +22,6 @@ describe("daySegments", () => {
   });
 });
 
-describe("weekAxis", () => {
-  it("is the same every week, 8 to 20, with a number every four hours: the scale does not move from one week to the next", () => {
-    const fixed = { from: 480, to: 1200, ticks: [480, 720, 960, 1200] };
-    expect(weekAxis([FULL, day([mark("start", "08:40"), mark("end", "17:10")], { workedMinutes: 510 })])).toEqual(fixed);
-    expect(weekAxis([day([])])).toEqual(fixed);
-    expect(weekAxis([day([mark("start", "11:49")])])).toEqual(fixed);
-  });
-
-  it("widens to whole hours only when a mark falls outside it, early or late", () => {
-    expect(weekAxis([day([mark("start", "07:01"), mark("end", "15:01")], { workedMinutes: 480 })])).toEqual({ from: 420, to: 1200, ticks: [480, 720, 960, 1200] });
-    expect(weekAxis([day([mark("start", "14:00"), mark("end", "22:30")], { workedMinutes: 510 })])).toEqual({ from: 480, to: 1380, ticks: [480, 720, 960, 1200] });
-  });
-});
 
 describe("weekPlanned", () => {
   it("adds the minutes agreed for the days that count", () => {
@@ -65,7 +52,7 @@ describe("dayShortfall", () => {
 
 describe("dayDetail", () => {
   it("says the entry, the exit and the lunch, in that order", () => {
-    expect(dayDetail(FULL)).toBe("9:02 a 18:04 · comida 1:00");
+    expect(dayDetail(FULL)).toBe("9:02 a 18:04 · comida 1:00 · extra 0:02");
     expect(dayDetail(day([mark("start", "09:00"), mark("end", "17:00")], { workedMinutes: 480 }))).toBe("9:00 a 17:00");
   });
 
@@ -79,12 +66,6 @@ describe("dayDetail", () => {
   });
 });
 
-describe("weekAxis with what is missing", () => {
-  it("reaches the end of the missing time after the last exit", () => {
-    const short = day([mark("start", "12:00"), mark("end", "19:00")], { workedMinutes: 420, scheduledMinutes: 540 });
-    expect(weekAxis([short]).to).toBe(1260);
-  });
-});
 
 describe("the day still going", () => {
   const today = day([mark("start", "12:07")], { date: "2026-12-08" });
@@ -103,5 +84,34 @@ describe("the day still going", () => {
 
   it("says since when and how much so far", () => {
     expect(dayDetail(today, now)).toBe("Hoy, desde las 12:07 · van 1:05");
+  });
+});
+
+describe("dayExtra", () => {
+  it("is what a closed day worked past its agreed hours", () => {
+    expect(dayExtra(day([mark("start", "08:58"), mark("end", "19:01")], { workedMinutes: 528 }))).toBe(48);
+    expect(dayExtra(day([mark("start", "09:00"), mark("end", "16:00")], { workedMinutes: 420 }))).toBe(0);
+  });
+
+  it("counts nothing while the day is open or with nothing agreed", () => {
+    expect(dayExtra(day([mark("start", "07:00")], { workedMinutes: 600 }))).toBe(0);
+    expect(dayExtra(day([mark("start", "09:00"), mark("end", "12:00")], { workedMinutes: 180, scheduledMinutes: 0 }))).toBe(0);
+  });
+
+  it("is said after the lunch", () => {
+    expect(dayDetail(day([mark("start", "08:58"), mark("break_start", "13:30"), mark("break_end", "14:45"), mark("end", "19:01")], { workedMinutes: 528 }))).toBe("8:58 a 19:01 · comida 1:15 · extra 0:48");
+  });
+});
+
+describe("weekScale", () => {
+  const now = { date: "2026-12-08", minutes: 13 * 60 };
+
+  it("is the longest day of the week, worked or agreed: every bar on the same measure", () => {
+    expect(weekScale([day([], { workedMinutes: 0 }), day([mark("start", "08:58"), mark("end", "19:01")], { workedMinutes: 528 })], now)).toBe(528);
+  });
+
+  it("is at least eight hours, and counts today's open stretch", () => {
+    expect(weekScale([day([], { scheduledMinutes: 0 })], now)).toBe(480);
+    expect(weekScale([day([mark("start", "03:00")], { date: "2026-12-08", scheduledMinutes: 0 })], now)).toBe(600);
   });
 });

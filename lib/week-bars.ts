@@ -6,12 +6,6 @@ export interface Segment {
   to: number | null;
 }
 
-export interface Axis {
-  from: number;
-  to: number;
-  /** The start, the middle and the end, on whole hours. */
-  ticks: number[];
-}
 
 const OPENS = new Set(["start", "break_end"]);
 
@@ -57,6 +51,13 @@ function clock(total: number): string {
   return `${String(Math.floor(inDay / 60))}:${String(inDay % 60).padStart(2, "0")}`;
 }
 
+/** What a closed day worked past its agreed hours; none while it is open or with nothing agreed. */
+export function dayExtra(day: WeekDay): number {
+  const last = day.marks.at(-1);
+  if (last?.type !== "end" || day.missingEnd || day.scheduledMinutes === 0) return 0;
+  return Math.max(0, day.workedMinutes - day.scheduledMinutes);
+}
+
 /** The date and the minute of the day where the company is: what «now» means for a day of the week. */
 export interface DayClock {
   date: string;
@@ -92,28 +93,14 @@ export function dayDetail(day: WeekDay, now?: DayClock): string {
   if (day.missingEnd) parts.push("falta la salida");
   const short = dayShortfall(day);
   if (short > 0) parts.push(`faltan ${clock(short)}`);
+  const extra = dayExtra(day);
+  if (extra > 0) parts.push(`extra ${clock(extra)}`);
   return parts.join(" · ");
 }
 
-/** The day the scale shows every week, 8 to 20: it only widens when a mark falls outside it. */
-const DAY_FROM = 480;
-const DAY_TO = 1200;
-const TICK_EVERY = 240;
-
-/** One axis for every day of every week, on whole hours: the days line up and the scale does not move between weeks. */
-export function weekAxis(days: readonly WeekDay[]): Axis {
-  const ends = days.flatMap((day) => {
-    const segments = daySegments(day);
-    const last = segments.at(-1)?.to ?? null;
-    const short = dayShortfall(day);
-    const tail = last !== null && short > 0 ? [last + short] : [];
-    return [...segments.flatMap((segment) => (segment.to === null ? [segment.from] : [segment.from, segment.to])), ...tail];
-  });
-  const from = Math.min(DAY_FROM, ...ends.map((end) => Math.floor(end / 60) * 60));
-  const to = Math.max(DAY_TO, ...ends.map((end) => Math.ceil(end / 60) * 60));
-  const ticks: number[] = [];
-  for (let tick = Math.ceil(from / TICK_EVERY) * TICK_EVERY; tick <= to; tick += TICK_EVERY) ticks.push(tick);
-  return { from, to, ticks };
+/** The measure of every bar of the week: its longest day, worked or agreed, and never under eight hours. */
+export function weekScale(days: readonly WeekDay[], now: DayClock): number {
+  return Math.max(480, ...days.map((day) => Math.max(day.scheduledMinutes, day.workedMinutes + openMinutes(day, now))));
 }
 
 /** The minutes agreed for the week. */

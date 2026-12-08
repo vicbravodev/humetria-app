@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { mix } from "../../lib/brand";
 import { dayLine, type Week, type WeekDay } from "../../lib/week";
-import { type DayClock, dayDetail, dayGaps, dayShortfall, daySegments, type Axis, openMinutes, weekAxis } from "../../lib/week-bars";
+import { type DayClock, dayDetail, dayShortfall, daySegments, openMinutes, weekScale } from "../../lib/week-bars";
 import { shortDay } from "../../lib/week-words";
 import { fonts, useTheme } from "../../lib/tokens";
 
@@ -11,49 +11,37 @@ function clock(minutes: number): string {
   return `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-/** The lunch: the company's color, pale and solid, so the hour lines under it do not show through. */
-function lunchColor(primary: string, page: string): string {
-  return mix(page.toLowerCase(), primary.toLowerCase(), 0.25);
+/** The hours past the agreed ones: the company's color, darker, so they read apart from the rest. */
+function extraColor(primary: string): string {
+  return mix(primary.toLowerCase(), "#000000", 0.45);
 }
 
-/** A stretch still open, drawn short and paler: it has no end yet. */
-const OPEN_STUB = 30;
-
-function Piece({ from, to, axis, style }: { from: number; to: number; axis: Axis; style: object }) {
-  const span = axis.to - axis.from;
-  const left = ((from - axis.from) / span) * 100;
-  const width = Math.max(1.5, ((to - from) / span) * 100);
-  return <View style={[styles.piece, { left: `${String(left)}%`, width: `${String(width)}%` }, style]} />;
+function share(minutes: number, scale: number): `${string}%` {
+  return `${String((minutes / scale) * 100)}%`;
 }
 
-/** One day on the week's axis: work solid, the lunch pale, what is missing dashed in amber; a thin line marks each hour. */
-function Bar({ day, axis, now }: { day: WeekDay; axis: Axis; now: DayClock }) {
+/**
+ * The day against its agreed hours (the line): filled what was worked, dashed amber what is missing, darker what went
+ * past. No clock: when it was worked is in the words above it.
+ */
+function Bar({ day, scale, now }: { day: WeekDay; scale: number; now: DayClock }) {
   const theme = useTheme();
-  const segments = daySegments(day);
-  const last = segments.at(-1)?.to ?? null;
+  const open = openMinutes(day, now);
+  const worked = day.workedMinutes + open;
+  const agreed = day.scheduledMinutes;
   const short = dayShortfall(day);
-  const hours = Array.from({ length: (axis.to - axis.from) / 60 - 1 }, (_, index) => axis.from + (index + 1) * 60);
+  const withinAgreed = agreed === 0 ? 0 : Math.min(worked, agreed);
+  const past = agreed === 0 ? worked : Math.max(0, worked - agreed);
   return (
-    <View style={[styles.track, { backgroundColor: theme.container }]}>
-      {segments.map((segment) => (
-        <Piece
-          key={`work-${String(segment.from)}`}
-          from={segment.from}
-          to={segment.to ?? segment.from + Math.max(OPEN_STUB, openMinutes(day, now))}
-          axis={axis}
-          style={{ backgroundColor: theme.primary, opacity: segment.to === null ? 0.55 : 1 }}
-        />
-      ))}
-      {hours.map((hour) => (
-        <View key={hour} style={[styles.hour, { left: `${String(((hour - axis.from) / (axis.to - axis.from)) * 100)}%`, backgroundColor: theme.card }]} />
-      ))}
-      {/* The lunch over the hour lines: one calm stretch, not thin strips where it does not fall on the hour. */}
-      {dayGaps(day).map((gap) => (
-        <Piece key={`gap-${String(gap.from)}`} from={gap.from} to={gap.to ?? gap.from} axis={axis} style={{ backgroundColor: lunchColor(theme.primary, theme.card) }} />
-      ))}
-      {last !== null && short > 0 ? (
-        <Piece from={last} to={last + short} axis={axis} style={[styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }]} />
-      ) : null}
+    <View style={styles.barBox}>
+      <View style={[styles.track, { backgroundColor: theme.container }]}>
+        <View style={[styles.piece, { left: 0, width: share(withinAgreed, scale), backgroundColor: theme.primary, opacity: open > 0 ? 0.55 : 1 }]} />
+        {past > 0 ? <View style={[styles.piece, { left: share(withinAgreed, scale), width: share(past, scale), backgroundColor: extraColor(theme.primary) }]} /> : null}
+        {short > 0 ? (
+          <View style={[styles.piece, styles.missing, { left: share(worked, scale), width: share(short, scale), borderColor: theme.warningForeground, backgroundColor: theme.warning }]} />
+        ) : null}
+      </View>
+      {agreed > 0 ? <View style={[styles.agreed, { left: share(agreed, scale), backgroundColor: theme.foreground }]} /> : null}
     </View>
   );
 }
@@ -61,9 +49,9 @@ function Bar({ day, axis, now }: { day: WeekDay; axis: Axis; now: DayClock }) {
 function Legend() {
   const theme = useTheme();
   const items = [
-    { label: "Trabajo", style: { backgroundColor: theme.primary } },
-    { label: "Comida", style: { backgroundColor: lunchColor(theme.primary, theme.card) } },
-    { label: "Faltante", style: [styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }] },
+    { label: "Trabajado", style: { backgroundColor: theme.primary } },
+    { label: "Falta", style: [styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }] },
+    { label: "Extra", style: { backgroundColor: extraColor(theme.primary) } },
   ];
   return (
     <View style={styles.legend}>
@@ -73,35 +61,25 @@ function Legend() {
           <Text style={[styles.legendText, { color: theme.mutedForeground }]}>{item.label}</Text>
         </View>
       ))}
+      <View style={styles.legendItem}>
+        <View style={[styles.tick, { backgroundColor: theme.foreground }]} />
+        <Text style={[styles.legendText, { color: theme.mutedForeground }]}>Su jornada</Text>
+      </View>
     </View>
   );
 }
 
 /**
- * The days of the week, each in two lines and a bar: the day and its total; its entry and exit, lunch and what it lacks; and
- * the bar on one axis of hours for the whole week. Touch a day to correct it.
+ * The days of the week: the day and its total; its entry and exit, lunch and what it lacks or went past; and a bar of how
+ * much, against its agreed hours, on one measure for the whole week. Touch a day to correct it.
  */
 export function WeekBars({ week, asked, now }: { week: Week; asked: ReadonlySet<string>; now: DayClock }) {
   const theme = useTheme();
-  const axis = weekAxis(week.days);
-  const span = axis.to - axis.from;
+  const scale = weekScale(week.days, now);
 
   return (
     <View>
-      {/* The key and the scale first, where the first bar is read: not after Sunday, out of sight on a small phone. */}
       <Legend />
-      <View style={styles.axis}>
-        {axis.ticks.map((tick) => {
-          const at = ((tick - axis.from) / span) * 100;
-          // The numbers at the ends sit inside the bar, not cut by the edge.
-          const edge = at <= 2 ? styles.tickStart : at >= 98 ? styles.tickEnd : null;
-          return (
-            <Text key={tick} style={[styles.tick, edge, { color: theme.mutedForeground, left: `${String(at)}%` }]}>
-              {String(Math.floor(tick / 60) % 24)}
-            </Text>
-          );
-        })}
-      </View>
       {week.days.map((day, index) => {
         const marked = daySegments(day).length > 0;
         const detail = marked ? dayDetail(day, now) : dayLine(day);
@@ -125,11 +103,10 @@ export function WeekBars({ week, asked, now }: { week: Week; asked: ReadonlySet<
             </View>
             <Text style={[styles.detail, { color: lacking ? theme.warningForeground : theme.mutedForeground }]}>{detail}</Text>
             {asked.has(day.date) ? <Text style={[styles.detail, { color: theme.warningForeground }]}>Corrección pedida</Text> : null}
-            {marked ? <Bar day={day} axis={axis} now={now} /> : null}
+            {marked ? <Bar day={day} scale={scale} now={now} /> : null}
           </Pressable>
         );
       })}
-
     </View>
   );
 }
@@ -140,16 +117,14 @@ const styles = StyleSheet.create({
   day: { fontSize: 17, fontFamily: fonts.semibold },
   hours: { fontSize: 17, fontFamily: fonts.semibold, fontVariant: ["tabular-nums"] },
   detail: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular, fontVariant: ["tabular-nums"] },
-  track: { height: 14, borderRadius: 7, overflow: "hidden", marginTop: 6 },
+  barBox: { height: 20, justifyContent: "center", marginTop: 4 },
+  track: { height: 12, borderRadius: 6, overflow: "hidden" },
   piece: { position: "absolute", top: 0, bottom: 0 },
   missing: { borderWidth: 1.5, borderStyle: "dashed" },
-  hour: { position: "absolute", top: 0, bottom: 0, width: 1 },
-  axis: { height: 22 },
-  tick: { position: "absolute", top: 2, width: 24, marginLeft: -12, textAlign: "center", fontSize: 13, fontFamily: fonts.regular },
-  tickStart: { marginLeft: 0, textAlign: "left" },
-  tickEnd: { marginLeft: -24, textAlign: "right" },
-  legend: { flexDirection: "row", flexWrap: "wrap", gap: 16, marginBottom: 8 },
+  agreed: { position: "absolute", top: 2, bottom: 2, width: 2, marginLeft: -1, borderRadius: 1 },
+  legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 6, marginBottom: 4 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   swatch: { width: 16, height: 10, borderRadius: 3 },
+  tick: { width: 2, height: 14, borderRadius: 1 },
   legendText: { fontSize: 13, fontFamily: fonts.regular },
 });

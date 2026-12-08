@@ -109,11 +109,10 @@ describe("Mi semana", () => {
     expect(screen.getByText("7:46")).toBeTruthy();
     expect(screen.getByLabelText("mar 1, 9:14 a 18:00 · faltan 0:14, 7:46 trabajadas")).toBeTruthy();
     expect(screen.getByLabelText("sáb 5, Descanso")).toBeTruthy();
-    // The scale and its key go on top of the days, where the first bar is read, not after Sunday.
-    expect(screen.getByText("8")).toBeTruthy();
-    expect(screen.getByText("20")).toBeTruthy();
-    expect(screen.getByText("Faltante")).toBeTruthy();
-    expect(screen.getAllByText(/^(Trabajo|lun 30)$/)[0]).toHaveTextContent("Trabajo");
+    // No clock on the bars: each is the day against its agreed hours, with its key on top.
+    expect(screen.queryByText("8")).toBeNull();
+    expect(screen.getAllByText(/^(Trabajado|lun 30)$/)[0]).toHaveTextContent("Trabajado");
+    expect(screen.getByText("Su jornada")).toBeTruthy();
   });
 
   it("says under each day its entry and exit, its lunch and what it lacks, and tells work, lunch and missing apart", async () => {
@@ -126,11 +125,12 @@ describe("Mi semana", () => {
     });
     await renderWeek();
 
-    expect(await screen.findByText("9:00 a 18:02 · comida 1:00")).toBeTruthy();
+    expect(await screen.findByText("9:14 a 16:00 · faltan 1:14")).toBeTruthy();
     expect(screen.getByText("9:14 a 16:00 · faltan 1:14")).toBeTruthy();
-    expect(screen.getByText("Trabajo")).toBeTruthy();
-    expect(screen.getByText("Comida")).toBeTruthy();
-    expect(screen.getByText("Faltante")).toBeTruthy();
+    expect(screen.getByText("Trabajado")).toBeTruthy();
+    expect(screen.getByText("Falta")).toBeTruthy();
+    expect(screen.getByText("Extra")).toBeTruthy();
+    expect(screen.getByText("9:00 a 18:02 · comida 1:00 · extra 0:02")).toBeTruthy();
   });
 
   it("counts today's open stretch up to now, in the day and in the week's total", async () => {
