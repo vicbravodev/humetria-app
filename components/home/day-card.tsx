@@ -4,8 +4,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "../../hooks/use-session";
 import { Button } from "../../lib/components/Button";
-import { ICONS, type IconName } from "../../lib/components/Icon";
-import { Tile } from "../../lib/components/Tile";
+import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
 import { type DayPlan, type DayState, durationLabel } from "../../lib/day";
 import { fonts, useTheme } from "../../lib/tokens";
 import type { NextMark } from "../../types/worker";
@@ -37,15 +36,40 @@ function Hours({ plan }: { plan: DayPlan }) {
     if (result.success) markVerified();
   }
 
-  if (!visible) return <Button title="Ver mis horas" kind="plain" onPress={() => void reveal()} />;
+  if (!visible) {
+    return (
+      <HoursArc share={0} label="Sus horas, ocultas">
+        <Button title="Ver mis horas" kind="plain" onPress={() => void reveal()} />
+      </HoursArc>
+    );
+  }
 
   const worked = durationLabel(plan.worked);
   const of = plan.state === "finished" ? "trabajadas" : plan.planned === null ? "hoy" : `de ${durationLabel(plan.planned)}`;
   return (
-    <View style={styles.hours}>
-      <HoursArc share={plan.planned === null ? 0 : plan.worked / plan.planned} label={`${worked} ${of}`} />
+    <HoursArc share={plan.planned === null ? 0 : plan.worked / plan.planned} label={`${worked} ${of}`}>
       <Text style={[styles.worked, { color: theme.foreground }]}>{worked}</Text>
       <Text style={[styles.of, { color: theme.mutedForeground }]}>{of}</Text>
+    </HoursArc>
+  );
+}
+
+/** The state of the day as the canvas says it: a pill in the accent, a dot while working, its symbol otherwise. */
+function StatePill({ plan }: { plan: DayPlan }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.status}>
+      <View style={[styles.pill, { backgroundColor: theme.accent }]}>
+        {plan.state === "working" ? (
+          <View style={[styles.halo, { backgroundColor: `${theme.primary}33` }]}>
+            <View style={[styles.dot, { backgroundColor: theme.primary }]} />
+          </View>
+        ) : (
+          <Icon name={STATE_ICONS[plan.state]} color={theme.primary} size={16} />
+        )}
+        <Text style={[styles.title, { color: theme.primary }]}>{plan.title}</Text>
+      </View>
+      {plan.detail !== null ? <Text style={[styles.detail, { color: theme.mutedForeground }]}>{plan.detail}</Text> : null}
     </View>
   );
 }
@@ -55,15 +79,9 @@ export function DayCard({ plan }: { plan: DayPlan }) {
   const android = Platform.OS === "android";
 
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderRadius: android ? 24 : 30 }]}>
-      <View style={styles.status}>
-        <Tile icon={STATE_ICONS[plan.state]} large />
-        <View style={styles.text}>
-          <Text style={[styles.title, { color: theme.foreground }]}>{plan.title}</Text>
-          {plan.detail !== null ? <Text style={[styles.detail, { color: theme.mutedForeground }]}>{plan.detail}</Text> : null}
-        </View>
-        {plan.state !== "not_started" && plan.state !== "none" ? <Hours plan={plan} /> : null}
-      </View>
+    <View style={[styles.card, { backgroundColor: android ? theme.container : theme.card, borderRadius: android ? 24 : 26 }]}>
+      <StatePill plan={plan} />
+      {plan.state !== "not_started" && plan.state !== "none" ? <Hours plan={plan} /> : null}
       {plan.primary !== null ? (
         <Button title={plan.primary.label} onPress={() => {
           if (plan.primary !== null) mark(plan.primary.type);
@@ -89,11 +107,12 @@ export function DayCard({ plan }: { plan: DayPlan }) {
 
 const styles = StyleSheet.create({
   card: { padding: 20, gap: 12 },
-  status: { flexDirection: "row", alignItems: "center", gap: 14 },
-  text: { flex: 1, gap: 2 },
-  title: { fontSize: 19, fontFamily: fonts.semibold },
-  detail: { fontSize: 15, fontFamily: fonts.regular },
-  hours: { alignItems: "center" },
-  worked: { fontSize: 15, fontFamily: fonts.semibold, marginTop: 2 },
+  status: { alignItems: "center", gap: 4 },
+  pill: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32, paddingHorizontal: 14, borderRadius: 999 },
+  halo: { width: 16, height: 16, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  dot: { width: 8, height: 8, borderRadius: 999 },
+  title: { fontSize: 15, fontFamily: fonts.semibold },
+  detail: { fontSize: 15, fontFamily: fonts.regular, textAlign: "center" },
+  worked: { fontSize: 26, lineHeight: 30, fontFamily: fonts.semibold, fontVariant: ["tabular-nums"] },
   of: { fontSize: 13, fontFamily: fonts.regular },
 });
