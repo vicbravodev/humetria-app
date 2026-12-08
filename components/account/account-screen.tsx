@@ -5,6 +5,7 @@ import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native
 import { useHome } from "../../hooks/use-home";
 import { AppearanceRow } from "./appearance-row";
 import { ArrivalSwitch } from "./arrival-switch";
+import { LiveDaySwitch } from "./live-day-switch";
 import { useSession } from "../../hooks/use-session";
 import { removePhone, signOut } from "../../lib/account";
 import { APP_VERSION } from "../../lib/api";
@@ -104,6 +105,7 @@ export default function AccountScreen() {
       </ListGroup>
       <ListGroup title="Avisos">
         <ArrivalSwitch session={current} />
+        <LiveDaySwitch />
       </ListGroup>
       <ListGroup>
         <ListRow

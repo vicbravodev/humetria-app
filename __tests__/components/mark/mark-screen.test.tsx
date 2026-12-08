@@ -9,6 +9,7 @@ import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { refreshArrival } from "../../../lib/arrival";
 import { useFlash } from "../../../lib/flash";
+import { askLiveDay } from "../../../lib/live-day";
 import { currentPosition, takeMark } from "../../../lib/mark-flow";
 import type { MarkResult, PunchScreen } from "../../../lib/punch";
 
@@ -58,6 +59,7 @@ jest.mock("expo-local-authentication", () => ({
   supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
 }));
 jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
+jest.mock("../../../lib/live-day", () => ({ askLiveDay: jest.fn(() => Promise.resolve()) }));
 
 const POSITION = { latitude: 20.59, longitude: -100.39, accuracy: 12 };
 const start = { type: "start", time: "09:02", at: "2026-12-07T15:02:00Z" };
@@ -230,6 +232,35 @@ describe("Marcar", () => {
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["home"] });
+  });
+
+  // Victor, 2026-12-08: the Live Activity is the person's choice; the moment to ask is right after the entry.
+  it("asks once whether to show the day on the locked screen after the entry, and puts it on at once if so", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: "start" });
+    client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await render(
+      <QueryClientProvider client={client}>
+        <MarkScreen />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(askLiveDay).toHaveBeenCalledTimes(1);
+    invalidate.mockClear();
+    jest.mocked(askLiveDay).mock.calls[0]?.[0]();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["home"] });
+  });
+
+  it("asks nothing after a mark other than the entry", async () => {
+    serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"] }, home([start], ["break_start", "end"]));
+    await renderMark("break_start");
+
+    await waitFor(() => {
+      expect(takeMark).toHaveBeenCalled();
+    });
+    expect(askLiveDay).not.toHaveBeenCalled();
   });
 
   it("refreshes Inicio and goes back to it when the person is done", async () => {

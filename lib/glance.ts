@@ -7,6 +7,7 @@ import type { HomeCompany, NextMark } from "../types/worker";
 import { arcFill } from "./arc";
 import { brandPalette, mix } from "./brand";
 import { type Day, type DayMark, dayPlan, type DayState, workedMinutes } from "./day";
+import { liveDayChoice } from "./live-day";
 import { syncQuickActions } from "./quick-actions";
 
 /*
@@ -159,9 +160,9 @@ export function extensionsOn(value: string | undefined): boolean {
 
 const EXTENSIONS = extensionsOn(process.env.EXPO_PUBLIC_IOS_EXTENSIONS);
 
-async function syncActivity(glance: DayGlance, extensions: boolean): Promise<void> {
+async function syncActivity(glance: DayGlance, extensions: boolean, live: boolean): Promise<void> {
   const current = DayActivity.getInstances();
-  if (!extensions) {
+  if (!extensions || !live) {
     await Promise.all(current.map((activity) => activity.end("immediate")));
     return;
   }
@@ -175,8 +176,8 @@ async function syncActivity(glance: DayGlance, extensions: boolean): Promise<voi
   else await first.update(glance);
 }
 
-async function syncOngoing(glance: DayGlance): Promise<void> {
-  if (!isOpen(glance)) {
+async function syncOngoing(glance: DayGlance, live: boolean): Promise<void> {
+  if (!live || !isOpen(glance)) {
     await dismissNotificationAsync(DAY_ONGOING_ID);
     return;
   }
@@ -205,6 +206,7 @@ export async function syncGlances(glance: DayGlance, extensions: boolean = EXTEN
     });
   }
   await syncQuickActions(glance);
-  if (Platform.OS === "ios") await attempt(() => syncActivity(glance, extensions));
-  if (Platform.OS === "android") await attempt(() => syncOngoing(glance));
+  const live = (await liveDayChoice().catch(() => null)) === "on";
+  if (Platform.OS === "ios") await attempt(() => syncActivity(glance, extensions, live));
+  if (Platform.OS === "android") await attempt(() => syncOngoing(glance, live));
 }

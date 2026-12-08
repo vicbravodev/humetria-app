@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import type { Day, DayMark } from "../../lib/day";
 import type { HomeCompany } from "../../types/worker";
 import { DAY_ONGOING_ID, dayGlance, extensionsOn, syncGlances } from "../../lib/glance";
+import { liveDayChoice } from "../../lib/live-day";
 import { syncQuickActions } from "../../lib/quick-actions";
 import DayActivity from "../../widgets/day-activity";
 import DayWidget from "../../widgets/day-widget";
@@ -14,6 +15,7 @@ jest.mock("expo-notifications", () => ({
   dismissNotificationAsync: jest.fn(() => Promise.resolve()),
   setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
 }));
+jest.mock("../../lib/live-day", () => ({ liveDayChoice: jest.fn(() => Promise.resolve("on")) }));
 jest.mock("../../lib/quick-actions", () => ({ syncQuickActions: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../widgets/day-widget", () => ({ __esModule: true, default: { show: jest.fn() } }));
 jest.mock("../../widgets/day-activity", () => ({ __esModule: true, default: { start: jest.fn(), getInstances: jest.fn(() => []) } }));
@@ -198,6 +200,33 @@ describe("syncGlances", () => {
 
     expect(end).toHaveBeenCalledWith("default");
     expect(DayActivity.start).not.toHaveBeenCalled();
+  });
+
+  // Victor, 2026-12-08: other apps ask before showing a Live Activity; here the person turns it on (Cuenta, or the question
+  // after the first entry). Until then nothing starts, and one left over ends.
+  it("shows no Live Activity until the person turns it on, and ends one left over", async () => {
+    Platform.OS = "ios";
+    const end = jest.fn(() => Promise.resolve());
+    jest.mocked(DayActivity.getInstances).mockReturnValue([{ update: jest.fn(), end }]);
+    for (const choice of [null, "off"] as const) {
+      jest.mocked(liveDayChoice).mockResolvedValueOnce(choice);
+      await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW));
+    }
+
+    expect(DayActivity.start).not.toHaveBeenCalled();
+    expect(end).toHaveBeenCalledTimes(2);
+    expect(end).toHaveBeenCalledWith("immediate");
+    expect(DayWidget.show).toHaveBeenCalled();
+  });
+
+  it("keeps no ongoing notification on Android until the person turns it on", async () => {
+    Platform.OS = "android";
+    jest.mocked(liveDayChoice).mockResolvedValueOnce(null);
+
+    await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW));
+
+    expect(scheduleNotificationAsync).not.toHaveBeenCalled();
+    expect(dismissNotificationAsync).toHaveBeenCalledWith(DAY_ONGOING_ID);
   });
 
   it("keeps an ongoing notification on Android while the day is open, and takes it away after", async () => {

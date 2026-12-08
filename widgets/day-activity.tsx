@@ -52,10 +52,12 @@ function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
       </ZStack>
     );
   }
-  function timer(size: number, color: string, align: "leading" | "trailing") {
-    const style = [font({ size, weight: "semibold" }), monospacedDigit(), foregroundStyle(color), lineLimit(1), multilineTextAlignment(align), environment("locale", "es_MX")];
-    if (props.timerFrom === "") return <Text modifiers={style}>{props.worked}</Text>;
-    return <Text date={new Date(props.timerFrom)} dateStyle="timer" modifiers={style} />;
+  // The running time: «2 min, 57 s», «1 h, 5 min» where there is room (a timer's «2:57» read as hours), the timer in the
+  // compact island, where only it fits (as the Clock app does).
+  function elapsed(size: number, color: string, align: "leading" | "trailing", style: "relative" | "timer") {
+    const look = [font({ size, weight: "semibold" }), monospacedDigit(), foregroundStyle(color), lineLimit(1), multilineTextAlignment(align), environment("locale", "es_MX")];
+    if (props.timerFrom === "") return <Text modifiers={look}>{props.worked}</Text>;
+    return <Text date={new Date(props.timerFrom)} dateStyle={style} modifiers={look} />;
   }
   const ISLAND_TRACK = "#3A3F47";
   const GRAY = "#9AA1AB";
@@ -74,10 +76,10 @@ function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
   }
   const last = props.steps.length - 1;
   const steps = props.steps.map((step, index) => (
-    <VStack key={step.name} spacing={3} modifiers={[frame({ maxWidth: 400 })]}>
+    <VStack key={step.name} spacing={2} modifiers={[frame({ maxWidth: 400 })]}>
       <Overlay alignment="topLeading">
         <VStack spacing={2}>
-          <Text modifiers={[font({ size: 11 }), frame({ height: 13 })]}> </Text>
+          <Text modifiers={[font({ size: 11 }), frame({ height: 12 })]}> </Text>
           <ZStack modifiers={[frame({ height: 12 })]}>
             <HStack spacing={0}>
               <Rectangle modifiers={[frame({ maxWidth: 400, minHeight: 2, maxHeight: 2 }), foregroundStyle(stretch(index))]} />
@@ -87,7 +89,7 @@ function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
           </ZStack>
         </VStack>
         <Overlay.Content>
-          <Text modifiers={[font({ size: 11, weight: "medium" }), monospacedDigit(), foregroundStyle(GRAY), lineLimit(1), frame({ width: 64, height: 13 }), offset({ x: -32, y: 0 })]}>{step.gap}</Text>
+          <Text modifiers={[font({ size: 11, weight: "medium" }), monospacedDigit(), foregroundStyle(GRAY), lineLimit(1), frame({ width: 64, height: 12 }), offset({ x: -32, y: 0 })]}>{step.gap}</Text>
         </Overlay.Content>
       </Overlay>
       <Text modifiers={[font({ size: 13, weight: "semibold" }), foregroundStyle(step.kind === "todo" ? GRAY : "#FFFFFF"), lineLimit(1)]}>{step.name}</Text>
@@ -104,7 +106,7 @@ function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
               <Text modifiers={[font({ size: 12, weight: "heavy" }), foregroundStyle(props.band), frame({ width: 26, height: 26 }), background("#FFFFFF", shapes.roundedRectangle({ cornerRadius: 8 }))]}>{props.initials}</Text>
               <Text modifiers={[font({ size: 14, weight: "medium" }), opacity(0.85), lineLimit(1)]}>{props.company}</Text>
             </HStack>
-            {timer(40, props.onBand, "leading")}
+            {elapsed(34, props.onBand, "leading", "relative")}
             <Text modifiers={[font({ size: 15, weight: "medium" }), lineLimit(1)]}>{`${props.status} ${props.since}`}</Text>
           </VStack>
           <Spacer />
@@ -120,22 +122,18 @@ function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
     ),
     // Tight to the camera: a timer takes all the width it is offered, so it gets a fixed one and sits against the edge.
     compactLeading: <ZStack modifiers={[padding({ leading: 4 })]}>{arc(19, props.soft, ISLAND_TRACK)}</ZStack>,
-    compactTrailing: <ZStack modifiers={[frame({ width: 58, alignment: "trailing" }), padding({ trailing: 2 })]}>{timer(15, props.soft, "trailing")}</ZStack>,
+    compactTrailing: <ZStack modifiers={[frame({ width: 58, alignment: "trailing" }), padding({ trailing: 2 })]}>{elapsed(15, props.soft, "trailing", "timer")}</ZStack>,
     minimal: arc(19, props.soft, ISLAND_TRACK),
     expandedLeading: <ZStack modifiers={[padding({ leading: 6, top: 6 })]}>{arc(40, props.soft, ISLAND_TRACK)}</ZStack>,
     expandedCenter: (
-      <VStack alignment="leading" spacing={1} modifiers={[frame({ maxWidth: 400, alignment: "leading" }), padding({ top: 6, leading: 4 })]}>
-        <Text modifiers={[font({ size: 17, weight: "semibold" }), lineLimit(1)]}>{props.status}</Text>
-        <Text modifiers={[font({ size: 13, weight: "medium" }), foregroundStyle(GRAY), lineLimit(1)]}>{`${props.company} · ${props.since}`}</Text>
+      <VStack alignment="leading" spacing={1} modifiers={[frame({ maxWidth: 400, alignment: "leading" }), padding({ leading: 4 })]}>
+        <Text modifiers={[font({ size: 16, weight: "semibold" }), lineLimit(1)]}>{props.status}</Text>
+        <Text modifiers={[font({ size: 13, weight: "medium" }), foregroundStyle(GRAY), lineLimit(1)]}>{props.company}</Text>
       </VStack>
     ),
-    expandedTrailing: <ZStack modifiers={[frame({ width: 104, alignment: "trailing" }), padding({ trailing: 6, top: 6 })]}>{timer(28, props.soft, "trailing")}</ZStack>,
-    expandedBottom: (
-      <VStack spacing={8} modifiers={[padding({ top: 4, horizontal: 4 }), spanish]}>
-        <HStack alignment="top" spacing={0}>{steps}</HStack>
-        <Text modifiers={[font({ size: 12, weight: "medium" }), foregroundStyle(GRAY)]}>Toque para abrir Hoy</Text>
-      </VStack>
-    ),
+    expandedTrailing: <ZStack modifiers={[frame({ maxWidth: 150, alignment: "trailing" }), padding({ trailing: 6, top: 6 })]}>{elapsed(20, props.soft, "trailing", "relative")}</ZStack>,
+    // The steps alone: the line «Toque para abrir Hoy» left no room for the times under the names.
+    expandedBottom: <HStack alignment="top" spacing={0} modifiers={[padding({ top: 2, horizontal: 4, bottom: 4 }), spanish]}>{steps}</HStack>,
   };
 }
 

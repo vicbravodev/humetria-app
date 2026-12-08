@@ -47,10 +47,11 @@ function DayWidgetLayout(props: DayWidgetProps, context: WidgetEnvironment) {
       </ZStack>
     );
   }
-  function timer(size: number) {
-    const style = [font({ size, weight: "semibold" }), monospacedDigit(), lineLimit(1), environment("locale", "es_MX")];
+  // «2 min, 57 s», «1 h, 5 min»: a timer's «2:57» read as hours.
+  function elapsed(size: number, weight: "semibold" | "regular") {
+    const style = [font({ size, weight }), monospacedDigit(), lineLimit(1), environment("locale", "es_MX")];
     if (props.timerFrom === "") return <Text modifiers={style}>{props.worked === "" ? " " : props.worked}</Text>;
-    return <Text date={new Date(props.timerFrom)} dateStyle="timer" modifiers={style} />;
+    return <Text date={new Date(props.timerFrom)} dateStyle="relative" modifiers={style} />;
   }
   const next = props.next === "" ? props.detail : `Sig.: ${props.next.toLowerCase()}`;
   const status = props.status === "" ? props.title : props.status;
@@ -64,7 +65,7 @@ function DayWidgetLayout(props: DayWidgetProps, context: WidgetEnvironment) {
           {arc(16, "#FFFFFF", "#5E5E5E")}
           <Text modifiers={[font({ size: 15, weight: "bold" }), lineLimit(1)]}>{status}</Text>
         </HStack>
-        <Text modifiers={[font({ size: 14 }), monospacedDigit(), lineLimit(1)]}>{props.since === "" ? props.detail : `${props.worked} ${props.since}`}</Text>
+        {props.since === "" ? <Text modifiers={[font({ size: 14 }), lineLimit(1)]}>{props.detail}</Text> : elapsed(14, "regular")}
         <Text modifiers={[font({ size: 14 }), opacity(0.8), lineLimit(1)]}>{next}</Text>
       </VStack>
     );
@@ -78,7 +79,7 @@ function DayWidgetLayout(props: DayWidgetProps, context: WidgetEnvironment) {
       </HStack>
       <Spacer />
       <Text modifiers={[font({ size: 15, weight: "semibold" }), lineLimit(1)]}>{status}</Text>
-      {props.state === "working" || props.state === "on_break" ? timer(34) : <Text modifiers={[font({ size: 13 }), lineLimit(2)]}>{props.detail}</Text>}
+      {props.state === "working" || props.state === "on_break" ? elapsed(24, "semibold") : <Text modifiers={[font({ size: 13 }), lineLimit(2)]}>{props.detail}</Text>}
       {next === "" ? null : <Text modifiers={[font({ size: 13, weight: "medium" }), opacity(0.85), lineLimit(1)]}>{next}</Text>}
     </VStack>
   );
