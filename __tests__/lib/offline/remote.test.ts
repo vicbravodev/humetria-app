@@ -1,17 +1,15 @@
 import { apiFetch } from "../../../lib/api";
-import { signChallenge } from "../../../lib/crypto";
 import { offlineStore } from "../../../lib/offline/offline-store";
 import { deliverQueue, fetchTickets, signOffline } from "../../../lib/offline/remote";
 import { QUEUE_SCHEMA, type QueuedMark } from "../../../lib/offline/queue";
-import { unlockKey } from "../../../lib/unlock";
+import { signWithPhone } from "../../../lib/unlock";
 import { memoryStore } from "../../support/memory-store";
 
 jest.mock("../../../lib/api", () => ({
   ...jest.requireActual<typeof import("../../../lib/api")>("../../../lib/api"),
   apiFetch: jest.fn(),
 }));
-jest.mock("../../../lib/unlock", () => ({ unlockKey: jest.fn() }));
-jest.mock("../../../lib/crypto", () => ({ signChallenge: jest.fn(() => Promise.resolve("sig")) }));
+jest.mock("../../../lib/unlock", () => ({ signWithPhone: jest.fn() }));
 
 const CONTEXT = { tenantId: "t", employeeId: "e-1", centerId: "c", agreementVersion: 4, rpId: "x", offline: true, qrTypes: [], remote: false };
 
@@ -79,14 +77,14 @@ describe("deliverQueue", () => {
 
 describe("signOffline", () => {
   it("asks the face or the finger and signs the hash after offline:", async () => {
-    jest.mocked(unlockKey).mockResolvedValue("priv");
+    jest.mocked(signWithPhone).mockResolvedValue("sig");
 
     await expect(signOffline(Uint8Array.from([0xfb, 0xff]))).resolves.toBe("sig");
-    expect(signChallenge).toHaveBeenCalledWith("priv", "-_8", "offline:");
+    expect(signWithPhone).toHaveBeenCalledWith("Confirme que es usted para marcar sin conexión", "-_8", "offline:");
   });
 
   it("gives null when the person cancels", async () => {
-    jest.mocked(unlockKey).mockRejectedValue(new Error("cancelled"));
+    jest.mocked(signWithPhone).mockRejectedValue(new Error("cancelled"));
 
     await expect(signOffline(Uint8Array.from([1]))).resolves.toBeNull();
   });

@@ -3,6 +3,7 @@ import { getCurrentPositionAsync, PermissionStatus, requestForegroundPermissions
 
 import { ApiError } from "../../lib/api";
 import { readDevice } from "../../lib/auth";
+import { HardwareKey } from "../../modules/hardware-key";
 import { signChallenge } from "../../lib/crypto";
 import { currentPosition, signAgreement, takeMark } from "../../lib/mark-flow";
 import type { MarkResult } from "../../lib/punch";
@@ -22,6 +23,7 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 jest.mock("../../lib/auth");
 jest.mock("../../lib/crypto");
 jest.mock("../../lib/punch");
+jest.mock("../../modules/hardware-key", () => ({ HardwareKey: { isSupported: jest.fn(() => true), createKey: jest.fn(), sign: jest.fn(), deleteKey: jest.fn() } }));
 
 const mockedAuthenticate = jest.mocked(authenticateAsync);
 const mockedPermission = jest.mocked(requestForegroundPermissionsAsync);
@@ -54,6 +56,19 @@ describe("takeMark", () => {
     expect(mockedAuthenticate).toHaveBeenCalledWith({ promptMessage: "Confirme que es usted para marcar" });
     expect(mockedSign).toHaveBeenCalledWith("priv", "chal", "mark:");
     expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", { type: "start", challenge: "chal", signature: "sig", qr: "q", position });
+  });
+
+  it("with a key in the hardware, asks the challenge first and lets the hardware ask for the face or the finger as it signs", async () => {
+    mockedRead.mockResolvedValue({ ...device, privateKey: "", hardware: true });
+    jest.mocked(HardwareKey?.sign ?? jest.fn()).mockResolvedValue(Buffer.from([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02]).toString("base64"));
+
+    await expect(takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: null })).resolves.toEqual(TAKEN);
+
+    expect(mockedAuthenticate).not.toHaveBeenCalled();
+    expect(HardwareKey?.sign).toHaveBeenCalledWith("id-1", expect.any(String), "Confirme que es usted para marcar");
+    const sent = mockedSend.mock.calls[0]?.[2];
+    expect(sent?.challenge).toBe("chal");
+    expect(sent?.signature).toMatch(/^[A-Za-z0-9_-]{86}$/);
   });
 
   it("marks nothing when the person does not confirm", async () => {

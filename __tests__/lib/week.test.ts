@@ -1,6 +1,5 @@
 import { ApiError, apiFetch } from "../../lib/api";
-import { signChallenge } from "../../lib/crypto";
-import { unlockKey } from "../../lib/unlock";
+import { signWithPhone } from "../../lib/unlock";
 import { answerWeek, dayLine, fetchWeek, rangeLabel, requestCorrection, type Week, type WeekDay, type WeekMark, type CorrectionChange } from "../../lib/week";
 import type { NextMark } from "../../types/worker";
 
@@ -8,8 +7,7 @@ jest.mock("../../lib/api", () => ({
   ...jest.requireActual<typeof import("../../lib/api")>("../../lib/api"),
   apiFetch: jest.fn(),
 }));
-jest.mock("../../lib/crypto", () => ({ signChallenge: jest.fn(() => Promise.resolve("sig")) }));
-jest.mock("../../lib/unlock", () => ({ unlockKey: jest.fn(() => Promise.resolve("priv")) }));
+jest.mock("../../lib/unlock", () => ({ signWithPhone: jest.fn(() => Promise.resolve("sig")) }));
 
 const mockedFetch = jest.mocked(apiFetch);
 
@@ -71,8 +69,7 @@ describe("answerWeek", () => {
       sessionToken: "s-1",
       body: { answer: "confirm", digest: WEEK.digest },
     });
-    expect(unlockKey).toHaveBeenCalledWith("Confirme que es usted para confirmar su semana");
-    expect(signChallenge).toHaveBeenCalledWith("priv", "hash", "sign:");
+    expect(signWithPhone).toHaveBeenCalledWith("Confirme que es usted para confirmar su semana", "hash", "sign:");
     expect(mockedFetch).toHaveBeenNthCalledWith(2, "/companies/alba/week/2026-11-30/answer", { method: "POST", sessionToken: "s-1", body: { pending: "p-1", signature: "sig" } });
   });
 
@@ -82,14 +79,14 @@ describe("answerWeek", () => {
     await answerWeek("alba", "s-1", WEEK, { answer: "dispute", reason: "El martes salí a las 19:00." });
 
     expect(mockedFetch).toHaveBeenNthCalledWith(1, expect.any(String), expect.objectContaining({ body: { answer: "dispute", digest: WEEK.digest, reason: "El martes salí a las 19:00." } }));
-    expect(unlockKey).toHaveBeenCalledWith("Confirme que es usted para enviar su respuesta");
+    expect(signWithPhone).toHaveBeenCalledWith("Confirme que es usted para enviar su respuesta", expect.any(String), "sign:");
   });
 
   it("asks for nothing when the week was already confirmed", async () => {
     mockedFetch.mockResolvedValueOnce({ week: { ...WEEK, status: "confirmed" } });
 
     await expect(answerWeek("alba", "s-1", WEEK, { answer: "confirm" })).resolves.toEqual({ kind: "answered", week: { ...WEEK, status: "confirmed" } });
-    expect(unlockKey).not.toHaveBeenCalled();
+    expect(signWithPhone).not.toHaveBeenCalled();
   });
 
   it("gives the week as it is now when it changed while the person read it", async () => {
@@ -120,8 +117,7 @@ describe("requestCorrection", () => {
     await expect(requestCorrection("alba", "s-1", { changes, reason: "El lector no respondía.", start: "2026-11-30" })).resolves.toEqual({ kind: "sent", week: WEEK });
 
     expect(mockedFetch).toHaveBeenNthCalledWith(1, "/companies/alba/corrections/challenge", { method: "POST", sessionToken: "s-1" });
-    expect(unlockKey).toHaveBeenCalledWith("Confirme que es usted para pedir la corrección");
-    expect(signChallenge).toHaveBeenCalledWith("priv", "c-1", "correction:");
+    expect(signWithPhone).toHaveBeenCalledWith("Confirme que es usted para pedir la corrección", "c-1", "correction:");
     expect(mockedFetch).toHaveBeenNthCalledWith(2, "/companies/alba/corrections", {
       method: "POST",
       sessionToken: "s-1",

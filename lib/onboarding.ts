@@ -1,10 +1,9 @@
 import type { WorkerSession } from "../types/worker";
 import { API_BASE, APP_VERSION, ApiError, apiFetch } from "./api";
-import { signChallenge } from "./crypto";
 import { isRecord } from "./guards";
 import { withProof } from "./proof";
 import type { Stroke } from "./stroke";
-import { unlockKey } from "./unlock";
+import { signWithPhone } from "./unlock";
 
 /* «Mi ingreso» (docs/api/jornada.md §5 in the backend): the file of a new person, their data and the receipt of the contract. */
 
@@ -141,8 +140,7 @@ export type SignResult = { kind: "signed"; acta: string } | { kind: "changed" };
 export async function signDocument(session: WorkerSession, sign: { kind: string; reference: string }, stroke: Stroke | null): Promise<SignResult> {
   const begun = await apiFetch(path(session.slug, "sign/challenge"), { method: "POST", sessionToken: session.token, body: { ...sign, stroke } });
   if (!isRecord(begun) || typeof begun["pending"] !== "string" || typeof begun["challenge"] !== "string") throw new ApiError("invalid_response", 200);
-  const privateKey = await unlockKey("Confirme que es usted para firmar que recibió su contrato");
-  const signature = await signChallenge(privateKey, begun["challenge"], "sign:");
+  const signature = await signWithPhone("Confirme que es usted para firmar que recibió su contrato", begun["challenge"], "sign:");
   try {
     const done = await apiFetch(path(session.slug, "sign"), { method: "POST", sessionToken: session.token, body: { pending: begun["pending"], signature } });
     if (!isRecord(done) || typeof done["acta"] !== "string") throw new ApiError("invalid_response", 201);

@@ -1,16 +1,14 @@
 import { ApiError, apiFetch } from "../../lib/api";
-import { signChallenge } from "../../lib/crypto";
 import { fetchOnboarding, readSign, saveData, signDocument, uploadDocument, type Onboarding, type OnboardingData } from "../../lib/onboarding";
 import { withProof } from "../../lib/proof";
-import { unlockKey } from "../../lib/unlock";
+import { signWithPhone } from "../../lib/unlock";
 
 jest.mock("../../lib/api", () => ({
   ...jest.requireActual<typeof import("../../lib/api")>("../../lib/api"),
   apiFetch: jest.fn(),
 }));
 jest.mock("../../lib/proof", () => ({ withProof: jest.fn((session: { token: string }, run: (token: string) => Promise<unknown>) => run(session.token)) }));
-jest.mock("../../lib/unlock", () => ({ unlockKey: jest.fn(() => Promise.resolve("priv")) }));
-jest.mock("../../lib/crypto", () => ({ signChallenge: jest.fn(() => Promise.resolve("sig")) }));
+jest.mock("../../lib/unlock", () => ({ signWithPhone: jest.fn(() => Promise.resolve("sig")) }));
 
 const SESSION = { slug: "alba", name: "Ximena", token: "s-1" };
 const RENEWED = jest.fn(() => Promise.resolve());
@@ -112,8 +110,7 @@ describe("the receipt of the contract", () => {
 
     await expect(signDocument(SESSION, SIGN, null)).resolves.toEqual({ kind: "signed", acta: "HMT-2026-00418" });
     expect(apiFetch).toHaveBeenNthCalledWith(1, "/companies/alba/sign/challenge", { method: "POST", sessionToken: "s-1", body: { ...SIGN, stroke: null } });
-    expect(unlockKey).toHaveBeenCalled();
-    expect(signChallenge).toHaveBeenCalledWith("priv", "Y2g", "sign:");
+    expect(signWithPhone).toHaveBeenCalledWith("Confirme que es usted para firmar que recibió su contrato", "Y2g", "sign:");
     expect(apiFetch).toHaveBeenNthCalledWith(2, "/companies/alba/sign", { method: "POST", sessionToken: "s-1", body: { pending: "p-1", signature: "sig" } });
   });
 

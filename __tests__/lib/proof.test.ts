@@ -42,6 +42,16 @@ describe("withProof", () => {
     expect(run).toHaveBeenLastCalledWith("new");
   });
 
+  it("lets a key in the hardware ask for the face or the finger itself, once, when it signs", async () => {
+    jest.mocked(readDevice).mockResolvedValue({ ...device, privateKey: "", hardware: true });
+    const run = jest.fn().mockRejectedValueOnce(new ApiError("proof_required", 403)).mockResolvedValue("done");
+
+    await expect(withProof(session, run, jest.fn().mockResolvedValue(undefined))).resolves.toBe("done");
+
+    expect(authenticateAsync).not.toHaveBeenCalled();
+    expect(signIn).toHaveBeenCalledWith("acme", "key-1", "Confirme que es usted");
+  });
+
   it("stops when the person cancels the confirmation", async () => {
     jest.mocked(authenticateAsync).mockResolvedValue({ success: false, error: "user_cancel" });
     const run = jest.fn().mockRejectedValue(new ApiError("proof_required", 403));

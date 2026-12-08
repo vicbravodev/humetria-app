@@ -61,6 +61,23 @@ describe("PasskeyLogin", () => {
     });
   });
 
+  it("lets a key in the hardware ask for the face or the finger itself, once", async () => {
+    mockedRead.mockResolvedValue({ slug: "acme", deviceKeyId: "id-1", publicKey: "pub", privateKey: "", hardware: true });
+    mockedSignIn.mockResolvedValue({
+      person: { firstName: "María", fullName: "María López" },
+      session: { token: "s-2", idleMinutes: 30, expiresAt: "2026-12-07T20:00:00Z" },
+    });
+    await render(<PasskeyLogin />);
+
+    await fireEvent.press(await screen.findByText(BUTTON));
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/(worker)");
+    });
+    expect(authenticateAsync).not.toHaveBeenCalled();
+    expect(mockedSignIn).toHaveBeenCalledWith("acme", "id-1", "Confirme que es usted");
+  });
+
   it("does not sign anything when identity is not confirmed", async () => {
     mockedAuthenticate.mockResolvedValue({ success: false, error: "user_cancel" });
     await render(<PasskeyLogin />);

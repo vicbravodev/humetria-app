@@ -37,15 +37,16 @@ export default function PasskeyLogin() {
     });
   }, [router]);
 
-  async function enter({ slug, deviceKeyId }: StoredDevice) {
+  async function enter({ slug, deviceKeyId, hardware }: StoredDevice) {
     setLoading(true);
     setError(null);
     try {
-      if (!(await confirmIdentity())) {
+      // A key in the hardware asks for the face or the finger itself, when it signs.
+      if (hardware !== true && !(await confirmIdentity())) {
         setError("No pudimos confirmar su identidad.");
         return;
       }
-      const { person, session } = await signIn(slug, deviceKeyId);
+      const { person, session } = hardware === true ? await signIn(slug, deviceKeyId, "Confirme que es usted") : await signIn(slug, deviceKeyId);
       await setSession({ slug, name: person.fullName, token: session.token });
       router.replace("/(worker)");
     } catch (caught) {

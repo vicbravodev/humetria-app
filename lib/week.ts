@@ -1,8 +1,7 @@
 import type { NextMark } from "../types/worker";
 import { ApiError, apiFetch } from "./api";
-import { signChallenge } from "./crypto";
 import { isRecord } from "./guards";
-import { unlockKey } from "./unlock";
+import { signWithPhone } from "./unlock";
 
 /** A mark as Mi semana shows it (`PersonWeek`): never where it was taken nor with what. */
 export interface WeekMark {
@@ -108,8 +107,8 @@ async function answerSteps(slug: string, token: string, week: Week, answer: Week
   if (isRecord(begun) && isWeek(begun["week"])) return begun["week"];
   if (!isRecord(begun) || typeof begun["pending"] !== "string" || typeof begun["challenge"] !== "string") throw new ApiError("invalid_response", 200);
 
-  const privateKey = await unlockKey(answer.answer === "confirm" ? "Confirme que es usted para confirmar su semana" : "Confirme que es usted para enviar su respuesta");
-  const signature = await signChallenge(privateKey, begun["challenge"], "sign:");
+  const prompt = answer.answer === "confirm" ? "Confirme que es usted para confirmar su semana" : "Confirme que es usted para enviar su respuesta";
+  const signature = await signWithPhone(prompt, begun["challenge"], "sign:");
   const done = await apiFetch(path, { method: "POST", sessionToken: token, body: { pending: begun["pending"], signature } });
   return weekFrom(isRecord(done) ? done["week"] : null);
 }
@@ -146,8 +145,7 @@ export async function requestCorrection(slug: string, token: string, ask: Correc
   if (!isRecord(begun) || typeof begun["challenge"] !== "string") throw new ApiError("invalid_response", 200);
   const challenge = begun["challenge"];
 
-  const privateKey = await unlockKey("Confirme que es usted para pedir la corrección");
-  const signature = await signChallenge(privateKey, challenge, "correction:");
+  const signature = await signWithPhone("Confirme que es usted para pedir la corrección", challenge, "correction:");
   try {
     const sent = await apiFetch(companyPath(slug, "corrections"), { method: "POST", sessionToken: token, body: { challenge, signature, ...ask } });
     return { kind: "sent", week: weekFrom(isRecord(sent) ? sent["week"] : null) };

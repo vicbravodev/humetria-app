@@ -1,6 +1,5 @@
 import { API_BASE, APP_VERSION, apiFetch } from "../api";
-import { signChallenge } from "../crypto";
-import { unlockKey } from "../unlock";
+import { signWithPhone } from "../unlock";
 import { absorb } from "./absorb";
 import { retryAfterOf } from "./delivery";
 import type { OfflineStore } from "./offline-store";
@@ -41,11 +40,9 @@ function base64Url(bytes: Uint8Array): string {
 
 /** The phone's signature of a mark without a connection: the face or the finger, then `offline:` + the 32 bytes. */
 export async function signOffline(hash: Uint8Array): Promise<string | null> {
-  let privateKey: string;
   try {
-    privateKey = await unlockKey("Confirme que es usted para marcar sin conexión");
+    return await signWithPhone("Confirme que es usted para marcar sin conexión", base64Url(hash), "offline:");
   } catch {
     return null;
   }
-  return signChallenge(privateKey, base64Url(hash), "offline:");
 }

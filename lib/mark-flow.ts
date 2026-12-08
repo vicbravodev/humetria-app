@@ -1,11 +1,10 @@
 import { Accuracy, getCurrentPositionAsync, requestForegroundPermissionsAsync } from "expo-location";
 
 import type { NextMark } from "../types/worker";
-import { signChallenge } from "./crypto";
-import { unlockKey } from "./unlock";
 import type { AgreementStep, MarkResult, Position } from "./punch";
 import { acceptAgreement, beginAgreement, markChallenge, sendMark } from "./punch";
 import type { Stroke } from "./stroke";
+import { signFresh, signWithPhone } from "./unlock";
 
 export interface MarkAttempt {
   slug: string;
@@ -17,9 +16,7 @@ export interface MarkAttempt {
 
 /** One mark: the person confirms, the phone signs a fresh challenge (`mark:`) and the server takes it or says why not. */
 export async function takeMark({ slug, token, type, qr, position }: MarkAttempt): Promise<MarkResult> {
-  const privateKey = await unlockKey("Confirme que es usted para marcar");
-  const challenge = await markChallenge(slug, token);
-  const signature = await signChallenge(privateKey, challenge, "mark:");
+  const { challenge, signature } = await signFresh("Confirme que es usted para marcar", () => markChallenge(slug, token), "mark:");
   return sendMark(slug, token, { type, challenge, signature, qr, position });
 }
 
@@ -27,8 +24,7 @@ export async function takeMark({ slug, token, type, qr, position }: MarkAttempt)
 export async function signAgreement(slug: string, token: string, version: number, stroke: Stroke | null): Promise<AgreementStep> {
   const step = await beginAgreement(slug, token, version, stroke);
   if (step.kind !== "sign") return step;
-  const privateKey = await unlockKey("Confirme que es usted para firmar el acuerdo");
-  const signature = await signChallenge(privateKey, step.challenge, "sign:");
+  const signature = await signWithPhone("Confirme que es usted para firmar el acuerdo", step.challenge, "sign:");
   return acceptAgreement(slug, token, step.pending, signature);
 }
 

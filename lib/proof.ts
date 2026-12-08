@@ -23,12 +23,15 @@ export async function withProof<T>(
     if (!wantsProof(error)) throw error;
   }
 
-  const confirmed = await authenticateAsync({ promptMessage: "Confirme que es usted" });
-  if (!confirmed.success) throw new ApiError("cancelled", 0);
   const device = await readDevice();
   if (device === null) throw new ApiError("key_unusable", 401);
+  // A key in the hardware asks for the face or the finger itself, when it signs.
+  if (device.hardware !== true) {
+    const confirmed = await authenticateAsync({ promptMessage: "Confirme que es usted" });
+    if (!confirmed.success) throw new ApiError("cancelled", 0);
+  }
 
-  const { session: opened } = await signIn(session.slug, device.deviceKeyId);
+  const { session: opened } = device.hardware === true ? await signIn(session.slug, device.deviceKeyId, "Confirme que es usted") : await signIn(session.slug, device.deviceKeyId);
   const renewed = { ...session, token: opened.token };
   await onRenewed(renewed);
   return run(renewed.token);

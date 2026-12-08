@@ -9,6 +9,7 @@ import {
   signIn,
 } from "../../lib/auth";
 import { generateDeviceKey, signChallenge } from "../../lib/crypto";
+import { HardwareKey } from "../../modules/hardware-key";
 
 jest.mock("expo-secure-store", () => {
   const store = new Map<string, string>();
@@ -32,6 +33,7 @@ jest.mock("../../lib/api", () => ({
   apiFetch: jest.fn(),
 }));
 jest.mock("../../lib/crypto");
+jest.mock("../../modules/hardware-key", () => ({ HardwareKey: { isSupported: jest.fn(() => false), createKey: jest.fn(), sign: jest.fn(), deleteKey: jest.fn(() => Promise.resolve()) } }));
 
 const mockedFetch = jest.mocked(apiFetch);
 const mockedGenerate = jest.mocked(generateDeviceKey);
@@ -54,6 +56,27 @@ beforeEach(async () => {
   mockedSign.mockResolvedValue("sig");
   await forgetDevice();
   await SecureStore.deleteItemAsync("worker_pending_registration");
+});
+
+describe("forgetDevice", () => {
+  it("deletes the key from the phone's hardware too", async () => {
+    await SecureStore.setItemAsync("worker_device", JSON.stringify({ deviceKeyId: "id-9", publicKey: "pub", privateKey: "", hardware: true, slug: "acme" }));
+
+    await forgetDevice();
+
+    expect(HardwareKey?.deleteKey).toHaveBeenCalledWith("id-9");
+    await expect(readDevice()).resolves.toBeNull();
+  });
+
+  it("forgets a key in software without touching the hardware", async () => {
+    jest.mocked(HardwareKey?.deleteKey ?? jest.fn()).mockClear();
+    await SecureStore.setItemAsync("worker_device", JSON.stringify({ deviceKeyId: "id-8", publicKey: "pub", privateKey: "priv", slug: "acme" }));
+
+    await forgetDevice();
+
+    expect(HardwareKey?.deleteKey).not.toHaveBeenCalled();
+    await expect(readDevice()).resolves.toBeNull();
+  });
 });
 
 describe("previewInvitation", () => {
@@ -117,12 +140,12 @@ describe("registerDevice", () => {
     });
   });
 
-  it("keeps the keys and company slug in SecureStore", async () => {
+  it("keeps the keys, where the private one lives and the company slug in SecureStore", async () => {
     mockedFetch.mockResolvedValue(registration);
 
     await registerDevice("tok", "chal");
 
-    await expect(readDevice()).resolves.toEqual({ ...key(1), slug: "acme" });
+    await expect(readDevice()).resolves.toEqual({ ...key(1), hardware: false, slug: "acme" });
     await expect(SecureStore.getItemAsync("worker_pending_registration")).resolves.toBeNull();
   });
 
