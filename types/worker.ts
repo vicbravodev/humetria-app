@@ -28,6 +28,10 @@ export interface ApiSession {
 
 export interface InvitationPreview {
   company: Company;
+  /** Only the first name, to greet: a guessed code must not reveal the whole name. */
+  person: { firstName: string };
+  /** The person's center, or null without one in use. */
+  center: string | null;
   challenge: string;
   challengeExpiresAt: string;
 }

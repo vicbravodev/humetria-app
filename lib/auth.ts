@@ -60,8 +60,18 @@ function isChallenge(value: unknown): value is Challenge {
   );
 }
 
+function isGreeted(value: unknown): value is InvitationPreview["person"] {
+  return isRecord(value) && typeof value["firstName"] === "string";
+}
+
 function isPreview(value: unknown): value is InvitationPreview {
-  return isRecord(value) && isCompany(value["company"]) && isChallenge(value);
+  return (
+    isRecord(value) &&
+    isCompany(value["company"]) &&
+    isGreeted(value["person"]) &&
+    (value["center"] === null || typeof value["center"] === "string") &&
+    isChallenge(value)
+  );
 }
 
 function isRegistration(value: unknown): value is Registration {
@@ -138,8 +148,8 @@ function isPreviewWithToken(value: unknown): value is InvitationPreview & { toke
 export async function previewInvitation(invitation: InvitationInput): Promise<OpenedInvitation> {
   const response = await apiFetch("/invitations/preview", { method: "POST", body: invitation });
   if ("code" in invitation) return expectShape(response, isPreviewWithToken);
-  const { company, challenge, challengeExpiresAt } = expectShape(response, isPreview);
-  return { company, challenge, challengeExpiresAt, token: invitation.token };
+  const { company, person, center, challenge, challengeExpiresAt } = expectShape(response, isPreview);
+  return { company, person, center, challenge, challengeExpiresAt, token: invitation.token };
 }
 
 // The key is persisted before sending so that a retry after a lost response

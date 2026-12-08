@@ -21,8 +21,8 @@ export function ActivateKey({ invitation, loading, problem, onActivate }: Activa
 
   return (
     <EntryPage
-      title="Active su llave"
-      subtitle={invitation.company.name}
+      title={`Hola, ${invitation.person.firstName}`}
+      subtitle={invitation.center === null ? invitation.company.name : `${invitation.company.name} · ${invitation.center}`}
       footer={<Button title={loading ? "Un momento…" : "Activar mi llave"} disabled={loading} onPress={onActivate} />}
     >
       <View style={[styles.card, { backgroundColor: theme.card }]}>

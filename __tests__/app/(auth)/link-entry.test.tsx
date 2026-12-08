@@ -22,7 +22,7 @@ const mockedPreview = jest.mocked(previewInvitation);
 const mockedRegister = jest.mocked(registerDevice);
 
 const company = { slug: "acme", name: "Constructora Acme", logo: null };
-const preview = { company, challenge: "chal", challengeExpiresAt: "2026-12-07T18:00:00Z", token: "abc123" };
+const preview = { company, person: { firstName: "Ximena" }, center: "Oficinas Querétaro", challenge: "chal", challengeExpiresAt: "2026-12-07T18:00:00Z", token: "abc123" };
 const registration = {
   company,
   person: { firstName: "María", fullName: "María López" },
@@ -116,7 +116,7 @@ describe("LinkEntry: the three steps", () => {
 
     await typeCode("K7Q4MP2X");
 
-    expect(await screen.findByRole("header", { name: "Le damos la bienvenida" })).toBeTruthy();
+    expect(await screen.findByRole("header", { name: "Le damos la bienvenida, Ximena" })).toBeTruthy();
     expect(screen.getByText("Constructora Acme usa Humetría para registrar su jornada. Son tres pasos y toman un par de minutos.")).toBeTruthy();
     expect(screen.getByText("Cree su llave")).toBeTruthy();
     expect(screen.getByText("Firme su acuerdo")).toBeTruthy();
@@ -154,6 +154,16 @@ describe("LinkEntry: the three steps", () => {
 });
 
 describe("LinkEntry: the key", () => {
+  it("names only the company where the person has no center in use", async () => {
+    mockedPreview.mockResolvedValue({ ...preview, center: null });
+    await render(<LinkEntry />);
+
+    await typeCode("K7Q4MP2X");
+    await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
+
+    expect(screen.getByText("Constructora Acme")).toBeTruthy();
+  });
+
   it("says the phone will be the key, and that only one phone is active", async () => {
     mockedPreview.mockResolvedValue(preview);
     await render(<LinkEntry />);
@@ -161,6 +171,8 @@ describe("LinkEntry: the key", () => {
     await typeCode("K7Q4MP2X");
     await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
 
+    expect(screen.getByRole("header", { name: "Hola, Ximena" })).toBeTruthy();
+    expect(screen.getByText("Constructora Acme · Oficinas Querétaro")).toBeTruthy();
     expect(screen.getByText("Este teléfono será su llave")).toBeTruthy();
     expect(screen.getByText(/Humetría no ve ni guarda esos datos/)).toBeTruthy();
     expect(screen.getByText(/Solo puede haber un teléfono activo/)).toBeTruthy();

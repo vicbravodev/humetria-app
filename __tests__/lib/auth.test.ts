@@ -42,7 +42,7 @@ const mockedSign = jest.mocked(signChallenge);
 const company = { slug: "acme", name: "Constructora Acme", logo: null };
 const person = { firstName: "María", fullName: "María López" };
 const session = { token: "s-1", idleMinutes: 30, expiresAt: "2026-12-07T20:00:00Z" };
-const preview = { company, challenge: "chal", challengeExpiresAt: "2026-12-07T18:00:00Z" };
+const preview = { company, person: { firstName: "María" }, center: "Planta Norte", challenge: "chal", challengeExpiresAt: "2026-12-07T18:00:00Z" };
 const registration = { company, person, deviceKeyId: "id-1", session };
 
 function key(n: number) {
@@ -80,7 +80,7 @@ describe("forgetDevice", () => {
 });
 
 describe("previewInvitation", () => {
-  it("posts the token and returns the preview with that token", async () => {
+  it("posts the token and returns the preview, with the first name and the center, and that token", async () => {
     mockedFetch.mockResolvedValue(preview);
 
     await expect(previewInvitation({ token: "tok" })).resolves.toEqual({ ...preview, token: "tok" });
@@ -109,6 +109,18 @@ describe("previewInvitation", () => {
     await expect(previewInvitation({ code: "K7Q4-MP2X" })).rejects.toMatchObject({
       code: "invalid_response",
     });
+  });
+
+  it("takes a person without a center in use", async () => {
+    mockedFetch.mockResolvedValue({ ...preview, center: null });
+
+    await expect(previewInvitation({ token: "tok" })).resolves.toMatchObject({ center: null, person: { firstName: "María" } });
+  });
+
+  it("rejects a preview without the person to greet", async () => {
+    mockedFetch.mockResolvedValue({ company, challenge: "chal", challengeExpiresAt: "2026-12-07T18:00:00Z" });
+
+    await expect(previewInvitation({ token: "tok" })).rejects.toMatchObject({ code: "invalid_response" });
   });
 
   it("rejects a response with an unexpected shape", async () => {

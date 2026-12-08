@@ -13,17 +13,14 @@ const STEPS = [
   { title: "Marque su primera entrada", detail: "Con el código del centro y su ubicación." },
 ];
 
-/**
- * The first use, whole, with the promise of privacy in sight. The invitation does not say who the person is (a code alone must not
- * reveal a name), so the page names the company.
- */
+/** The first use, whole, with the promise of privacy in sight; greeted by first name, the only part of it the invitation brings. */
 export function StepsIntro({ invitation, onStart }: { invitation: OpenedInvitation; onStart: () => void }) {
   const theme = useTheme();
   const { company } = invitation;
 
   return (
     <EntryPage
-      title="Le damos la bienvenida"
+      title={`Le damos la bienvenida, ${invitation.person.firstName}`}
       subtitle={`${company.name} usa Humetría para registrar su jornada. Son tres pasos y toman un par de minutos.`}
       footer={<Button title="Empezar" onPress={onStart} />}
     >
