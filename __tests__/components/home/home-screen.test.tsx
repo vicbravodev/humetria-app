@@ -191,6 +191,28 @@ describe("Inicio", () => {
     expect(router.push).toHaveBeenCalledWith("/vacations");
   });
 
+  it("says in what waits how many vacation days the person has", async () => {
+    const vacations = { today: "2026-12-07", periods: [{ year: 2026, granted: 14, available: 12, enjoyBy: "2027-06-15", mayPrescribe: false }], advanced: 0, waiting: 0, requests: { data: [], page: 1, lastPage: 1, total: 0 }, types: [], holidays: [] };
+    const body = home(day([start], ["end"]), [{ key: "vacations", label: "Mis vacaciones", description: "Sus días y solicitudes", pending: 0, externalUrl: null }]);
+    mockedFetch.mockImplementation((path: string) => Promise.resolve(path.includes("/vacations") ? vacations : body));
+    await renderHome();
+
+    expect(await screen.findByText("Tiene 12 días disponibles")).toBeTruthy();
+  });
+
+  it("asks to sign the agreement before any marking, when it is pending", async () => {
+    const punch = { now: "2026-12-07T18:12:00Z", center: "Oficinas Querétaro", timezone: "America/Mexico_City", mode: "onsite", marks: [], next: ["start"], qrTypes: [], zones: [], agreement: { version: 2, body: "Texto" } };
+    const body = home(day([], ["start"]));
+    mockedFetch.mockImplementation((path: string) => Promise.resolve(path.endsWith("/punch") ? punch : body));
+    await renderHome();
+
+    expect(await screen.findByText("Falta firmar su acuerdo")).toBeTruthy();
+    expect(screen.getByText("Sin la firma no se puede marcar")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Marcar entrada" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Leer y firmar mi acuerdo" }));
+    expect(router.push).toHaveBeenCalledWith("/agreement");
+  });
+
   it("leaves out an empty panel", async () => {
     await renderHome();
 

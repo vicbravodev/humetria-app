@@ -2,6 +2,10 @@ import { useEffect } from "react";
 import { router } from "expo-router";
 
 import { useHome } from "../../hooks/use-home";
+import { usePunch } from "../../hooks/use-punch";
+import { useVacations } from "../../hooks/use-vacations";
+import { availableDays } from "../../lib/vacation-words";
+import type { WorkerSession } from "../../types/worker";
 import { syncExitReminder } from "../../lib/exit-reminder";
 import { dayGlance, syncGlances } from "../../lib/glance";
 import { useSession } from "../../hooks/use-session";
@@ -15,6 +19,7 @@ import { Tile } from "../../lib/components/Tile";
 import { dayPlan, greeting, longDate } from "../../lib/day";
 import { useTheme } from "../../lib/tokens";
 import type { HomeSection } from "../../types/worker";
+import { AgreementCard } from "./agreement-card";
 import { DayCard } from "./day-card";
 import { HomeHeader } from "./home-header";
 import { OfflineHome } from "./offline-home";
@@ -26,8 +31,17 @@ const OPENS: Partial<Record<string, { route: "/vacations" | "/onboarding"; icon:
   onboarding: { route: "/onboarding", icon: ICONS.person },
 };
 
-function Waiting({ sections }: { sections: readonly HomeSection[] }) {
+/** The days left, said where the canvas says them; the section's own words until they arrive. */
+function useVacationWords(session: WorkerSession | null, shown: boolean): string | null {
+  const { data } = useVacations(shown ? session : null, 1);
+  if (data === undefined) return null;
+  const days = availableDays(data);
+  return days === 1 ? "Tiene 1 día disponible" : `Tiene ${String(days)} días disponibles`;
+}
+
+function Waiting({ sections, session }: { sections: readonly HomeSection[]; session: WorkerSession | null }) {
   const theme = useTheme();
+  const vacationWords = useVacationWords(session, sections.some((section) => section.key === "vacations"));
   const shown = sections.flatMap((section) => {
     const opens = OPENS[section.key];
     return opens === undefined ? [] : [{ section, ...opens }];
@@ -41,7 +55,7 @@ function Waiting({ sections }: { sections: readonly HomeSection[] }) {
           key={section.key}
           first={index === 0}
           title={section.label}
-          subtitle={section.description}
+          subtitle={section.key === "vacations" ? (vacationWords ?? section.description) : section.description}
           leading={<Tile icon={icon} />}
           trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
           onPress={() => {
@@ -57,6 +71,8 @@ function Waiting({ sections }: { sections: readonly HomeSection[] }) {
 export default function HomeScreen() {
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useHome(session);
+  // The agreement pending, from the screen of Marcar: only for a company that keeps attendance in the app.
+  const punch = usePunch(data?.day === null || data === undefined ? null : session);
 
   useEffect(() => {
     if (data === undefined) return;
@@ -81,9 +97,9 @@ export default function HomeScreen() {
       subtitle={`${longDate(now, timezone)} · ${place}`}
     >
       <FlashBanner />
-      {data.day !== null ? <DayCard plan={dayPlan(data.day, now)} /> : null}
+      {data.day === null ? null : punch.data?.agreement ? <AgreementCard /> : <DayCard plan={dayPlan(data.day, now)} />}
       <OfflineQueue />
-      <Waiting sections={data.sections} />
+      <Waiting sections={data.sections} session={session} />
     </Screen>
   );
 }
