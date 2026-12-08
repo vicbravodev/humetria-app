@@ -115,3 +115,43 @@ export function weekScale(days: readonly WeekDay[], now: DayClock): number {
 export function weekPlanned(days: readonly WeekDay[]): number {
   return days.reduce((total, day) => total + day.scheduledMinutes, 0);
 }
+
+/** A piece of the agreed bar, in minutes from its start: worked, lunch, today's open stretch or what is missing. */
+export interface Piece {
+  kind: "work" | "lunch" | "open" | "missing";
+  at: number;
+  minutes: number;
+}
+
+/**
+ * The agreed bar of a day in its own order: each stretch worked (up to the agreed hours; past them is extra), the lunch
+ * between them, and at the end what a closed day lacks.
+ */
+export function dayPieces(day: WeekDay, now: DayClock): Piece[] {
+  const pieces: Piece[] = [];
+  const agreed = day.scheduledMinutes;
+  let at = 0;
+  let worked = 0;
+  let before: Segment | undefined;
+  for (const segment of daySegments(day)) {
+    if (before?.to != null) {
+      pieces.push({ kind: "lunch", at, minutes: segment.from - before.to });
+      at += segment.from - before.to;
+    }
+    const open = segment.to === null;
+    const length = open ? openMinutes(day, now) : (segment.to ?? segment.from) - segment.from;
+    const minutes = Math.min(length, Math.max(0, agreed - worked));
+    if (minutes > 0) pieces.push({ kind: open ? "open" : "work", at, minutes });
+    at += minutes;
+    worked += minutes;
+    before = segment;
+  }
+  const short = dayShortfall(day);
+  if (short > 0) pieces.push({ kind: "missing", at, minutes: short });
+  return pieces;
+}
+
+/** Room for the lunch in every agreed bar of the week: its longest lunch, so the bars keep one length. */
+export function weekLunchRoom(days: readonly WeekDay[]): number {
+  return Math.max(0, ...days.flatMap((day) => dayGaps(day).map((gap) => (gap.to ?? gap.from) - gap.from)));
+}

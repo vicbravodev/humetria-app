@@ -132,6 +132,9 @@ describe("Mi semana", () => {
     // The extra hours go in their own short bar, apart from the agreed day.
     expect(screen.getAllByTestId("extra")).toHaveLength(1);
     expect(screen.getByText("9:00 a 18:02 · comida 1:00 · extra 0:02")).toBeTruthy();
+    // The lunch sits inside the agreed bar, where it happened, and the legend names it.
+    expect(screen.getByText("Comida")).toBeTruthy();
+    expect(screen.getAllByTestId("lunch")).toHaveLength(1);
   });
 
   it("counts today's open stretch up to now, in the day and in the week's total", async () => {

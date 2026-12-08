@@ -1,4 +1,4 @@
-import { clockAt, dayDetail, dayExtra, dayGaps, dayShortfall, daySegments, openMinutes, weekPlanned, weekScale } from "../../lib/week-bars";
+import { clockAt, dayDetail, dayExtra, dayGaps, dayPieces, dayShortfall, daySegments, openMinutes, weekLunchRoom, weekPlanned, weekScale } from "../../lib/week-bars";
 import type { WeekDay, WeekMark } from "../../lib/week";
 
 function mark(type: WeekMark["type"], time: string, nextDay = false): WeekMark {
@@ -115,5 +115,44 @@ describe("weekScale", () => {
   it("grows only for a day longer than that, today's open stretch counted", () => {
     expect(weekScale([day([mark("start", "07:00"), mark("end", "19:30")], { workedMinutes: 690 })], now)).toBe(690);
     expect(weekScale([day([mark("start", "01:00")], { date: "2026-12-08", scheduledMinutes: 0 })], now)).toBe(720);
+  });
+});
+
+describe("dayPieces", () => {
+  const now = { date: "2026-12-08", minutes: 13 * 60 };
+
+  it("lays the day in its order inside the agreed bar: work, lunch, work, up to the agreed hours", () => {
+    expect(dayPieces(FULL, now)).toEqual([
+      { kind: "work", at: 0, minutes: 298 },
+      { kind: "lunch", at: 298, minutes: 60 },
+      { kind: "work", at: 358, minutes: 182 },
+    ]);
+  });
+
+  it("puts what is missing after the last stretch", () => {
+    const short = day([mark("start", "09:00"), mark("break_start", "13:00"), mark("break_end", "14:00"), mark("end", "17:00")], { workedMinutes: 420 });
+    expect(dayPieces(short, now)).toEqual([
+      { kind: "work", at: 0, minutes: 240 },
+      { kind: "lunch", at: 240, minutes: 60 },
+      { kind: "work", at: 300, minutes: 180 },
+      { kind: "missing", at: 480, minutes: 60 },
+    ]);
+  });
+
+  it("draws today's open stretch up to now, apart from the closed ones", () => {
+    const today = day([mark("start", "09:00"), mark("break_start", "12:00"), mark("break_end", "12:30")], { date: "2026-12-08", workedMinutes: 180 });
+    expect(dayPieces(today, now)).toEqual([
+      { kind: "work", at: 0, minutes: 180 },
+      { kind: "lunch", at: 180, minutes: 30 },
+      { kind: "open", at: 210, minutes: 30 },
+    ]);
+  });
+});
+
+describe("weekLunchRoom", () => {
+  it("is the longest lunch of the week, so every agreed bar has the same length", () => {
+    const long = day([mark("start", "09:00"), mark("break_start", "13:00"), mark("break_end", "14:30"), mark("end", "18:30")], { workedMinutes: 480 });
+    expect(weekLunchRoom([FULL, long])).toBe(90);
+    expect(weekLunchRoom([day([mark("start", "09:00"), mark("end", "17:00")], { workedMinutes: 480 })])).toBe(0);
   });
 });

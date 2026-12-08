@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
 import { dayLine, type Week, type WeekDay } from "../../lib/week";
-import { type DayClock, dayDetail, dayShortfall, daySegments, openMinutes, weekScale } from "../../lib/week-bars";
+import { type DayClock, dayDetail, dayPieces, dayShortfall, daySegments, openMinutes, weekLunchRoom, weekScale } from "../../lib/week-bars";
 import { shortDay } from "../../lib/week-words";
 import { fonts, useTheme } from "../../lib/tokens";
 
@@ -30,31 +30,46 @@ function Stripes({ color, id }: { color: string; id: string }) {
   );
 }
 
+/** The lunch: the company's color, pale, so it reads as part of the day without counting as work. */
+function lunchColor(primary: string): string {
+  return `${primary}38`;
+}
+
+/** A piece too short to see (two minutes of extra) still shows. */
+const VISIBLE = 6;
+
 /**
- * Two bars: the long one is the agreed day, filled with what was worked or dashed amber with what is missing; the short one,
- * apart, holds the extra hours in stripes. No clock: when it was worked is in the words above it.
+ * Two bars: the long one is the agreed day in its own order (work, the lunch where it happened, work), with what is missing
+ * dashed in amber at the end; the short one, apart, holds the extra hours in stripes. No clock: the words above say when.
  */
-function Bar({ day, scale, now }: { day: WeekDay; scale: number; now: DayClock }) {
+function Bar({ day, scale, lunchRoom, now }: { day: WeekDay; scale: number; lunchRoom: number; now: DayClock }) {
   const theme = useTheme();
-  const open = openMinutes(day, now);
-  const worked = day.workedMinutes + open;
+  const worked = day.workedMinutes + openMinutes(day, now);
   const agreed = day.scheduledMinutes > 0 ? day.scheduledMinutes : 0;
-  const short = dayShortfall(day);
+  const shift = agreed + lunchRoom;
   const past = Math.max(0, worked - agreed);
   const room = scale - agreed;
+  const pieceStyle = (kind: string) => {
+    if (kind === "lunch") return { backgroundColor: lunchColor(theme.primary) };
+    if (kind === "missing") return [styles.missing, { minWidth: VISIBLE, borderColor: theme.warningForeground, backgroundColor: theme.warning }];
+    return { backgroundColor: theme.primary, opacity: kind === "open" ? 0.55 : 1 };
+  };
   return (
     <View style={styles.bars}>
       {agreed > 0 ? (
-        <View style={[styles.track, { flex: agreed, backgroundColor: theme.container }]}>
-          <View style={[styles.piece, { left: 0, width: share(Math.min(worked, agreed), agreed), backgroundColor: theme.primary, opacity: open > 0 ? 0.55 : 1 }]} />
-          {short > 0 ? (
-            <View style={[styles.piece, styles.missing, { left: share(worked, agreed), right: 0, borderColor: theme.warningForeground, backgroundColor: theme.warning }]} />
-          ) : null}
+        <View style={[styles.track, { flex: shift, backgroundColor: theme.container }]}>
+          {dayPieces(day, now).map((piece) => (
+            <View
+              key={`${piece.kind}-${String(piece.at)}`}
+              testID={piece.kind === "lunch" ? "lunch" : undefined}
+              style={[styles.piece, { left: share(piece.at, shift), width: share(piece.minutes, shift) }, pieceStyle(piece.kind)]}
+            />
+          ))}
         </View>
       ) : null}
       <View style={[styles.track, styles.room, { flex: room, borderColor: theme.border }]}>
         {past > 0 ? (
-          <View testID="extra" style={[styles.piece, { left: 0, width: share(Math.min(past, room), room), overflow: "hidden" }]}>
+          <View testID="extra" style={[styles.piece, { left: 0, minWidth: VISIBLE, width: share(Math.min(past, room), room), overflow: "hidden" }]}>
             <Stripes color={theme.primary} id={`extra-${day.date}`} />
           </View>
         ) : null}
@@ -67,6 +82,7 @@ function Legend() {
   const theme = useTheme();
   const items = [
     { label: "Su jornada", style: { backgroundColor: theme.primary } },
+    { label: "Comida", style: { backgroundColor: lunchColor(theme.primary) } },
     { label: "Falta", style: [styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }] },
   ];
   return (
@@ -94,6 +110,7 @@ function Legend() {
 export function WeekBars({ week, asked, now }: { week: Week; asked: ReadonlySet<string>; now: DayClock }) {
   const theme = useTheme();
   const scale = weekScale(week.days, now);
+  const lunchRoom = weekLunchRoom(week.days);
 
   return (
     <View>
@@ -121,7 +138,7 @@ export function WeekBars({ week, asked, now }: { week: Week; asked: ReadonlySet<
             </View>
             <Text style={[styles.detail, { color: lacking ? theme.warningForeground : theme.mutedForeground }]}>{detail}</Text>
             {asked.has(day.date) ? <Text style={[styles.detail, { color: theme.warningForeground }]}>Corrección pedida</Text> : null}
-            {marked ? <Bar day={day} scale={scale} now={now} /> : null}
+            {marked ? <Bar day={day} scale={scale} lunchRoom={lunchRoom} now={now} /> : null}
           </Pressable>
         );
       })}
