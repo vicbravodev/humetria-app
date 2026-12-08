@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { useTurnable } from "../../hooks/use-turnable";
 import { Button } from "../../lib/components/Button";
 import { type PadDrawing, SignaturePad } from "../../lib/components/SignaturePad";
 import { type Stroke, toStroke } from "../../lib/stroke";
@@ -21,6 +22,7 @@ export function ReceiptSigner({ busy, onSign }: ReceiptSignerProps) {
   const [step, setStep] = useState<Step>("read");
   const [drawing, setDrawing] = useState<PadDrawing>(EMPTY);
   const stroke = toStroke(drawing.lines, drawing.width, drawing.height);
+  useTurnable(step === "trace");
 
   if (step === "read") {
     return <Button title="Firmar que lo recibí" onPress={() => {

@@ -9,6 +9,12 @@ describe("app.json", () => {
   });
 });
 
+describe("the orientation", () => {
+  it("lets the code decide: upright everywhere, sideways only to trace a signature", () => {
+    expect(appConfig.expo.orientation).toBe("default");
+  });
+});
+
 describe("the location", () => {
   // Victor, 2026-12-08: «siempre» only for the reminder on arrival, and only when the person turns it on in Cuenta.
   it("is asked while marking, and always only for the reminder on arrival the person turns on, in «usted»", () => {

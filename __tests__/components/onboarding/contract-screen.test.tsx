@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { lockAsync, unlockAsync } from "expo-screen-orientation";
 import type { ReactNode } from "react";
 
 import ContractScreen from "../../../components/onboarding/contract-screen";
@@ -23,6 +24,11 @@ jest.mock("expo-haptics", () => ({
   NotificationFeedbackType: { Success: "success" },
 }));
 jest.mock("expo-router", () => ({ router: { back: jest.fn() } }));
+jest.mock("expo-screen-orientation", () => ({
+  OrientationLock: { PORTRAIT_UP: 3 },
+  lockAsync: jest.fn(() => Promise.resolve()),
+  unlockAsync: jest.fn(() => Promise.resolve()),
+}));
 jest.mock("../../../lib/components/SignaturePad", () => {
   const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
@@ -81,6 +87,15 @@ describe("Su contrato", () => {
     expect(signDocument).toHaveBeenCalledWith(SESSION, SIGN, expect.objectContaining({ w: 1000, h: 400 }));
     expect(await screen.findByText("Contrato firmado")).toBeTruthy();
     expect(screen.getByText("Acta 7F2C: Ximena Chávez firmó que recibió su contrato.")).toBeTruthy();
+  });
+
+  it("lets the phone turn sideways only while the person traces", async () => {
+    await renderContract();
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar que lo recibí" }));
+    expect(unlockAsync).toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
+    expect(lockAsync).toHaveBeenLastCalledWith(3);
   });
 
   it("signs with the key alone when the person cannot trace", async () => {

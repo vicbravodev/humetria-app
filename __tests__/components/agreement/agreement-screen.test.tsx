@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { lockAsync, unlockAsync } from "expo-screen-orientation";
 import type { ReactNode } from "react";
 
 import AgreementScreen from "../../../components/agreement/agreement-screen";
@@ -24,6 +25,11 @@ jest.mock("expo-haptics", () => ({
   NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
 }));
 jest.mock("expo-router", () => ({ router: { back: jest.fn(), replace: jest.fn() } }));
+jest.mock("expo-screen-orientation", () => ({
+  OrientationLock: { PORTRAIT_UP: 3 },
+  lockAsync: jest.fn(() => Promise.resolve()),
+  unlockAsync: jest.fn(() => Promise.resolve()),
+}));
 // The pad draws one line across when the test presses it.
 jest.mock("../../../lib/components/SignaturePad", () => {
   const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
@@ -78,6 +84,15 @@ describe("Firmar el acuerdo", () => {
     expect(await screen.findByText("Acepto registrar mi asistencia con la llave de este teléfono.")).toBeTruthy();
     expect(screen.getByRole("header", { name: "Acuerdo de registro electrónico" })).toBeTruthy();
     expect(signAgreement).not.toHaveBeenCalled();
+  });
+
+  it("lets the phone turn sideways only while the person traces", async () => {
+    await renderAgreement();
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    expect(unlockAsync).toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
+    expect(lockAsync).toHaveBeenLastCalledWith(3);
   });
 
   it("signs the version read with the stroke, in the server's box", async () => {

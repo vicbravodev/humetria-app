@@ -6,6 +6,7 @@ import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { usePunch } from "../../hooks/use-punch";
+import { useTurnable } from "../../hooks/use-turnable";
 import { useSession } from "../../hooks/use-session";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
@@ -60,6 +61,7 @@ function Signing({ session, initial }: { session: WorkerSession; initial: Agreem
   const { agreement, step, setStep, notice, busy, sign } = useSigning(session, initial);
   const [drawing, setDrawing] = useState<PadDrawing>(EMPTY);
   const drawn = toStroke(drawing.lines, drawing.width, drawing.height) !== null;
+  useTurnable(step === "trace");
 
   if (step === "signed") {
     return (
