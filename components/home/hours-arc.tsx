@@ -2,32 +2,63 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-import { useTheme } from "../../lib/tokens";
+import type { ArcFill } from "../../lib/arc";
 
-/** The Humetría symbol's arch, as the canvas draws it: 16 of straight sides and a half circle of radius 22 on top. */
-const ARCH = "M10 49V33A22 22 0 0 1 54 33V49";
-const ARCH_LENGTH = 16 * 2 + Math.PI * 22;
+/** The h of Humetría's symbol, as the canvas draws it: the stem, and the arch the hours run along, foot to foot. */
+const STEM = "M12 6V36";
+const ARCH = "M12 58V36C12 17 52 17 52 36V58";
+
+function bezierLength(): number {
+  // The arch's curve, (12,36) (12,17) (52,17) (52,36), measured in small steps.
+  const point = (t: number): [number, number] => {
+    const u = 1 - t;
+    return [u ** 3 * 12 + 3 * u * u * t * 12 + 3 * u * t * t * 52 + t ** 3 * 52, u ** 3 * 36 + 3 * u * u * t * 17 + 3 * u * t * t * 17 + t ** 3 * 36];
+  };
+  let length = 0;
+  let [x, y] = point(0);
+  for (let step = 1; step <= 200; step += 1) {
+    const [nx, ny] = point(step / 200);
+    length += Math.hypot(nx - x, ny - y);
+    [x, y] = [nx, ny];
+  }
+  return length;
+}
+
+const ARCH_LENGTH = 22 + bezierLength() + 22;
+const WIDTH = 7;
 
 interface HoursArcProps {
-  /** How much of the agreed day is done, from 0 to 1. */
-  share: number;
+  fill: ArcFill;
   label: string;
-  /** What sits inside the arch, at its foot: the hours, or the step to see them. */
+  /** The color of the text and of the hours, on the band. */
+  color: string;
+  /** The hours inside the arch, or the step to see them. */
   children: ReactNode;
 }
 
-/** The hours fill the symbol's arch toward the agreed day. */
-export function HoursArc({ share, label, children }: HoursArcProps) {
-  const theme = useTheme();
-  const filled = Math.min(1, Math.max(0, share)) * ARCH_LENGTH;
+/** The hours fill the h of the symbol toward the agreed day; at lunch, the time away shows after them, paler. */
+export function HoursArc({ fill, label, color, children }: HoursArcProps) {
+  const worked = fill.worked * ARCH_LENGTH;
+  const track = `${color}3D`;
+  const pause = fill.pause;
 
   return (
     <View style={styles.box}>
-      <Svg accessibilityRole="image" accessibilityLabel={label} width={260} height={187} viewBox="0 5 64 46">
-        <Path d={ARCH} fill="none" stroke={theme.separator} strokeWidth={5.22} strokeLinecap="round" />
-        {filled > 0 ? (
-          <Path d={ARCH} fill="none" stroke={theme.primary} strokeWidth={5.22} strokeLinecap="round" strokeDasharray={[filled, ARCH_LENGTH]} />
+      <Svg accessibilityRole="image" accessibilityLabel={label} width={212} height={201} viewBox="0 2 64 61">
+        <Path d={STEM} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
+        <Path d={ARCH} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
+        {pause !== null && pause.to > pause.from ? (
+          <Path
+            testID="arc-pause"
+            d={ARCH}
+            fill="none"
+            stroke={`${color}8C`}
+            strokeWidth={WIDTH}
+            strokeLinecap="round"
+            strokeDasharray={[0, pause.from * ARCH_LENGTH, (pause.to - pause.from) * ARCH_LENGTH, ARCH_LENGTH * 2]}
+          />
         ) : null}
+        {worked > 0 ? <Path d={ARCH} fill="none" stroke={color} strokeWidth={WIDTH} strokeLinecap="round" strokeDasharray={[worked, ARCH_LENGTH * 2]} /> : null}
       </Svg>
       <View style={styles.inside}>{children}</View>
     </View>
@@ -35,6 +66,6 @@ export function HoursArc({ share, label, children }: HoursArcProps) {
 }
 
 const styles = StyleSheet.create({
-  box: { width: 260, height: 187, alignSelf: "center" },
-  inside: { position: "absolute", left: 0, right: 0, bottom: 6, alignItems: "center" },
+  box: { width: 212, height: 201, alignSelf: "center" },
+  inside: { position: "absolute", left: 0, right: 0, top: 96, alignItems: "center" },
 });

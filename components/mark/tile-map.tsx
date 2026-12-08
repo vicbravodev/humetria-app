@@ -19,6 +19,9 @@ interface TileMapProps {
   height: number;
 }
 
+/** The phone's own «you are here» blue: the person, not the company. */
+export const HERE = "#2A6FDB";
+
 /** Android's map under a mark: OpenStreetMap's streets, the zone's circle, the pin and, outside, the line between them. */
 export function TileMap({ at, zone, view, height }: TileMapProps) {
   const theme = useTheme();
@@ -47,10 +50,10 @@ export function TileMap({ at, zone, view, height }: TileMapProps) {
           {goal === null ? null : (
             <View style={[styles.zone, {
               left: goal.x - radius, top: goal.y - radius, width: radius * 2, height: radius * 2,
-              borderColor: theme.primary, backgroundColor: "rgba(11,122,111,0.14)",
+              borderColor: theme.primary, backgroundColor: `${theme.primary}1F`,
             }]} />
           )}
-          <View style={[styles.pin, { left: pin.x - PIN / 2, top: pin.y - PIN / 2, backgroundColor: theme.primary, borderColor: "#FFFFFF" }]} />
+          <View style={[styles.pin, { left: pin.x - PIN / 2, top: pin.y - PIN / 2, backgroundColor: HERE, borderColor: "#FFFFFF" }]} />
         </>
       )}
       <Text style={styles.credit}>© OpenStreetMap</Text>
@@ -63,5 +66,5 @@ const styles = StyleSheet.create({
   dim: { backgroundColor: "rgba(11,18,17,0.45)" },
   zone: { position: "absolute", borderRadius: 999, borderWidth: 2 },
   pin: { position: "absolute", width: PIN, height: PIN, borderRadius: 999, borderWidth: 3, elevation: 3 },
-  credit: { position: "absolute", right: 6, bottom: 4, fontSize: 10, color: "#3A4744", backgroundColor: "rgba(255,255,255,0.75)", paddingHorizontal: 4, borderRadius: 4, fontFamily: fonts.regular },
+  credit: { position: "absolute", right: 6, bottom: 4, fontSize: 13, color: "#3A4744", backgroundColor: "rgba(255,255,255,0.75)", paddingHorizontal: 4, borderRadius: 4, fontFamily: fonts.regular },
 });

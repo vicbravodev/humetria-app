@@ -9,6 +9,7 @@ import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { refreshArrival } from "../../../lib/arrival";
 import { useFlash } from "../../../lib/flash";
+import { askLiveDay } from "../../../lib/live-day";
 import { currentPosition, takeMark } from "../../../lib/mark-flow";
 import type { MarkResult, PunchScreen } from "../../../lib/punch";
 
@@ -53,7 +54,12 @@ jest.mock("../../../lib/api", () => ({
   apiFetch: jest.fn(),
 }));
 jest.mock("../../../lib/mark-flow");
+jest.mock("expo-local-authentication", () => ({
+  ...jest.requireActual<object>("expo-local-authentication"),
+  supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
+}));
 jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
+jest.mock("../../../lib/live-day", () => ({ askLiveDay: jest.fn(() => Promise.resolve()) }));
 
 const POSITION = { latitude: 20.59, longitude: -100.39, accuracy: 12 };
 const start = { type: "start", time: "09:02", at: "2026-12-07T15:02:00Z" };
@@ -143,8 +149,8 @@ describe("Marcar", () => {
     await expectMarked("CODE1", POSITION);
     expect(screen.getByText("9:02")).toBeTruthy();
     expect(screen.getByText("Lunes 7 de diciembre")).toBeTruthy();
-    expect(screen.getByText("Con QR y ubicación")).toBeTruthy();
-    expect(screen.getByText("Siguiente: salir a comer o marcar su salida")).toBeTruthy();
+    expect(screen.getByText("QR del centro")).toBeTruthy();
+    expect(screen.getByText(/^Siguiente: salir a comer o marcar su salida\. Si hay un error,/)).toBeTruthy();
     expect(notificationAsync).toHaveBeenCalledWith("success");
   });
 
@@ -200,6 +206,63 @@ describe("Marcar", () => {
     await expectMarked(null, null);
   });
 
+  // Victor, 2026-12-08: the Live Activity still said «Salir a comer» after the break began; its old link asked for the break
+  // again, the face confirmed it and the server refused it. A mark that is not the day's next step is never attempted.
+  it("marks nothing when the link asks for a step that is no longer next, and goes back to Hoy saying so", async () => {
+    serve({ ...PUNCH, qrTypes: [], next: ["break_end", "end"] }, home([start, { type: "break_start", time: "12:49", at: "2026-12-07T18:49:00Z" }], ["break_end", "end"]));
+    await renderMark("break_start");
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+    expect(takeMark).not.toHaveBeenCalled();
+    expect(useFlash.getState().message).toEqual({ title: "Ese paso ya no toca.", body: "En Hoy está el siguiente." });
+  });
+
+  it("refreshes Inicio as soon as the mark is taken, so the widget and the Live Activity already say the next step", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: "start" });
+    client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await render(
+      <QueryClientProvider client={client}>
+        <MarkScreen />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["home"] });
+  });
+
+  // Victor, 2026-12-08: the Live Activity is the person's choice; the moment to ask is right after the entry.
+  it("asks once whether to show the day on the locked screen after the entry, and puts it on at once if so", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: "start" });
+    client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await render(
+      <QueryClientProvider client={client}>
+        <MarkScreen />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(askLiveDay).toHaveBeenCalledTimes(1);
+    invalidate.mockClear();
+    jest.mocked(askLiveDay).mock.calls[0]?.[0]();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["home"] });
+  });
+
+  it("asks nothing after a mark other than the entry", async () => {
+    serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"] }, home([start], ["break_start", "end"]));
+    await renderMark("break_start");
+
+    await waitFor(() => {
+      expect(takeMark).toHaveBeenCalled();
+    });
+    expect(askLiveDay).not.toHaveBeenCalled();
+  });
+
   it("refreshes Inicio and goes back to it when the person is done", async () => {
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     await renderMark("start");
@@ -238,8 +301,9 @@ describe("Marcar", () => {
     await renderMark("start");
 
     expect(await screen.findByRole("image", { name: "Mapa: marcó dentro de la zona de Oficinas Querétaro" })).toBeTruthy();
-    expect(screen.getByText("Dentro de la zona")).toBeTruthy();
-    expect(screen.getByText("A 18 m del centro de la zona")).toBeTruthy();
+    // The map draws it; the words say it once, under the time.
+    expect(screen.queryByText("Dentro de la zona")).toBeNull();
+    expect(screen.getByText("Oficinas Querétaro, a 18 m del centro de la zona.")).toBeTruthy();
   });
 
   it("says on the map when the mark was taken outside the zone", async () => {
@@ -248,10 +312,9 @@ describe("Marcar", () => {
     await renderMark("start");
 
     expect(await screen.findByRole("image", { name: "Mapa: marcó fuera de la zona de Oficinas Querétaro" })).toBeTruthy();
-    expect(screen.getByText("Fuera de la zona")).toBeTruthy();
-    // As a trip: the line from where it was taken to the zone, and how far.
-    expect(screen.getByText("A 556 m de la zona")).toBeTruthy();
-    expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
+    // Said once, in one amber notice under the time: not on the map, the line and a chip again.
+    expect(screen.getByRole("alert")).toHaveTextContent("Fuera de la zona, a 556 m. Recursos Humanos la verá señalada.");
+    expect(screen.getAllByText(/Fuera de la zona/)).toHaveLength(1);
   });
 
   it("shows where the mark was taken even when the zone is far away, and how far it is", async () => {
@@ -260,9 +323,8 @@ describe("Marcar", () => {
     await renderMark("start");
 
     expect(await screen.findByRole("image", { name: "Mapa: marcó a 578 km de la zona de Oficinas Querétaro" })).toBeTruthy();
-    expect(screen.getByText("Fuera de la zona")).toBeTruthy();
-    expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
-    expect(screen.getByText("A 578 km de la zona")).toBeTruthy();
+    expect(screen.getByRole("alert")).toHaveTextContent("Fuera de la zona, a 578 km. Recursos Humanos la verá señalada.");
+    expect(screen.getAllByText(/Fuera de la zona/)).toHaveLength(1);
   });
 
   it("shows where the mark was taken when the center has no zone", async () => {
@@ -290,13 +352,40 @@ describe("Marcar", () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: "/correction", params: { start: "2026-12-07", date: "2026-12-07" } });
   });
 
-  it("opens the week from the mark just taken", async () => {
+  it("says with what the mark was proved, in chips: the center's QR, the face and the location", async () => {
+    serve({ ...PUNCH, zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+    await fireEvent.press(await screen.findByText("Cámara"));
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(screen.getByText("QR del centro")).toBeTruthy();
+    expect(await screen.findByText("Face ID")).toBeTruthy();
+    expect(screen.getByText("Ubicación")).toBeTruthy();
+  });
+
+  it("has no QR chip where the mark did not read it, nor a location chip without a position", async () => {
+    serve({ ...PUNCH, qrTypes: [], mode: "remote" }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(screen.queryByText("QR del centro")).toBeNull();
+    expect(screen.queryByText("Ubicación")).toBeNull();
+  });
+
+  it("closes with one wide «Listo» at the foot, as the canvas draws it", async () => {
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     await renderMark("start");
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Ver mi semana" }));
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Listo" })).toHaveLength(1);
+  });
 
-    expect(router.replace).toHaveBeenCalledWith("/week");
+  it("says what comes next and how to fix it in one line, without a second way out", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText(/Si hay un error,/)).toHaveTextContent(/^Siguiente: .+\. Si hay un error, pida una corrección\.$/);
+    expect(screen.queryByRole("button", { name: "Ver mi semana" })).toBeNull();
   });
 
   it("keeps the mark in the phone when the connection fails while marking, with the code already read", async () => {

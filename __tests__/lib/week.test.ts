@@ -1,6 +1,6 @@
 import { ApiError, apiFetch } from "../../lib/api";
 import { signWithPhone } from "../../lib/unlock";
-import { answerWeek, dayLine, fetchWeek, rangeLabel, requestCorrection, type Week, type WeekDay, type WeekMark, type CorrectionChange } from "../../lib/week";
+import { answerWeek, dayLine, fetchWeek, openingWeek, rangeLabel, requestCorrection, type Week, type WeekDay, type WeekMark, type CorrectionChange } from "../../lib/week";
 import type { NextMark } from "../../types/worker";
 
 jest.mock("../../lib/api", () => ({
@@ -149,5 +149,25 @@ describe("words of the week", () => {
     [day("2026-12-02", [], { required: false }), "—"],
   ])("a day reads «%#»", (value, line) => {
     expect(dayLine(value)).toBe(line);
+  });
+});
+
+describe("openingWeek", () => {
+  const empty: Week = { ...WEEK, days: [day("2026-11-30", [])], mayConfirm: false, mayDispute: false, next: "2026-12-07" };
+
+  it("moves on to this week when the one that ended has nothing to see or answer", () => {
+    expect(openingWeek(empty)).toBe("2026-12-07");
+  });
+
+  it("moves on even when the empty week asks to be confirmed: there is nothing in it to agree with", () => {
+    expect(openingWeek({ ...empty, mayConfirm: true, mayDispute: true })).toBe("2026-12-07");
+  });
+
+  it("stays on the week that ended when it has marks", () => {
+    expect(openingWeek({ ...empty, days: [day("2026-11-30", [mark("m1", "start", "09:00")])], mayConfirm: true })).toBeNull();
+  });
+
+  it("stays where it is when there is no newer week", () => {
+    expect(openingWeek({ ...empty, next: null })).toBeNull();
   });
 });

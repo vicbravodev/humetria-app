@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ApiError } from "../lib/api";
 import { errorMessage } from "../lib/error-messages";
+import { askLiveDay } from "../lib/live-day";
 import { useFlash } from "../lib/flash";
 import type { Confirmation } from "../lib/mark-confirm";
 import { currentPosition, takeMark } from "../lib/mark-flow";
@@ -43,7 +44,15 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
       const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position: locating });
       const position = await locating;
       if (result.ok) {
+        // Inicio reloads at once: it puts the next step on the widget and the Live Activity even if the person never taps Listo.
+        void queryClient.invalidateQueries({ queryKey: ["home"] });
         void notificationAsync(NotificationFeedbackType.Success);
+        // The day on the locked screen is the person's choice: asked once, right after an entry.
+        if (type === "start") {
+          void askLiveDay(() => {
+            void queryClient.invalidateQueries({ queryKey: ["home"] });
+          });
+        }
         setPhase({ kind: "done", result, position });
         return;
       }

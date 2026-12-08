@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import WeekScreen from "../../../components/week/week-screen";
@@ -19,7 +19,13 @@ jest.mock("expo-secure-store", () => ({
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("../../../lib/home", () => ({
   fetchHome: jest.fn(() =>
-    Promise.resolve({ now: "2026-12-07T15:00:00Z", company: { name: "Alba del Bajío" }, person: { firstName: "Ximena", fullName: "Ximena Chávez" }, day: null, sections: [] }),
+    Promise.resolve({
+      now: "2026-12-07T15:00:00Z",
+      company: { name: "Alba del Bajío", initials: "AB", logo: null, logoDark: null, colors: null },
+      person: { firstName: "Ximena", fullName: "Ximena Chávez" },
+      day: null,
+      sections: [{ key: "vacations", label: "Mis vacaciones", description: "Tiene 12 días disponibles", pending: 0, externalUrl: null }],
+    }),
   ),
 }));
 jest.mock("../../../lib/week", () => ({
@@ -66,6 +72,10 @@ async function renderWeek() {
   );
 }
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
@@ -74,23 +84,82 @@ beforeEach(() => {
 });
 
 describe("Mi semana", () => {
-  it("names the company at the top, with the account in glass", async () => {
+  it("leaves the company's logo to Hoy and Cuenta: the title alone on top", async () => {
     await renderWeek();
 
-    expect(await screen.findByText("Alba del Bajío")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cuenta" })).toBeTruthy();
+    expect(await screen.findByText("Semana")).toBeTruthy();
+    expect(screen.queryByText("Alba del Bajío")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cuenta" })).toBeNull();
   });
 
-  it("shows the last week that ended, its days and its total", async () => {
+  it("shows the last week that ended with its total big, against what was agreed, and its state beside it", async () => {
     await renderWeek();
 
     expect(await screen.findByText("30 nov a 6 dic")).toBeTruthy();
     expect(fetchWeek).toHaveBeenCalledWith("alba", "s-1", null);
+    expect(screen.getByText("15:48")).toBeTruthy();
+    expect(screen.getByText("de 24 h en la semana")).toBeTruthy();
     expect(screen.getByText("Sin confirmar")).toBeTruthy();
-    expect(screen.getByText("15 h 48 min")).toBeTruthy();
-    expect(screen.getByText("9:14 a 18:00")).toBeTruthy();
-    expect(screen.getByText("7 h 46 min")).toBeTruthy();
-    expect(screen.getByText("Descanso")).toBeTruthy();
+  });
+
+  it("draws each day as bars on one axis of hours, with its hours at the end", async () => {
+    await renderWeek();
+
+    expect(await screen.findByText("8:02")).toBeTruthy();
+    expect(screen.getByText("7:46")).toBeTruthy();
+    expect(screen.getByLabelText("mar 1, 9:14 a 18:00 · faltan 0:14, 7:46 trabajadas")).toBeTruthy();
+    expect(screen.getByLabelText("sáb 5, Descanso")).toBeTruthy();
+    // No clock on the bars: each is the day against its agreed hours, with its key on top.
+    expect(screen.queryByText("8")).toBeNull();
+    expect(screen.getAllByText(/^(Su jornada|lun 30)$/)[0]).toHaveTextContent("Su jornada");
+  });
+
+  it("says under each day its entry and exit, its lunch and what it lacks, and tells work, lunch and missing apart", async () => {
+    jest.mocked(fetchWeek).mockResolvedValue({
+      ...WEEK,
+      days: [
+        day("2026-11-30", [mark("a", "start", "09:00"), mark("b", "break_start", "14:00"), mark("c", "break_end", "15:00"), mark("d", "end", "18:02")], 482),
+        day("2026-12-01", [mark("e", "start", "09:14"), mark("f", "end", "16:00")], 406),
+      ],
+    });
+    await renderWeek();
+
+    expect(await screen.findByText("9:14 a 16:00 · faltan 1:14")).toBeTruthy();
+    expect(screen.getByText("9:14 a 16:00 · faltan 1:14")).toBeTruthy();
+    expect(screen.getByText("Su jornada")).toBeTruthy();
+    expect(screen.getByText("Falta")).toBeTruthy();
+    expect(screen.getByText("Extra")).toBeTruthy();
+    // The extra hours go in their own short bar, apart from the agreed day.
+    expect(screen.getAllByTestId("extra")).toHaveLength(1);
+    expect(screen.getByText("9:00 a 18:02 · comida 1:00 · extra 0:02")).toBeTruthy();
+    // The lunch sits inside the agreed bar, where it happened, and the legend names it.
+    expect(screen.getByText("Comida")).toBeTruthy();
+    expect(screen.getAllByTestId("lunch")).toHaveLength(1);
+  });
+
+  it("counts today's open stretch up to now, in the day and in the week's total", async () => {
+    jest.useFakeTimers({ now: new Date("2026-12-08T19:12:00Z"), advanceTimers: true });
+    jest.mocked(fetchWeek).mockResolvedValue({
+      ...WEEK,
+      week: { start: "2026-12-07", end: "2026-12-13" },
+      status: "open",
+      days: [day("2026-12-08", [mark("a", "start", "12:07")], 0)],
+      summary: { ordinaryMinutes: 0, overtimeMinutes: 0 },
+      mayConfirm: false,
+      mayDispute: false,
+    });
+    await renderWeek();
+
+    expect(await screen.findByText("Hoy, desde las 12:07 · van 1:05")).toBeTruthy();
+    expect(screen.getAllByText("1:05")).toHaveLength(2);
+  });
+
+  it("opens vacations from the week, with the days left", async () => {
+    await renderWeek();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Mis vacaciones" }));
+
+    expect(router.push).toHaveBeenCalledWith("/vacations");
   });
 
   it("goes to the week before, and back to the next", async () => {
@@ -101,10 +170,21 @@ describe("Mi semana", () => {
     expect(screen.queryByRole("button", { name: "Semana siguiente" })).toBeNull();
   });
 
+  it("opens on this week when the one that ended has no marks, even if it asks to be confirmed", async () => {
+    jest.mocked(fetchWeek).mockImplementation((_slug, _token, start) => Promise.resolve(start === null
+      ? { ...WEEK, days: [], mayConfirm: true, mayDispute: true, next: "2026-12-07" }
+      : { ...WEEK, week: { start: "2026-12-07", end: "2026-12-13" }, status: "open", mayConfirm: false, mayDispute: false }));
+    await renderWeek();
+
+    await waitFor(() => {
+      expect(fetchWeek).toHaveBeenLastCalledWith("alba", "s-1", "2026-12-07");
+    });
+  });
+
   it("opens a day to correct it", async () => {
     await renderWeek();
 
-    await fireEvent.press(await screen.findByRole("button", { name: "mar 1, 9:14 a 18:00" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "mar 1, 9:14 a 18:00 · faltan 0:14, 7:46 trabajadas" }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/correction", params: { start: "2026-11-30", date: "2026-12-01" } });
   });
@@ -136,7 +216,7 @@ describe("Mi semana", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Confirmar mi semana" }));
 
     expect(await screen.findByText("Su semana cambió mientras la leía. Revísela de nuevo antes de confirmar.")).toBeTruthy();
-    expect(screen.getByText("16 h")).toBeTruthy();
+    expect(screen.getByText("16:00")).toBeTruthy();
   });
 
   it("says so when the person cancels the finger or the face", async () => {
@@ -176,7 +256,8 @@ describe("Mi semana", () => {
 
     expect(await screen.findByText("Sus correcciones")).toBeTruthy();
     expect(screen.getByText("Entrada del mar 1: 9:14 → 9:00")).toBeTruthy();
-    expect(screen.getAllByText("Pendiente")).toHaveLength(2);
+    expect(screen.getByText("Pendiente")).toBeTruthy();
+    expect(screen.getByText("Corrección pedida")).toBeTruthy();
     expect(screen.getByText("Salida del lun 30: 18:30")).toBeTruthy();
     expect(screen.getByText("Rechazada")).toBeTruthy();
     expect(screen.getByText("El acceso marca 18:02.")).toBeTruthy();

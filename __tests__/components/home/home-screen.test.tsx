@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Alert } from "react-native";
 import { authenticateAsync } from "expo-local-authentication";
 import { router } from "expo-router";
 
 import HomeScreen from "../../../components/home/home-screen";
+import { useOffline } from "../../../hooks/use-offline";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { forgetDevice } from "../../../lib/auth";
@@ -19,8 +21,12 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
-jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
-jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+jest.mock("expo-local-authentication", () => ({
+  authenticateAsync: jest.fn(),
+  supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
+  AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2, IRIS: 3 },
+}));
+jest.mock("expo-router", () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
 jest.mock("../../../lib/api", () => ({
   ...jest.requireActual<typeof import("../../../lib/api")>("../../../lib/api"),
   apiFetch: jest.fn(),
@@ -37,12 +43,12 @@ jest.mock("../../../widgets/day-activity", () => ({ __esModule: true, default: {
 const mockedFetch = jest.mocked(apiFetch);
 const NOW = Date.parse("2026-12-07T18:12:00Z");
 
-const start = { type: "start", time: "09:02", at: "2026-12-07T15:02:00Z" };
+const start = { type: "start", time: "09:02", at: "2026-12-07T15:02:00Z", evidence: { qr: true, zone: true, key: true } };
 
 function home(day: unknown, sections: unknown[] = []) {
   return {
     now: "2026-12-07T18:12:00Z",
-    company: { slug: "alba", name: "Alba del Bajío" },
+    company: { slug: "alba", name: "Alba del Bajío", initials: "AB", logo: null, logoDark: null, colors: null },
     person: { firstName: "Ximena", fullName: "Ximena Chávez" },
     day,
     sections,
@@ -67,57 +73,42 @@ beforeEach(() => {
   jest.spyOn(Date, "now").mockReturnValue(NOW);
   mockedFetch.mockResolvedValue(home(day([start], ["break_start", "end"])));
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" }, verifiedAt: null });
+  useOffline.setState({ slug: "alba", marks: [], context: null, tickets: 0 });
 });
 
 afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe("Inicio", () => {
-  it("names the company at the top, and opens the account from the person's initials", async () => {
+describe("Hoy", () => {
+  it("puts the company on the band, with the day and the center, and no greeting", async () => {
     await renderHome();
 
     expect(await screen.findByText("Alba del Bajío")).toBeTruthy();
     expect(screen.getByText("AB")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Cuenta" }));
-
-    expect(screen.getByText("XC")).toBeTruthy();
-    expect(router.push).toHaveBeenCalledWith("/account");
-  });
-
-  it("greets the person in the center's time, with the date and the center", async () => {
-    await renderHome();
-
-    expect(await screen.findByText("Buenas tardes, Ximena")).toBeTruthy();
-    expect(screen.getByText("Lunes 7 de diciembre · Oficinas Querétaro")).toBeTruthy();
+    expect(screen.getByText("Lunes 7 dic\nOficinas Querétaro")).toBeTruthy();
+    expect(screen.queryByText("Buenas tardes, Ximena")).toBeNull();
     expect(mockedFetch).toHaveBeenCalledWith("/companies/alba/home", { sessionToken: "s-1" });
   });
 
-  it("says what is happening and makes the probable next step the big button", async () => {
+  it("shows the company's logo on its chip when it has one", async () => {
+    mockedFetch.mockResolvedValue({ ...home(day([start], ["break_start", "end"])), company: { slug: "alba", name: "Alba del Bajío", initials: "AB", logo: { url: "https://humetria.test/alba.png", width: 120, height: 32 }, logoDark: null, colors: null } });
     await renderHome();
 
-    expect(await screen.findByText("Está trabajando")).toBeTruthy();
-    expect(screen.getByText("Entró a las 9:02")).toBeTruthy();
+    expect(await screen.findByLabelText("Alba del Bajío")).toBeTruthy();
+    expect(screen.queryByText("AB")).toBeNull();
+  });
+
+  it("says what is happening on the band and makes the probable next step the big button", async () => {
+    await renderHome();
+
+    expect(await screen.findByText("Trabajando desde las 9:02")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Salir a comer" }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "break_start" } });
   });
 
-  it("puts the reminder of a forgotten exit at the time of the day as it stands", async () => {
-    await renderHome();
-
-    await screen.findByText("Está trabajando");
-    expect(syncExitReminder).toHaveBeenCalledWith(day([start], ["break_start", "end"]), new Date("2026-12-07T18:12:00Z"));
-  });
-
-  it("puts the day on the widget and the locked screen", async () => {
-    await renderHome();
-
-    await screen.findByText("Está trabajando");
-    expect(syncGlances).toHaveBeenCalledWith({ state: "working", title: "Está trabajando", detail: "Entró a las 9:02", next: "Salir a comer", url: "humetria://mark?type=break_start" });
-  });
-
-  it("keeps the other step small and just as reachable", async () => {
+  it("keeps the other step as a link, just as reachable", async () => {
     await renderHome();
 
     await fireEvent.press(await screen.findByRole("button", { name: "Marcar salida" }));
@@ -125,16 +116,33 @@ describe("Inicio", () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "end" } });
   });
 
+  it("puts the reminder of a forgotten exit at the time of the day as it stands", async () => {
+    await renderHome();
+
+    await screen.findByText("Trabajando desde las 9:02");
+    expect(syncExitReminder).toHaveBeenCalledWith(day([start], ["break_start", "end"]), new Date("2026-12-07T18:12:00Z"));
+  });
+
+  it("puts the day on the widget and the locked screen", async () => {
+    await renderHome();
+
+    await screen.findByText("Trabajando desde las 9:02");
+    expect(syncGlances).toHaveBeenCalledWith(
+      expect.objectContaining({ state: "working", title: "Está trabajando", next: "Salir a comer", url: "humetria://", company: "Alba del Bajío", initials: "AB" }),
+    );
+  });
+
   it("hides the hours until the person confirms it is them", async () => {
     jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
     await renderHome();
 
-    await screen.findByText("Está trabajando");
-    expect(screen.queryByText("3 h 10 min")).toBeNull();
+    await screen.findByText("Trabajando desde las 9:02");
+    expect(screen.queryByText("3:10")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Ver mis horas" }));
 
-    expect(await screen.findByText("3 h 10 min")).toBeTruthy();
+    expect(await screen.findByText("3:10")).toBeTruthy();
     expect(screen.getByText("de 8 h")).toBeTruthy();
+    expect(screen.getByLabelText("3 h 10 min de 8 h")).toBeTruthy();
     expect(authenticateAsync).toHaveBeenCalledWith({ promptMessage: "Confirme que es usted para ver sus horas" });
   });
 
@@ -147,57 +155,90 @@ describe("Inicio", () => {
     await waitFor(() => {
       expect(authenticateAsync).toHaveBeenCalled();
     });
-    expect(screen.queryByText("3 h 10 min")).toBeNull();
+    expect(screen.queryByText("3:10")).toBeNull();
   });
 
   it("shows the hours for 30 minutes after confirming, and not after", async () => {
     useSession.setState({ verifiedAt: NOW - 29 * 60_000 });
     await renderHome();
-    expect(await screen.findByText("3 h 10 min")).toBeTruthy();
+    expect(await screen.findByText("3:10")).toBeTruthy();
   });
 
   it("does not show them once 30 minutes have passed", async () => {
     useSession.setState({ verifiedAt: NOW - 30 * 60_000 });
     await renderHome();
 
-    await screen.findByText("Está trabajando");
-    expect(screen.queryByText("3 h 10 min")).toBeNull();
+    await screen.findByText("Trabajando desde las 9:02");
+    expect(screen.queryByText("3:10")).toBeNull();
   });
 
-  it("has no big button once the day is over: going back and the week stay small", async () => {
+  it("draws the lunch on the arch as a pause after the hours worked", async () => {
+    useSession.setState({ verifiedAt: NOW });
+    const lunch = { type: "break_start", time: "11:30", at: "2026-12-07T17:30:00Z" };
+    mockedFetch.mockResolvedValue(home(day([start, lunch], ["break_end", "end"])));
+    await renderHome();
+
+    expect(await screen.findByText("En la comida desde las 11:30")).toBeTruthy();
+    expect(screen.getByTestId("arc-pause")).toBeTruthy();
+  });
+
+  it("has no pause on the arch while working", async () => {
+    useSession.setState({ verifiedAt: NOW });
+    await renderHome();
+
+    await screen.findByText("3:10");
+    expect(screen.queryByTestId("arc-pause")).toBeNull();
+  });
+
+  it("lists the marks of the day with what proved each, the next step and what is left", async () => {
+    await renderHome();
+
+    expect(await screen.findByText("Marcas de hoy")).toBeTruthy();
+    expect(screen.getByText("9:02")).toBeTruthy();
+    expect(screen.getByText("Entrada")).toBeTruthy();
+    expect(screen.getByText("QR")).toBeTruthy();
+    expect(await screen.findByText("Face ID")).toBeTruthy();
+    expect(screen.getByText("en zona")).toBeTruthy();
+    expect(screen.getByText("Comida")).toBeTruthy();
+    expect(screen.getByText("Regreso")).toBeTruthy();
+    expect(screen.getByText("Salida")).toBeTruthy();
+  });
+
+  it("puts a mark kept without signal in the timeline, to be sent, and says so on the band", async () => {
+    mockedFetch.mockResolvedValue(home(day([], ["start"])));
+    useOffline.setState({
+      marks: [{ schema: 1, seq: 1, employeeId: "e-1", createdAt: Date.parse("2026-12-07T15:02:00Z"), item: { seq: 1, type: "start", ticket: "t", center_id: "c", declared_at: 1_796_655_720, agreement_version: 1, signer: "app_key", device_key_id: "k", signature: "s" }, state: "queued", reason: null }],
+    });
+    await renderHome();
+
+    expect(await screen.findByText("por enviar")).toBeTruthy();
+    expect(screen.getByText("Sin señal: la marca se envía sola")).toBeTruthy();
+  });
+
+  it("after the exit keeps only the way back, small, and asks before opening the day again", async () => {
+    const alert = jest.spyOn(Alert, "alert");
     const out = { type: "end", time: "18:04", at: "2026-12-08T00:04:00Z" };
     mockedFetch.mockResolvedValue(home(day([start, out], ["start"])));
     await renderHome();
 
-    expect(await screen.findByText("Jornada terminada")).toBeTruthy();
+    expect(await screen.findByText("Jornada terminada a las 18:04")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Regresé a trabajar" }));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith("¿Regresó a trabajar?", "Se registrará una nueva entrada y su jornada se abrirá de nuevo.", expect.any(Array));
+
+    const buttons = alert.mock.calls[0]?.[2] ?? [];
+    await act(() => {
+      buttons.find((button) => button.text === "Sí, regresé")?.onPress?.();
+    });
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "start" } });
-    await fireEvent.press(screen.getByRole("button", { name: "Ver mi semana" }));
-    expect(router.push).toHaveBeenCalledWith("/week");
   });
 
-  it("lists what waits for the person only when there is something the app opens", async () => {
-    mockedFetch.mockResolvedValue(
-      home(day([start], ["end"]), [
-        { key: "vacations", label: "Mis vacaciones", description: "Tiene 12 días disponibles", pending: 0, externalUrl: null },
-        { key: "payroll", label: "Nómina", description: "Recibos", pending: 0, externalUrl: null },
-      ]),
-    );
+  it("leaves vacations out of Hoy: they live in Semana", async () => {
+    mockedFetch.mockResolvedValue(home(day([start], ["end"]), [{ key: "vacations", label: "Mis vacaciones", description: "Tiene 12 días disponibles", pending: 0, externalUrl: null }]));
     await renderHome();
 
-    expect(await screen.findByText("Lo que le espera")).toBeTruthy();
-    expect(screen.queryByText("Nómina")).toBeNull();
-    await fireEvent.press(screen.getByRole("button", { name: "Mis vacaciones" }));
-    expect(router.push).toHaveBeenCalledWith("/vacations");
-  });
-
-  it("says in what waits how many vacation days the person has", async () => {
-    const vacations = { today: "2026-12-07", periods: [{ year: 2026, granted: 14, available: 12, enjoyBy: "2027-06-15", mayPrescribe: false }], advanced: 0, waiting: 0, requests: { data: [], page: 1, lastPage: 1, total: 0 }, types: [], holidays: [] };
-    const body = home(day([start], ["end"]), [{ key: "vacations", label: "Mis vacaciones", description: "Sus días y solicitudes", pending: 0, externalUrl: null }]);
-    mockedFetch.mockImplementation((path: string) => Promise.resolve(path.includes("/vacations") ? vacations : body));
-    await renderHome();
-
-    expect(await screen.findByText("Tiene 12 días disponibles")).toBeTruthy();
+    await screen.findByText("Trabajando desde las 9:02");
+    expect(screen.queryByText("Mis vacaciones")).toBeNull();
   });
 
   it("asks to sign the agreement before any marking, when it is pending", async () => {
@@ -207,25 +248,28 @@ describe("Inicio", () => {
     await renderHome();
 
     expect(await screen.findByText("Falta firmar su acuerdo")).toBeTruthy();
-    expect(screen.getByText("Sin la firma no se puede marcar")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Marcar entrada" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Leer y firmar mi acuerdo" }));
     expect(router.push).toHaveBeenCalledWith("/agreement");
   });
 
-  it("leaves out an empty panel", async () => {
+  it("before the entry says the day agreed and offers the entry", async () => {
+    mockedFetch.mockResolvedValue(home(day([], ["start"])));
     await renderHome();
 
-    await screen.findByText("Está trabajando");
-    expect(screen.queryByText("Lo que le espera")).toBeNull();
+    expect(await screen.findByText("Su jornada: 8 h desde las 9:00")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Ver mis horas" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Marcar entrada" }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "start" } });
   });
 
-  it("shows no marking card when the company does not keep attendance in the app", async () => {
+  it("shows no marking when the company does not keep attendance in the app", async () => {
     mockedFetch.mockResolvedValue(home(null));
     await renderHome();
 
-    expect(await screen.findByText("Buenas tardes, Ximena")).toBeTruthy();
+    expect(await screen.findByText("Alba del Bajío")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ver mis horas" })).toBeNull();
+    expect(screen.queryByText("Marcas de hoy")).toBeNull();
   });
 
   it("offers to retry after an error", async () => {
@@ -235,7 +279,7 @@ describe("Inicio", () => {
     expect(await screen.findByText("Espere un momento.")).toBeTruthy();
     await fireEvent.press(screen.getByText("Reintentar"));
 
-    expect(await screen.findByText("Buenas tardes, Ximena")).toBeTruthy();
+    expect(await screen.findByText("Trabajando desde las 9:02")).toBeTruthy();
   });
 
   it("ends the local session when the server says it expired", async () => {

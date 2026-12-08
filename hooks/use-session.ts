@@ -1,6 +1,8 @@
+import { AppState } from "react-native";
 import { create } from "zustand";
 
 import { isRecord } from "../lib/guards";
+import { useBrand } from "./use-brand";
 import { getItem, removeItem, setItem } from "../lib/storage";
 import type { WorkerSession } from "../types/worker";
 
@@ -50,10 +52,20 @@ export const useSession = create<SessionState>((set) => ({
   clearSession: async () => {
     await removeItem(SESSION_STORAGE_KEY);
     set({ session: null, verifiedAt: null });
+    await useBrand.getState().forget();
   },
   // A keychain that cannot be read opens the app without a session (the person enters again), never a blank screen.
+  // A read that fails (the keychain is locked) tries again when the person unlocks the phone and the app comes forward.
   loadFromStorage: async () => {
-    const session = await readStoredSession().catch(() => null);
-    set({ session, verifiedAt: null });
+    try {
+      set({ session: await readStoredSession(), verifiedAt: null });
+    } catch {
+      set({ session: null, verifiedAt: null });
+      const subscription = AppState.addEventListener("change", (state) => {
+        if (state !== "active") return;
+        subscription.remove();
+        void useSession.getState().loadFromStorage();
+      });
+    }
   },
 }));

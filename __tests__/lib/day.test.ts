@@ -1,4 +1,4 @@
-import { dayPlan, durationLabel, fullDate, greeting, longDate, shortStamp, workedMinutes, type DayMark } from "../../lib/day";
+import { bandDate, bandLine, dayPlan, durationLabel, fullDate, greeting, longDate, shortStamp, workedMinutes, type DayMark } from "../../lib/day";
 
 function mark(type: DayMark["type"], at: string, time: string): DayMark {
   return { type, at, time };
@@ -130,6 +130,23 @@ describe("dayPlan: the big button is the probable next step", () => {
   });
 });
 
+describe("bandLine: the one line under the hours, on the band of Hoy", () => {
+  const now = new Date("2026-12-07T18:12:00Z");
+
+  it("says since when the person works, is at lunch, or when the day ended", () => {
+    expect(bandLine(day([start], ["break_start", "end"]), now)).toBe("Trabajando desde las 9:02");
+    expect(bandLine(day([start, lunch], ["break_end", "end"]), now)).toBe("En la comida desde las 14:00");
+    expect(bandLine(day([start, lunch, back], ["break_start", "end"]), now)).toBe("Trabajando desde las 15:00");
+    expect(bandLine(day([start, lunch, back, out], ["start"]), now)).toBe("Jornada terminada a las 18:04");
+  });
+
+  it("before the entry, says the day agreed, or that it is ready", () => {
+    expect(bandLine(day([], ["start"]), now)).toBe("Su jornada: 8 h desde las 9:00");
+    expect(bandLine(day([], ["start"], false), now)).toBe("Listo para su entrada");
+    expect(bandLine(day([], []), now)).toBe("Hoy no tiene marcas por hacer");
+  });
+});
+
 describe("durationLabel", () => {
   it.each([
     [0, "0 min"],
@@ -155,6 +172,12 @@ describe("greeting and date, in the center's time", () => {
   it("reads the day as «Lunes 7 de diciembre»", () => {
     expect(longDate(new Date("2026-12-07T15:00:00Z"), "America/Mexico_City")).toBe("Lunes 7 de diciembre");
     expect(longDate(new Date("2026-12-08T03:00:00Z"), "America/Mexico_City")).toBe("Lunes 7 de diciembre");
+  });
+});
+
+describe("bandDate", () => {
+  it("says the day short, on the band of Hoy, in the center's time", () => {
+    expect(bandDate(new Date("2026-12-08T03:00:00Z"), "America/Mexico_City")).toBe("Lunes 7 dic");
   });
 });
 
