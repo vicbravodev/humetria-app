@@ -103,10 +103,27 @@ describe("Mi semana", () => {
 
     expect(await screen.findByText("8:02")).toBeTruthy();
     expect(screen.getByText("7:46")).toBeTruthy();
-    expect(screen.getByLabelText("mar 1, 9:14 a 18:00")).toBeTruthy();
+    expect(screen.getByLabelText("mar 1, 9:14 a 18:00 · faltan 0:14, 7:46 trabajadas")).toBeTruthy();
     expect(screen.getByLabelText("sáb 5, Descanso")).toBeTruthy();
     expect(screen.getByText("9")).toBeTruthy();
     expect(screen.getByText("19")).toBeTruthy();
+  });
+
+  it("says under each day its entry and exit, its lunch and what it lacks, and tells work, lunch and missing apart", async () => {
+    jest.mocked(fetchWeek).mockResolvedValue({
+      ...WEEK,
+      days: [
+        day("2026-11-30", [mark("a", "start", "09:00"), mark("b", "break_start", "14:00"), mark("c", "break_end", "15:00"), mark("d", "end", "18:02")], 482),
+        day("2026-12-01", [mark("e", "start", "09:14"), mark("f", "end", "16:00")], 406),
+      ],
+    });
+    await renderWeek();
+
+    expect(await screen.findByText("9:00 a 18:02 · comida 1:00")).toBeTruthy();
+    expect(screen.getByText("9:14 a 16:00 · faltan 1:14")).toBeTruthy();
+    expect(screen.getByText("Trabajo")).toBeTruthy();
+    expect(screen.getByText("Comida")).toBeTruthy();
+    expect(screen.getByText("Faltante")).toBeTruthy();
   });
 
   it("opens vacations from the week, with the days left", async () => {
@@ -139,7 +156,7 @@ describe("Mi semana", () => {
   it("opens a day to correct it", async () => {
     await renderWeek();
 
-    await fireEvent.press(await screen.findByRole("button", { name: "mar 1, 9:14 a 18:00" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "mar 1, 9:14 a 18:00 · faltan 0:14, 7:46 trabajadas" }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/correction", params: { start: "2026-11-30", date: "2026-12-01" } });
   });
@@ -212,7 +229,7 @@ describe("Mi semana", () => {
     expect(await screen.findByText("Sus correcciones")).toBeTruthy();
     expect(screen.getByText("Entrada del mar 1: 9:14 → 9:00")).toBeTruthy();
     expect(screen.getByText("Pendiente")).toBeTruthy();
-    expect(screen.getByText("corrección pedida")).toBeTruthy();
+    expect(screen.getByText("Corrección pedida")).toBeTruthy();
     expect(screen.getByText("Salida del lun 30: 18:30")).toBeTruthy();
     expect(screen.getByText("Rechazada")).toBeTruthy();
     expect(screen.getByText("El acceso marca 18:02.")).toBeTruthy();

@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { dayLine, type Week, type WeekDay } from "../../lib/week";
-import { daySegments, type Axis, weekAxis } from "../../lib/week-bars";
+import { dayDetail, dayGaps, dayShortfall, daySegments, type Axis, weekAxis } from "../../lib/week-bars";
 import { shortDay } from "../../lib/week-words";
 import { fonts, useTheme } from "../../lib/tokens";
 
@@ -10,82 +10,130 @@ function clock(minutes: number): string {
   return `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function Bars({ day, axis }: { day: WeekDay; axis: Axis }) {
-  const theme = useTheme();
+/** A stretch still open, drawn short and paler: it has no end yet. */
+const OPEN_STUB = 30;
+
+function Piece({ from, to, axis, style }: { from: number; to: number; axis: Axis; style: object }) {
   const span = axis.to - axis.from;
+  const left = ((from - axis.from) / span) * 100;
+  const width = Math.max(1.5, ((to - from) / span) * 100);
+  return <View style={[styles.piece, { left: `${String(left)}%`, width: `${String(width)}%` }, style]} />;
+}
+
+/** One day on the week's axis: work solid, the lunch pale, what is missing dashed in amber; a thin line marks each hour. */
+function Bar({ day, axis }: { day: WeekDay; axis: Axis }) {
+  const theme = useTheme();
+  const segments = daySegments(day);
+  const last = segments.at(-1)?.to ?? null;
+  const short = dayShortfall(day);
+  const hours = Array.from({ length: (axis.to - axis.from) / 60 - 1 }, (_, index) => axis.from + (index + 1) * 60);
   return (
-    <View style={[styles.track, { backgroundColor: theme.separator }]}>
-      {daySegments(day).map((segment) => {
-        const left = ((segment.from - axis.from) / span) * 100;
-        const right = (((segment.to ?? axis.to) - axis.from) / span) * 100;
-        return (
-          <View
-            key={segment.from}
-            style={[styles.bar, { left: `${String(left)}%`, width: `${String(Math.max(1, right - left))}%`, backgroundColor: theme.primary, opacity: segment.to === null ? 0.5 : 1 }]}
-          />
-        );
-      })}
+    <View style={[styles.track, { backgroundColor: theme.container }]}>
+      {dayGaps(day).map((gap) => (
+        <Piece key={`gap-${String(gap.from)}`} from={gap.from} to={gap.to ?? gap.from} axis={axis} style={{ backgroundColor: `${theme.primary}40` }} />
+      ))}
+      {segments.map((segment) => (
+        <Piece
+          key={`work-${String(segment.from)}`}
+          from={segment.from}
+          to={segment.to ?? segment.from + OPEN_STUB}
+          axis={axis}
+          style={{ backgroundColor: theme.primary, opacity: segment.to === null ? 0.55 : 1 }}
+        />
+      ))}
+      {last !== null && short > 0 ? (
+        <Piece from={last} to={last + short} axis={axis} style={[styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }]} />
+      ) : null}
+      {hours.map((hour) => (
+        <View key={hour} style={[styles.hour, { left: `${String(((hour - axis.from) / (axis.to - axis.from)) * 100)}%`, backgroundColor: theme.card }]} />
+      ))}
     </View>
   );
 }
 
-/** The days of the week on one axis of hours: each stretch worked a bar, the lunch the gap between them. Touch a day to correct it. */
+function Legend({ missing }: { missing: boolean }) {
+  const theme = useTheme();
+  const items = [
+    { label: "Trabajo", style: { backgroundColor: theme.primary } },
+    { label: "Comida", style: { backgroundColor: `${theme.primary}40` } },
+    ...(missing ? [{ label: "Faltante", style: [styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }] }] : []),
+  ];
+  return (
+    <View style={styles.legend}>
+      {items.map((item) => (
+        <View key={item.label} style={styles.legendItem}>
+          <View style={[styles.swatch, item.style]} />
+          <Text style={[styles.legendText, { color: theme.mutedForeground }]}>{item.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * The days of the week, each in two lines and a bar: the day and its total; its entry and exit, lunch and what it lacks; and
+ * the bar on one axis of hours for the whole week. Touch a day to correct it.
+ */
 export function WeekBars({ week, asked }: { week: Week; asked: ReadonlySet<string> }) {
   const theme = useTheme();
   const axis = weekAxis(week.days);
   const span = axis.to - axis.from;
+  const missing = week.days.some((day) => dayShortfall(day) > 0);
 
   return (
     <View>
       {week.days.map((day, index) => {
-        const line = dayLine(day);
-        const bars = daySegments(day).length > 0;
+        const marked = daySegments(day).length > 0;
+        const detail = marked ? dayDetail(day) : dayLine(day);
+        const lacking = day.missingEnd || dayShortfall(day) > 0;
+        const total = day.workedMinutes > 0 ? clock(day.workedMinutes) : "";
         return (
           <Pressable
             key={day.date}
             accessibilityRole="button"
-            accessibilityLabel={`${shortDay(day.date)}, ${line}`}
+            accessibilityLabel={[shortDay(day.date), detail, ...(total === "" ? [] : [`${total} trabajadas`])].join(", ")}
             onPress={() => {
               router.push({ pathname: "/correction", params: { start: week.week.start, date: day.date } });
             }}
             android_ripple={{ color: theme.separator }}
             style={[styles.row, index === 0 ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}
           >
-            <View style={styles.name}>
+            <View style={styles.head}>
               <Text style={[styles.day, { color: theme.foreground }]}>{shortDay(day.date)}</Text>
-              {asked.has(day.date) ? <Text style={[styles.note, { color: theme.warningForeground }]}>corrección pedida</Text> : null}
+              <Text style={[styles.hours, { color: theme.foreground }]}>{total}</Text>
             </View>
-            {bars ? <Bars day={day} axis={axis} /> : <Text style={[styles.empty, { color: theme.mutedForeground }]}>{line}</Text>}
-            <Text style={[styles.hours, { color: theme.foreground }]}>{day.workedMinutes > 0 ? clock(day.workedMinutes) : ""}</Text>
+            <Text style={[styles.detail, { color: lacking ? theme.warningForeground : theme.mutedForeground }]}>{detail}</Text>
+            {asked.has(day.date) ? <Text style={[styles.detail, { color: theme.warningForeground }]}>Corrección pedida</Text> : null}
+            {marked ? <Bar day={day} axis={axis} /> : null}
           </Pressable>
         );
       })}
-      <View style={styles.axisRow}>
-        <View style={styles.name} />
-        <View style={styles.axis}>
-          {axis.ticks.map((tick) => (
-            <Text key={tick} style={[styles.tick, { color: theme.mutedForeground, left: `${String(((tick - axis.from) / span) * 100)}%` }]}>
-              {String(Math.floor(tick / 60))}
-            </Text>
-          ))}
-        </View>
-        <View style={styles.hoursSpace} />
+      <View style={styles.axis}>
+        {axis.ticks.map((tick) => (
+          <Text key={tick} style={[styles.tick, { color: theme.mutedForeground, left: `${String(((tick - axis.from) / span) * 100)}%` }]}>
+            {String(Math.floor(tick / 60) % 24)}
+          </Text>
+        ))}
       </View>
+      <Legend missing={missing} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingVertical: 6 },
-  name: { width: 64 },
-  day: { fontSize: 17, fontFamily: fonts.regular },
-  note: { fontSize: 13, fontFamily: fonts.regular },
-  track: { flex: 1, height: 8, borderRadius: 4 },
-  bar: { position: "absolute", top: 0, bottom: 0, borderRadius: 4 },
-  empty: { flex: 1, fontSize: 15, fontFamily: fonts.regular },
-  hours: { width: 48, textAlign: "right", fontSize: 17, fontFamily: fonts.semibold, fontVariant: ["tabular-nums"] },
-  axisRow: { flexDirection: "row", gap: 12, height: 22 },
-  axis: { flex: 1 },
+  row: { paddingVertical: 12, gap: 4 },
+  head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
+  day: { fontSize: 17, fontFamily: fonts.semibold },
+  hours: { fontSize: 17, fontFamily: fonts.semibold, fontVariant: ["tabular-nums"] },
+  detail: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular, fontVariant: ["tabular-nums"] },
+  track: { height: 14, borderRadius: 7, overflow: "hidden", marginTop: 6 },
+  piece: { position: "absolute", top: 0, bottom: 0 },
+  missing: { borderWidth: 1.5, borderStyle: "dashed" },
+  hour: { position: "absolute", top: 0, bottom: 0, width: 1 },
+  axis: { height: 22 },
   tick: { position: "absolute", top: 4, fontSize: 13, fontFamily: fonts.regular, transform: [{ translateX: -6 }] },
-  hoursSpace: { width: 48 },
+  legend: { flexDirection: "row", flexWrap: "wrap", gap: 16, marginTop: 4 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  swatch: { width: 16, height: 10, borderRadius: 3 },
+  legendText: { fontSize: 13, fontFamily: fonts.regular },
 });

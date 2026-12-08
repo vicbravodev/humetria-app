@@ -36,11 +36,58 @@ export function daySegments(day: WeekDay): Segment[] {
   return segments;
 }
 
+/** The lunch and any other time away: between one stretch worked and the next. */
+export function dayGaps(day: WeekDay): Segment[] {
+  const segments = daySegments(day);
+  return segments.slice(1).flatMap((segment, index) => {
+    const before = segments[index];
+    return before?.to === null || before === undefined ? [] : [{ from: before.to, to: segment.from }];
+  });
+}
+
+/** What a closed day lacks to its agreed hours; none while it is open, without its exit, or with nothing agreed. */
+export function dayShortfall(day: WeekDay): number {
+  const last = day.marks.at(-1);
+  if (last?.type !== "end" || day.missingEnd || day.scheduledMinutes === 0) return 0;
+  return Math.max(0, day.scheduledMinutes - day.workedMinutes);
+}
+
+function clock(total: number): string {
+  const inDay = total % 1440;
+  return `${String(Math.floor(inDay / 60))}:${String(inDay % 60).padStart(2, "0")}`;
+}
+
+/** Under the day in Semana: «9:02 a 18:04 · comida 1:00», with what is missing when something is. */
+export function dayDetail(day: WeekDay): string {
+  const segments = daySegments(day);
+  const first = segments.at(0);
+  const last = segments.at(-1);
+  if (first === undefined || last === undefined) return "";
+  const closed = day.marks.at(-1)?.type === "end" && !day.missingEnd && last.to !== null;
+  const parts = [closed && last.to !== null ? `${clock(first.from)} a ${clock(last.to)}` : `Desde las ${clock(first.from)}`];
+  const lunch = dayGaps(day).reduce((total, gap) => total + ((gap.to ?? gap.from) - gap.from), 0);
+  if (lunch > 0) parts.push(`comida ${clock(lunch)}`);
+  if (day.missingEnd) parts.push("falta la salida");
+  const short = dayShortfall(day);
+  if (short > 0) parts.push(`faltan ${clock(short)}`);
+  return parts.join(" · ");
+}
+
+/** Hours of the narrowest axis: fewer would crowd its numbers on a phone. */
+const MIN_SPAN = 480;
+
 /** One axis for every day of the week, on whole hours: the days line up and read at a glance. */
 export function weekAxis(days: readonly WeekDay[]): Axis {
-  const ends = days.flatMap(daySegments).flatMap((segment) => (segment.to === null ? [segment.from] : [segment.from, segment.to]));
+  const ends = days.flatMap((day) => {
+    const segments = daySegments(day);
+    const last = segments.at(-1)?.to ?? null;
+    const short = dayShortfall(day);
+    const tail = last !== null && short > 0 ? [last + short] : [];
+    return [...segments.flatMap((segment) => (segment.to === null ? [segment.from] : [segment.from, segment.to])), ...tail];
+  });
   const from = ends.length === 0 ? 540 : Math.floor(Math.min(...ends) / 60) * 60;
-  const to = ends.length === 0 ? 1080 : Math.ceil(Math.max(...ends) / 60) * 60;
+  const reach = ends.length === 0 ? 1080 : Math.ceil(Math.max(...ends) / 60) * 60;
+  const to = Math.max(reach, from + MIN_SPAN);
   return { from, to, ticks: [from, Math.round((from + to) / 120) * 60, to] };
 }
 
