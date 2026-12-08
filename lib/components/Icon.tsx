@@ -38,4 +38,6 @@ export const ICONS = {
   bell: { ios: "bell", android: "notifications" },
   share: { ios: "square.and.arrow.up", android: "share" },
   lock: { ios: "lock.fill", android: "lock" },
+  faceid: { ios: "faceid", android: "fingerprint" },
+  offline: { ios: "wifi.slash", android: "wifi_off" },
 } as const satisfies Record<string, IconName>;

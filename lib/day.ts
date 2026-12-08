@@ -192,3 +192,28 @@ export function shortStamp(at: Date, timezone: string): string {
   const hour = Number.parseInt(localField(at, timezone, "hour"), 10);
   return `${localField(at, timezone, "day")} ${month} · ${String(hour)}:${minute}`;
 }
+
+/** The one line under the hours, on the band of Hoy: what is happening and since when. */
+export function bandLine(day: Day, now: Date): string {
+  const plan = dayPlan(day, now);
+  const last = day.marks.at(-1);
+  const since = clock(last?.time ?? "");
+  switch (plan.state) {
+    case "working":
+      return `Trabajando desde las ${since}`;
+    case "on_break":
+      return `En la comida desde las ${since}`;
+    case "finished":
+      return `Jornada terminada a las ${since}`;
+    case "not_started":
+      return plannedDetail(day.schedule) ?? "Listo para su entrada";
+    case "none":
+      return "Hoy no tiene marcas por hacer";
+  }
+}
+
+/** «Lunes 7 dic»: the day on the band of Hoy. */
+export function bandDate(at: Date, timezone: string): string {
+  const weekday = localField(at, timezone, "weekday");
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${localField(at, timezone, "day")} ${localField(at, timezone, "month").slice(0, 3)}`;
+}

@@ -5,7 +5,7 @@ import { ICONS } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { Tile } from "../../lib/components/Tile";
 import type { QueuedMark } from "../../lib/offline/queue";
-import { markLine, queueCount, refusedText, unsavedOnServer } from "../../lib/offline/words";
+import { markLine, refusedText, unsavedOnServer } from "../../lib/offline/words";
 import { fonts, useTheme } from "../../lib/tokens";
 
 const DISPLAY_ZONE = "America/Mexico_City";
@@ -24,27 +24,26 @@ function understood(slug: string, mark: QueuedMark) {
 /** «Por enviar»: the marks kept in the phone, and those the server did not accept until the person says they understood. */
 export function OfflineQueue() {
   const theme = useTheme();
-  const { slug, marks } = useOffline();
+  const { slug, marks: all } = useOffline();
+  // The ones that wait are in «Marcas de hoy», «por enviar»; here, only those the server did not accept.
+  const marks = all.filter((mark) => mark.state === "kept");
   if (slug === null || marks.length === 0) return null;
-  const waiting = marks.filter((mark) => mark.state === "queued").length;
 
   return (
-    <ListGroup title={waiting > 0 ? queueCount(waiting) : "Marcas no aceptadas"}>
+    <ListGroup title="Marcas no aceptadas">
       {marks.map((mark, index) => (
         <ListRow
           key={mark.seq}
           first={index === 0}
           title={markLine(mark.item.type, mark.createdAt, DISPLAY_ZONE)}
-          subtitle={mark.state === "queued" ? "Guardada en el teléfono. Se enviará sola." : refusedText(mark.reason)}
+          subtitle={refusedText(mark.reason)}
           leading={<Tile icon={ICONS.clock} />}
           trailing={
-            mark.state === "kept" ? (
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => {
-                understood(slug, mark);
-              }}>
-                <Text style={[styles.action, { color: theme.primary }]}>Entendido</Text>
-              </Pressable>
-            ) : null
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={() => {
+              understood(slug, mark);
+            }}>
+              <Text style={[styles.action, { color: theme.primary }]}>Entendido</Text>
+            </Pressable>
           }
         />
       ))}

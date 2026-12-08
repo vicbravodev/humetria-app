@@ -1,78 +1,105 @@
-import { useEffect } from "react";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useCallback, useEffect } from "react";
+import { Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useHome } from "../../hooks/use-home";
+import { useOffline } from "../../hooks/use-offline";
 import { usePunch } from "../../hooks/use-punch";
-import { useVacations } from "../../hooks/use-vacations";
-import { availableDays } from "../../lib/vacation-words";
-import type { WorkerSession } from "../../types/worker";
+import { useSession } from "../../hooks/use-session";
+import { ApiError } from "../../lib/api";
+import { Button } from "../../lib/components/Button";
+import { FlashBanner } from "../../lib/components/FlashBanner";
+import { LoadState } from "../../lib/components/LoadState";
+import { bandDate, type Day, dayPlan } from "../../lib/day";
 import { syncExitReminder } from "../../lib/exit-reminder";
 import { dayGlance, syncGlances } from "../../lib/glance";
-import { useSession } from "../../hooks/use-session";
-import { FlashBanner } from "../../lib/components/FlashBanner";
-import { ICONS, Icon, type IconName } from "../../lib/components/Icon";
-import { ListGroup, ListRow } from "../../lib/components/ListGroup";
-import { ApiError } from "../../lib/api";
-import { LoadState } from "../../lib/components/LoadState";
-import { Screen } from "../../lib/components/Screen";
-import { Tile } from "../../lib/components/Tile";
-import { dayPlan, greeting, longDate } from "../../lib/day";
+import { dayTimeline } from "../../lib/timeline";
 import { useTheme } from "../../lib/tokens";
-import type { HomeSection } from "../../types/worker";
+import type { HomeData, NextMark } from "../../types/worker";
 import { AgreementCard } from "./agreement-card";
-import { DayCard } from "./day-card";
-import { HomeHeader } from "./home-header";
+import { DayBand } from "./day-band";
+import { MarkTimeline } from "./mark-timeline";
 import { OfflineHome } from "./offline-home";
 import { OfflineQueue } from "./offline-queue";
 
-/** The sections Inicio opens in the app, with their screen and icon. */
-const OPENS: Partial<Record<string, { route: "/vacations" | "/onboarding"; icon: IconName }>> = {
-  vacations: { route: "/vacations", icon: ICONS.sun },
-  onboarding: { route: "/onboarding", icon: ICONS.person },
-};
-
-/** The days left, said where the canvas says them; the section's own words until they arrive. */
-function useVacationWords(session: WorkerSession | null, shown: boolean): string | null {
-  const { data } = useVacations(shown ? session : null, 1);
-  if (data === undefined) return null;
-  const days = availableDays(data);
-  return days === 1 ? "Tiene 1 día disponible" : `Tiene ${String(days)} días disponibles`;
+function mark(type: NextMark) {
+  router.push({ pathname: "/mark", params: { type } });
 }
 
-function Waiting({ sections, session }: { sections: readonly HomeSection[]; session: WorkerSession | null }) {
-  const theme = useTheme();
-  const vacationWords = useVacationWords(session, sections.some((section) => section.key === "vacations"));
-  const shown = sections.flatMap((section) => {
-    const opens = OPENS[section.key];
-    return opens === undefined ? [] : [{ section, ...opens }];
-  });
-  if (shown.length === 0) return null;
+/** Going back to work after the exit opens the day again: asked once, so a stray touch never does it. */
+function confirmBack() {
+  Alert.alert("¿Regresó a trabajar?", "Se registrará una nueva entrada y su jornada se abrirá de nuevo.", [
+    { text: "Cancelar", style: "cancel" },
+    { text: "Sí, regresé", onPress: () => { mark("start"); } },
+  ]);
+}
 
+/** The action under the band: the probable next step big, the other as a link; after the exit, only the way back, small. */
+function Actions({ day, now }: { day: Day; now: Date }) {
+  const plan = dayPlan(day, now);
+  const { primary, secondary } = plan;
   return (
-    <ListGroup title="Lo que le espera">
-      {shown.map(({ section, route, icon }, index) => (
-        <ListRow
-          key={section.key}
-          first={index === 0}
-          title={section.label}
-          subtitle={section.key === "vacations" ? (vacationWords ?? section.description) : section.description}
-          leading={<Tile icon={icon} />}
-          trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
+    <View style={styles.actions}>
+      {primary !== null ? <Button title={primary.label} onPress={() => { mark(primary.type); }} /> : null}
+      {secondary !== null ? (
+        <Button
+          title={secondary.label}
+          kind="plain"
           onPress={() => {
-            router.push(route);
+            if (plan.state === "finished") confirmBack();
+            else mark(secondary.type);
           }}
         />
-      ))}
-    </ListGroup>
+      ) : null}
+    </View>
   );
 }
 
-/** Inicio is marking: the day, its probable next step, and only what waits for the person. */
+function Today({ data }: { data: HomeData }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const session = useSession((state) => state.session);
+  // The agreement pending, from the screen of Marcar: only for a company that keeps attendance in the app.
+  const punch = usePunch(data.day === null ? null : session);
+  const queued = useOffline((state) => state.marks).filter((item) => item.state === "queued");
+  const now = new Date(data.now);
+  const { day } = data;
+  const timezone = day?.timezone ?? "America/Mexico_City";
+  const phone = queued.map((item) => ({ type: item.item.type, at: item.createdAt }));
+  const lightText = theme.onBand.toLowerCase() === "#ffffff";
+
+  // The clock and the battery sit on the band: in its text color while Hoy is in front, as the phone's elsewhere.
+  useFocusEffect(
+    useCallback(() => {
+      StatusBar.setStyle(lightText ? "light" : "dark");
+      return () => {
+        StatusBar.setStyle("auto");
+      };
+    }, [lightText]),
+  );
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: Platform.OS === "android" ? theme.surface : theme.card }}
+      contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
+    >
+      <DayBand company={data.company} date={bandDate(now, timezone)} place={day?.center ?? data.company.name} day={day} now={now} waiting={queued.length} />
+      <View style={styles.body}>
+        <FlashBanner />
+        {day === null ? null : punch.data?.agreement ? <AgreementCard /> : <Actions day={day} now={now} />}
+        {day === null ? null : <MarkTimeline rows={dayTimeline(day, phone)} />}
+        <OfflineQueue />
+      </View>
+    </ScrollView>
+  );
+}
+
+/** Hoy: the company's band with the hours, the next step, and the marks of the day with what proved each. */
 export default function HomeScreen() {
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useHome(session);
-  // The agreement pending, from the screen of Marcar: only for a company that keeps attendance in the app.
-  const punch = usePunch(data?.day === null || data === undefined ? null : session);
 
   useEffect(() => {
     if (data === undefined) return;
@@ -85,21 +112,10 @@ export default function HomeScreen() {
     if (error instanceof ApiError && error.code === "network_error") return <OfflineHome />;
     return <LoadState error={error} onRetry={() => void refetch()} />;
   }
-
-  const now = new Date(data.now);
-  const timezone = data.day?.timezone ?? "America/Mexico_City";
-  const place = data.day?.center ?? data.company.name;
-
-  return (
-    <Screen
-      top={<HomeHeader company={data.company.name} person={data.person.fullName} />}
-      title={greeting(data.person.firstName, now, timezone)}
-      subtitle={`${longDate(now, timezone)} · ${place}`}
-    >
-      <FlashBanner />
-      {data.day === null ? null : punch.data?.agreement ? <AgreementCard /> : <DayCard plan={dayPlan(data.day, now)} />}
-      <OfflineQueue />
-      <Waiting sections={data.sections} session={session} />
-    </Screen>
-  );
+  return <Today data={data} />;
 }
+
+const styles = StyleSheet.create({
+  body: { paddingHorizontal: 20, paddingTop: 16, gap: 18 },
+  actions: { gap: 4 },
+});
