@@ -1,0 +1,110 @@
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef } from "react";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { useHome } from "../../hooks/use-home";
+import { useMarkFlow } from "../../hooks/use-mark-flow";
+import { usePunch } from "../../hooks/use-punch";
+import { useSession } from "../../hooks/use-session";
+import { LoadState } from "../../lib/components/LoadState";
+import { beforeMarking, type Confirmation } from "../../lib/mark-confirm";
+import type { PunchScreen } from "../../lib/punch";
+import { spacing, useTheme } from "../../lib/tokens";
+import type { NextMark, WorkerSession } from "../../types/worker";
+import { DoneStep } from "./done-step";
+import { ConfirmStep, RefusedStep, VerifyingStep } from "./mark-steps";
+import { ScanStep } from "./scan-step";
+
+const TYPES: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
+
+const NAMES: Record<NextMark, string> = { start: "Entrada", break_start: "Salida a comer", break_end: "Regreso de comer", end: "Salida" };
+
+function markType(value: unknown): NextMark | null {
+  return TYPES.find((type) => type === value) ?? null;
+}
+
+interface FlowProps {
+  session: WorkerSession;
+  type: NextMark;
+  punch: PunchScreen;
+  confirmation: Confirmation | null;
+}
+
+function Flow({ session, type, punch, confirmation }: FlowProps) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const flow = useMarkFlow(session, type, punch, confirmation);
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    flow.begin();
+  }, [flow]);
+
+  const { phase } = flow;
+  if (phase === null) return null;
+  if (phase.kind === "scan") {
+    return (
+      <ScanStep
+        markName={NAMES[type]}
+        center={punch.center}
+        problem={phase.problem}
+        onScanned={flow.scanned}
+        onRetry={flow.retryScan}
+        onCancel={() => {
+          router.back();
+        }}
+      />
+    );
+  }
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: Platform.OS === "android" ? theme.surface : theme.background }}
+      contentContainerStyle={[styles.page, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}
+    >
+      <View style={styles.spacer} />
+      {phase.kind === "confirm" ? (
+        <ConfirmStep confirmation={phase.confirmation} onConfirm={flow.proceed} onCancel={() => {
+          router.back();
+        }} />
+      ) : null}
+      {phase.kind === "verifying" ? <VerifyingStep withCode={phase.withCode} located={phase.located} /> : null}
+      {phase.kind === "refused" ? <RefusedStep message={phase.message} onBack={() => {
+        router.back();
+      }} /> : null}
+      {phase.kind === "done" ? (
+        <DoneStep result={phase.result} center={punch.center} onDone={() => void flow.finish(null)} onWeek={() => void flow.finish("/week")} />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+/** Marcar, over Inicio: one mark from the button the person pressed, then back. */
+export default function MarkScreen() {
+  const { type: param } = useLocalSearchParams();
+  const type = markType(param);
+  const session = useSession((state) => state.session);
+  const punch = usePunch(session);
+  const home = useHome(session);
+
+  useEffect(() => {
+    if (type === null) router.back();
+  }, [type]);
+
+  if (type === null || session === null) return null;
+  if (punch.data === undefined || home.data === undefined) {
+    return <LoadState error={punch.error ?? home.error} onRetry={() => void Promise.all([punch.refetch(), home.refetch()])} />;
+  }
+
+  const day = home.data.day;
+  const confirmation = day === null ? null : beforeMarking(day, type, new Date(home.data.now));
+  return <Flow session={session} type={type} punch={punch.data} confirmation={confirmation} />;
+}
+
+const styles = StyleSheet.create({
+  page: { flexGrow: 1, paddingHorizontal: spacing.md, gap: spacing.md },
+  spacer: { flexGrow: 1 },
+});

@@ -2,6 +2,7 @@ import { router } from "expo-router";
 
 import { useHome } from "../../hooks/use-home";
 import { useSession } from "../../hooks/use-session";
+import { FlashBanner } from "../../lib/components/FlashBanner";
 import { ICONS, Icon, type IconName } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
@@ -58,6 +59,7 @@ export default function HomeScreen() {
 
   return (
     <Screen title={greeting(data.person.firstName, now, timezone)} subtitle={`${longDate(now, timezone)} · ${place}`}>
+      <FlashBanner />
       {data.day !== null ? <DayCard plan={dayPlan(data.day, now)} /> : null}
       <Waiting sections={data.sections} />
     </Screen>

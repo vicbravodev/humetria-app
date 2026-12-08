@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { authenticateAsync } from "expo-local-authentication";
 import { router } from "expo-router";
 
@@ -7,6 +7,7 @@ import HomeScreen from "../../../components/home/home-screen";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { forgetDevice } from "../../../lib/auth";
+import { useFlash } from "../../../lib/flash";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -203,5 +204,21 @@ describe("Inicio", () => {
       expect(useSession.getState().session).toBeNull();
     });
     expect(forgetDevice).toHaveBeenCalled();
+  });
+
+  it("shows a notice left by a mark for 4 seconds", async () => {
+    jest.useFakeTimers({ doNotFake: ["Date"] });
+    useFlash.setState({ message: { title: "Canceló la verificación.", body: "No se registró ninguna marca." } });
+    await renderHome();
+
+    expect(await screen.findByText("Canceló la verificación.")).toBeTruthy();
+    expect(screen.getByText("No se registró ninguna marca.")).toBeTruthy();
+    await act(() => {
+      jest.advanceTimersByTime(4_000);
+    });
+
+    expect(screen.queryByText("Canceló la verificación.")).toBeNull();
+    expect(useFlash.getState().message).toBeNull();
+    jest.useRealTimers();
   });
 });
