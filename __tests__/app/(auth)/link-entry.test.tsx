@@ -60,7 +60,7 @@ describe("LinkEntry: the code", () => {
 
     await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "k7q4mp2");
 
-    expect(screen.getAllByTestId("code-box").map((box) => box.props.children)).toEqual(["K", "7", "Q", "4", "M", "P", "2", ""]);
+    expect(screen.getAllByTestId("code-box").map((box) => String(box.props.children ?? ""))).toEqual(["K", "7", "Q", "4", "M", "P", "2", ""]);
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDisabled();
   });
 
