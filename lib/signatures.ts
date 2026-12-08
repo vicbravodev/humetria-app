@@ -110,7 +110,7 @@ export function actaLine(acta: Acta): string {
 }
 
 /** «Trazo y su llave»: how the acta was signed, as the printed acta says it. */
-export function actaHow(acta: Acta): string {
+export function actaHow(acta: Pick<Acta, "method" | "traced">): string {
   const how: Partial<Record<string, string>> = { app_key: "Su llave", worker_key: "Su llave de acceso", account_key: "Su llave de acceso", badge: "Su gafete" };
   const key = how[acta.method] ?? "Su llave";
   return acta.traced ? `Trazo y ${key.charAt(0).toLowerCase()}${key.slice(1)}` : key;
@@ -210,4 +210,17 @@ export function markSections(marks: readonly SignedMark[], today: string): Secti
     if (month === now.month && year === now.year) return name;
     return year === now.year ? `${name} de ${MONTHS[month - 1] ?? ""}` : `${name} de ${MONTHS[month - 1] ?? ""} de ${String(year)}`;
   });
+}
+
+/** «7 dic 2026 · 9:01»: when an acta was signed, in Mexico City. */
+export function signedStamp(at: string): string {
+  const { year } = local(at);
+  const time = new Intl.DateTimeFormat("es-MX", { timeZone: DISPLAY_ZONE, hour: "numeric", minute: "2-digit", hourCycle: "h23" }).format(new Date(at));
+  return `${shortDate(at)} ${String(year)} · ${time.replace(/^0(\d)/, "$1")}`;
+}
+
+/** Today in Mexico City, as `Y-m-d`. */
+export function todayDate(now: Date): string {
+  const { year, month, day } = local(now.toISOString());
+  return `${String(year)}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }

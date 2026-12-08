@@ -1,0 +1,65 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+
+import ActaScreen from "../../../components/signatures/acta-screen";
+import { useSession } from "../../../hooks/use-session";
+import { openActa } from "../../../lib/actas";
+import { ApiError } from "../../../lib/api";
+
+jest.mock("@react-native-async-storage/async-storage", () =>
+  jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: jest.fn(() => Promise.resolve(null)),
+  setItemAsync: jest.fn(() => Promise.resolve()),
+  deleteItemAsync: jest.fn(() => Promise.resolve()),
+}));
+jest.mock("expo-router", () => ({
+  router: { back: jest.fn() },
+  useLocalSearchParams: () => ({
+    id: "a-1",
+    title: "Acuerdo para marcar",
+    folio: "ACT-2026-7F3K92QD",
+    signedAt: "2026-12-07T15:01:00Z",
+    method: "app_key",
+    traced: "1",
+    verificationCode: "K7Q2-M9XD",
+  }),
+}));
+jest.mock("../../../lib/actas", () => ({ openActa: jest.fn(() => Promise.resolve()) }));
+
+const SESSION = { slug: "alba", name: "Ximena", token: "s-1" };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useSession.setState({ session: SESSION });
+});
+
+describe("Acta", () => {
+  it("shows the folio, when and how it was signed, and its verification code", async () => {
+    await render(<ActaScreen />);
+
+    expect(screen.getByText("Acuerdo para marcar")).toBeTruthy();
+    expect(screen.getByText("ACT-2026-7F3K92QD")).toBeTruthy();
+    expect(screen.getByText("7 dic 2026 · 9:01")).toBeTruthy();
+    expect(screen.getByText("Trazo y su llave")).toBeTruthy();
+    expect(screen.getByText("K7Q2-M9XD")).toBeTruthy();
+    expect(screen.getByText("Cualquiera puede comprobar el acta con el código QR que trae impreso.")).toBeTruthy();
+  });
+
+  it("opens the acta as a PDF to save or share", async () => {
+    await render(<ActaScreen />);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Ver el acta" }));
+
+    expect(openActa).toHaveBeenCalledWith(SESSION, "a-1", expect.any(Function));
+  });
+
+  it("says why the acta did not open", async () => {
+    jest.mocked(openActa).mockRejectedValueOnce(new ApiError("network_error", 0));
+    await render(<ActaScreen />);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Ver el acta" }));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+});
