@@ -56,6 +56,15 @@ describe("the location", () => {
   });
 });
 
+describe("the iOS signature", () => {
+  // Victor's paid Apple Developer team (2026-12-08): the app and its widget extension are signed by it, so the widget and
+  // the Live Activity can share the App Group, and the site's apple-app-site-association names `2U3D87N9YL.mx.humetria.app`.
+  it("is the team of the paid account, with the definitive bundle id", () => {
+    expect(appConfig.expo.ios.appleTeamId).toBe("2U3D87N9YL");
+    expect(appConfig.expo.ios.bundleIdentifier).toBe("mx.humetria.app");
+  });
+});
+
 describe("the invitation's links", () => {
   it("open the app on iOS from the site's domain", () => {
     expect(appConfig.expo.ios.associatedDomains).toEqual(["applinks:humetria.com.mx"]);

@@ -10,6 +10,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "mx.humetria.app",
+      "appleTeamId": "2U3D87N9YL",
       "associatedDomains": [
         "applinks:humetria.com.mx"
       ],
