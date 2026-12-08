@@ -5,16 +5,17 @@ import { Icon, type IconName } from "./Icon";
 
 interface TileProps {
   icon: IconName;
+  large?: boolean;
 }
 
 /** The icon at the start of a row, on the accent. */
-export function Tile({ icon }: TileProps) {
+export function Tile({ icon, large = false }: TileProps) {
   const theme = useTheme();
-  const size = Platform.OS === "android" ? 40 : 36;
+  const size = large ? 48 : Platform.OS === "android" ? 40 : 36;
 
   return (
     <View style={[styles.tile, { width: size, height: size, borderRadius: size / 2 - 6, backgroundColor: theme.accent }]}>
-      <Icon name={icon} color={theme.primary} />
+      <Icon name={icon} color={theme.primary} size={large ? 24 : 20} />
     </View>
   );
 }

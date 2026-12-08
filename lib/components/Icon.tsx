@@ -20,4 +20,8 @@ export const ICONS = {
   calendar: { ios: "calendar", android: "calendar_month" },
   sun: { ios: "sun.max", android: "beach_access" },
   document: { ios: "doc.text", android: "description" },
+  enter: { ios: "rectangle.portrait.and.arrow.right", android: "login" },
+  clock: { ios: "clock", android: "schedule" },
+  cup: { ios: "cup.and.saucer", android: "restaurant" },
+  check: { ios: "checkmark.circle", android: "check_circle" },
 } as const satisfies Record<string, IconName>;

@@ -167,4 +167,29 @@ describe("useSession on web", () => {
     expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
     expect(await readStoredSession()).toBeNull();
   });
+
+  it("remembers when the person last proved it is them, only in memory", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(1_000);
+    await useSession.getState().setSession(session);
+
+    expect(useSession.getState().verifiedAt).toBe(1_000);
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith("worker_session", JSON.stringify(session));
+  });
+
+  it("starts unverified when the session comes back from storage", async () => {
+    await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    useSession.setState({ verifiedAt: 5 });
+    await useSession.getState().loadFromStorage();
+
+    expect(useSession.getState().verifiedAt).toBeNull();
+  });
+
+  it("can be verified again without a new session, and forgets it on leaving", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(2_000);
+    useSession.getState().markVerified();
+    expect(useSession.getState().verifiedAt).toBe(2_000);
+
+    await useSession.getState().clearSession();
+    expect(useSession.getState().verifiedAt).toBeNull();
+  });
 });

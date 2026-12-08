@@ -1,3 +1,5 @@
+import type { Day } from "../lib/day";
+
 export interface WorkerSession {
   slug: string;
   name: string;
@@ -5,18 +7,6 @@ export interface WorkerSession {
 }
 
 export type MarkType = "entry" | "exit" | "break_start" | "break_end";
-
-export type AttendanceState =
-  | "not_started"
-  | "working"
-  | "on_break"
-  | "finished";
-
-export interface PendingItem {
-  id: string;
-  title: string;
-  kind: "document" | "vacation" | "other";
-}
 
 export interface Company {
   slug: string;
@@ -61,9 +51,11 @@ export interface HomeSection {
 
 // Only the fields the app reads from GET /companies/{slug}/home.
 export interface HomeData {
+  /** The server's clock when it answered: the app counts hours from it, never from the phone's. */
+  now: string;
   company: { name: string };
   person: Person;
-  day: { marks: unknown[]; next: NextMark[] } | null;
+  day: Day | null;
   sections: HomeSection[];
 }
 

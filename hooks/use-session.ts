@@ -28,6 +28,9 @@ export async function readStoredSession(): Promise<WorkerSession | null> {
 
 interface SessionState {
   session: WorkerSession | null;
+  /** When the person last confirmed with the finger or the face; kept only in memory, so a relaunch asks again. */
+  verifiedAt: number | null;
+  markVerified: () => void;
   setSession: (session: WorkerSession) => Promise<void>;
   clearSession: () => Promise<void>;
   loadFromStorage: () => Promise<void>;
@@ -35,15 +38,20 @@ interface SessionState {
 
 export const useSession = create<SessionState>((set) => ({
   session: null,
+  verifiedAt: null,
+  markVerified: () => {
+    set({ verifiedAt: Date.now() });
+  },
+  // A session only opens by signing after the finger or the face: setting one is a verification.
   setSession: async (session) => {
     await setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-    set({ session });
+    set({ session, verifiedAt: Date.now() });
   },
   clearSession: async () => {
     await removeItem(SESSION_STORAGE_KEY);
-    set({ session: null });
+    set({ session: null, verifiedAt: null });
   },
   loadFromStorage: async () => {
-    set({ session: await readStoredSession() });
+    set({ session: await readStoredSession(), verifiedAt: null });
   },
 }));
