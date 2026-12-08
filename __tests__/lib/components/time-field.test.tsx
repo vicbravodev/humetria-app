@@ -1,0 +1,95 @@
+import { fireEvent, render, screen } from "@testing-library/react-native";
+import type { ReactNode } from "react";
+import { Platform } from "react-native";
+
+import { TimeField } from "../../../lib/components/TimeField";
+
+jest.mock("@react-native-async-storage/async-storage", () =>
+  jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
+jest.mock("expo-secure-store", () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
+
+interface PickerProps {
+  selection?: Date;
+  initialDate?: string | null;
+  onDateChange?: (date: Date) => void;
+  onDateSelected?: (date: Date) => void;
+  onDismissRequest?: () => void;
+}
+
+jest.mock("@expo/ui/swift-ui", () => {
+  const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+  Host: ({ children }: { children: ReactNode }) => children,
+  DatePicker: ({ selection, onDateChange }: PickerProps) => (
+    <Pressable accessibilityLabel="ios-picker" onPress={() => onDateChange?.(new Date(2000, 0, 1, 7, 30))}>
+      <Text>{selection === undefined ? "" : `${String(selection.getHours())}:${String(selection.getMinutes())}`}</Text>
+    </Pressable>
+  ),
+  };
+});
+jest.mock("@expo/ui/jetpack-compose", () => {
+  const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+  Host: ({ children }: { children: ReactNode }) => children,
+  TimePickerDialog: ({ initialDate, onDateSelected, onDismissRequest }: PickerProps) => (
+    <>
+      <Text>{`dialog ${initialDate ?? ""}`}</Text>
+      <Pressable accessibilityLabel="android-pick" onPress={() => onDateSelected?.(new Date(2000, 0, 1, 18, 5))} />
+      <Pressable accessibilityLabel="android-dismiss" onPress={() => onDismissRequest?.()} />
+    </>
+  ),
+  };
+});
+
+const originalOS = Platform.OS;
+afterEach(() => {
+  Platform.OS = originalOS;
+});
+
+describe("TimeField", () => {
+  it("on iOS shows the hour in the native compact picker and reports the change", async () => {
+    Platform.OS = "ios";
+    const onChange = jest.fn();
+    await render(<TimeField label="Entrada" value="09:14" usual="09:00" onChange={onChange} />);
+
+    expect(screen.getByText("Entrada")).toBeTruthy();
+    expect(screen.getByText("9:14")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("ios-picker"));
+    expect(onChange).toHaveBeenCalledWith("07:30");
+  });
+
+  it("on iOS a blank hour asks to be chosen first and starts at its usual hour", async () => {
+    Platform.OS = "ios";
+    const onChange = jest.fn();
+    await render(<TimeField label="Salida" value="" usual="18:00" onChange={onChange} />);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir la hora de Salida" }));
+    expect(onChange).toHaveBeenCalledWith("18:00");
+  });
+
+  it("on Android opens the Material clock dialog from the row and keeps what was chosen", async () => {
+    Platform.OS = "android";
+    const onChange = jest.fn();
+    await render(<TimeField label="Salida" value="18:00" usual="18:00" onChange={onChange} />);
+
+    expect(screen.queryByText(/^dialog/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Salida, 18:00. Cambiar la hora" }));
+    expect(screen.getByText(/^dialog 2000-01-01T/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("android-pick"));
+    expect(onChange).toHaveBeenCalledWith("18:05");
+    expect(screen.queryByText(/^dialog/)).toBeNull();
+  });
+
+  it("on Android closing the dialog changes nothing", async () => {
+    Platform.OS = "android";
+    const onChange = jest.fn();
+    await render(<TimeField label="Salida" value="" usual="18:00" onChange={onChange} />);
+
+    expect(screen.getByText("Sin hora")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Salida, sin hora. Cambiar la hora" }));
+    await fireEvent.press(screen.getByLabelText("android-dismiss"));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByText(/^dialog/)).toBeNull();
+  });
+});
