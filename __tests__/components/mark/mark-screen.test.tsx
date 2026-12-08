@@ -114,7 +114,24 @@ beforeEach(() => {
   jest.mocked(takeMark).mockResolvedValue(taken);
 });
 
+/** The mark went with this code and, once found, this position (the search runs while the face is asked). */
+async function expectMarked(qr: string | null, position: typeof POSITION | null) {
+  const attempt = jest.mocked(takeMark).mock.calls[0]?.[0];
+  expect(attempt).toEqual(expect.objectContaining({ slug: "alba", token: "s-1", type: "start", qr }));
+  expect(await attempt?.position).toEqual(position);
+}
+
 describe("Marcar", () => {
+  it("asks for the face without waiting for the position", async () => {
+    jest.mocked(currentPosition).mockReturnValue(new Promise(() => undefined));
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    await waitFor(() => {
+      expect(takeMark).toHaveBeenCalled();
+    });
+  });
+
   it("reads the center's code where the mark asks for it, then marks with the code and the position", async () => {
     await renderMark("start");
 
@@ -123,7 +140,7 @@ describe("Marcar", () => {
     await fireEvent.press(screen.getByText("Cámara"));
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
-    expect(takeMark).toHaveBeenCalledWith({ slug: "alba", token: "s-1", type: "start", qr: "CODE1", position: POSITION });
+    await expectMarked("CODE1", POSITION);
     expect(screen.getByText("9:02")).toBeTruthy();
     expect(screen.getByText("Lunes 7 de diciembre")).toBeTruthy();
     expect(screen.getByText("Con QR y ubicación")).toBeTruthy();
@@ -171,7 +188,7 @@ describe("Marcar", () => {
     await renderMark("start");
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
-    expect(takeMark).toHaveBeenCalledWith({ slug: "alba", token: "s-1", type: "start", qr: null, position: POSITION });
+    await expectMarked(null, POSITION);
   });
 
   it("asks a remote person for neither the code nor the position", async () => {
@@ -180,7 +197,7 @@ describe("Marcar", () => {
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
     expect(currentPosition).not.toHaveBeenCalled();
-    expect(takeMark).toHaveBeenCalledWith({ slug: "alba", token: "s-1", type: "start", qr: null, position: null });
+    await expectMarked(null, null);
   });
 
   it("refreshes Inicio and goes back to it when the person is done", async () => {

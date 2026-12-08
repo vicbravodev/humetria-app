@@ -34,10 +34,14 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
   async function verify(qr: string | null) {
     setPhase({ kind: "verifying", withCode: qr !== null, located: null });
     try {
-      // A remote person is asked for no position: the server would drop it.
-      const position = punch.mode === "remote" ? null : await currentPosition();
-      setPhase({ kind: "verifying", withCode: qr !== null, located: position !== null });
-      const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position });
+      // A remote person is asked for no position: the server would drop it. The search runs while the face is asked:
+      // waiting for it first left the person seconds before Face ID.
+      const locating = punch.mode === "remote" ? Promise.resolve(null) : currentPosition();
+      void locating.then((found) => {
+        setPhase((now) => (now?.kind === "verifying" ? { ...now, located: found !== null } : now));
+      });
+      const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position: locating });
+      const position = await locating;
       if (result.ok) {
         void notificationAsync(NotificationFeedbackType.Success);
         setPhase({ kind: "done", result, position });

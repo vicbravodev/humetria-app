@@ -71,6 +71,23 @@ describe("takeMark", () => {
     expect(sent?.signature).toMatch(/^[A-Za-z0-9_-]{86}$/);
   });
 
+  it("asks for the face while the phone is still finding where it is, and sends the mark once it knows", async () => {
+    const position = { latitude: 19.4, longitude: -99.1, accuracy: 12 };
+    let found: (value: typeof position) => void = () => undefined;
+    const locating = new Promise<typeof position>((resolve) => {
+      found = resolve;
+    });
+
+    const taking = takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: locating });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(mockedAuthenticate).toHaveBeenCalled();
+    expect(mockedSend).not.toHaveBeenCalled();
+    found(position);
+    await expect(taking).resolves.toEqual(TAKEN);
+    expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", expect.objectContaining({ position }));
+  });
+
   it("marks nothing when the person does not confirm", async () => {
     mockedAuthenticate.mockResolvedValue({ success: false, error: "user_cancel" });
 
