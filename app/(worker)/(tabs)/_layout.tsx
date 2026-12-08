@@ -2,6 +2,7 @@ import { NativeTabs } from "expo-router/native-tabs";
 
 import { useHome } from "../../../hooks/use-home";
 import { useOfflineSync } from "../../../hooks/use-offline";
+import { useNotificationLinks } from "../../../hooks/use-notification-links";
 import { useSession } from "../../../hooks/use-session";
 import { pendingTotal } from "../../../lib/pending";
 import { useTheme } from "../../../lib/tokens";
@@ -12,6 +13,7 @@ export default function TabsLayout() {
   const session = useSession((state) => state.session);
   const { data } = useHome(session);
   useOfflineSync(session);
+  useNotificationLinks();
   const pending = data === undefined ? 0 : pendingTotal(data.sections);
 
   return (
