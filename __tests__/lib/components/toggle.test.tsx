@@ -45,8 +45,8 @@ describe("Toggle", () => {
     Platform.OS = "android";
     await render(<Toggle label="Recordarme" value onChange={onChange} />);
 
-    expect(screen.getByRole("switch", { name: "Recordarme" })).toBeTruthy();
-    await fireEvent(screen.getByRole("switch"), "valueChange", false);
+    expect(screen.queryByLabelText(/^swiftui/)).toBeNull();
+    await fireEvent(screen.getByLabelText("Recordarme"), "valueChange", false);
     expect(onChange).toHaveBeenCalledWith(false);
   });
 });
