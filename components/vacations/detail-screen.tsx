@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 
+import { CompanyTop } from "../home/company-top";
 import { useSession } from "../../hooks/use-session";
 import { useVacations } from "../../hooks/use-vacations";
 import { Badge } from "../../lib/components/Badge";
@@ -83,7 +84,7 @@ function Detail({ session, vacations, shown }: { session: WorkerSession; vacatio
   }
 
   return (
-    <Screen title={dateSpan(request.startsOn, request.endsOn)} onBack={() => {
+    <Screen top={<CompanyTop />} title={dateSpan(request.startsOn, request.endsOn)} onBack={() => {
       router.back();
     }}>
       <View style={styles.badge}><Badge label={request.statusLabel} tone={LEAVE_STATUS_TONE[request.status] ?? "muted"} /></View>
