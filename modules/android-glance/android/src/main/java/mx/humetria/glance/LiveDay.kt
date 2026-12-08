@@ -5,7 +5,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.graphics.Color
-import android.graphics.drawable.Icon
 import android.os.Build
 import androidx.annotation.RequiresApi
 import java.time.Instant
@@ -35,12 +34,12 @@ object LiveDay {
     val share = ((glance["share"] as? Number)?.toDouble() ?: 0.0).coerceIn(0.0, 1.0)
     val next = text("next")
     val style = Notification.ProgressStyle()
-      .setStyledByProgress(false)
+      // Styled by progress: what is still ahead of the agreed day fades, so the bar reads as «how far».
+      .setStyledByProgress(true)
       .setProgressSegments(listOf(Notification.ProgressStyle.Segment(FULL).setColor(color)))
       .setProgress((share * FULL).toInt())
-      .setProgressTrackerIcon(Icon.createWithResource(context, R.drawable.humetria_tile))
     val builder = Notification.Builder(context, CHANNEL)
-      .setSmallIcon(R.drawable.humetria_tile)
+      .setSmallIcon(R.drawable.humetria_live)
       .setContentTitle(text("title"))
       .setContentText(if (next.isEmpty()) text("detail") else "${text("detail")} · Siguiente: $next")
       .setSubText(text("company"))
