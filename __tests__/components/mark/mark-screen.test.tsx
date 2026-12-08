@@ -249,6 +249,8 @@ describe("Marcar", () => {
 
     expect(await screen.findByRole("image", { name: "Mapa: marcó fuera de la zona de Oficinas Querétaro" })).toBeTruthy();
     expect(screen.getByText("Fuera de la zona")).toBeTruthy();
+    // As a trip: the line from where it was taken to the zone, and how far.
+    expect(screen.getByText("A 556 m de la zona")).toBeTruthy();
     expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
   });
 

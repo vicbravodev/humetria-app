@@ -1,39 +1,54 @@
 import { useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
+import Svg, { Line } from "react-native-svg";
 
-import { type Coordinates, metersBetween } from "../../lib/geo";
+import type { Coordinates } from "../../lib/geo";
+import type { MarkView } from "../../lib/mark-view";
 import type { Zone } from "../../lib/punch";
-import { type Box, fitZoom, metersPerPixel, project, tilesAround } from "../../lib/tiles";
+import { fitZoom, metersPerPixel, project, tilesAround } from "../../lib/tiles";
 import { fonts, useTheme } from "../../lib/tokens";
 
 // OpenStreetMap asks every app to say who it is.
 const HEADERS = { "User-Agent": "HumetriaApp/1.1 (+https://humetria.com.mx)" };
 const PIN = 22;
 
-/** Android's map under a mark: OpenStreetMap's streets, the zone's circle in the middle and the pin where it was taken. */
-export function TileMap({ at, zone, height }: { at: Coordinates; zone: Zone | null; height: number }) {
+interface TileMapProps {
+  at: Coordinates;
+  zone: Zone | null;
+  view: MarkView;
+  height: number;
+}
+
+/** Android's map under a mark: OpenStreetMap's streets, the zone's circle, the pin and, outside, the line between them. */
+export function TileMap({ at, zone, view, height }: TileMapProps) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
-  const center = zone ?? at;
-  const reach = zone === null ? 120 : Math.max(zone.radius, metersBetween(zone, at));
-  const zoom = fitZoom(center.latitude, reach, height);
-  const box: Box = { width, height };
-  const pin = project(at, center, zoom, box);
-  const radius = zone === null ? 0 : zone.radius / metersPerPixel(center.latitude, zoom);
+  const zoom = fitZoom(view.center.latitude, view.reach, height);
+  const box = { width, height };
+  const pin = project(at, view.center, zoom, box);
+  const goal = zone === null ? null : project(zone, view.center, zoom, box);
+  const radius = zone === null ? 0 : Math.max(zone.radius / metersPerPixel(zone.latitude, zoom), 6);
 
   return (
     <View style={StyleSheet.absoluteFill} onLayout={(event) => { setWidth(event.nativeEvent.layout.width); }}>
-      {width === 0 ? null : tilesAround(center, zoom, box).map((tile) => (
-        <Image key={tile.key} source={{ uri: tile.url, headers: HEADERS }} style={[styles.tile, { left: tile.left, top: tile.top }]} />
-      ))}
-      {zone === null || width === 0 ? null : (
-        <View style={[styles.zone, {
-          left: width / 2 - radius, top: height / 2 - radius, width: radius * 2, height: radius * 2,
-          borderColor: theme.primary, backgroundColor: "rgba(11,122,111,0.14)",
-        }]} />
-      )}
       {width === 0 ? null : (
-        <View style={[styles.pin, { left: pin.x - PIN / 2, top: pin.y - PIN / 2, backgroundColor: theme.primary, borderColor: "#FFFFFF" }]} />
+        <>
+          {tilesAround(view.center, zoom, box).map((tile) => (
+            <Image key={tile.key} source={{ uri: tile.url, headers: HEADERS }} style={[styles.tile, { left: tile.left, top: tile.top }]} />
+          ))}
+          {goal === null || !view.route ? null : (
+            <Svg style={StyleSheet.absoluteFill} width={width} height={height}>
+              <Line x1={pin.x} y1={pin.y} x2={goal.x} y2={goal.y} stroke={theme.primary} strokeWidth={3} strokeDasharray="6 6" strokeLinecap="round" />
+            </Svg>
+          )}
+          {goal === null ? null : (
+            <View style={[styles.zone, {
+              left: goal.x - radius, top: goal.y - radius, width: radius * 2, height: radius * 2,
+              borderColor: theme.primary, backgroundColor: "rgba(11,122,111,0.14)",
+            }]} />
+          )}
+          <View style={[styles.pin, { left: pin.x - PIN / 2, top: pin.y - PIN / 2, backgroundColor: theme.primary, borderColor: "#FFFFFF" }]} />
+        </>
       )}
       <Text style={styles.credit}>© OpenStreetMap</Text>
     </View>

@@ -31,19 +31,14 @@ interface DoneStepProps {
 }
 
 function Where({ center, position, zones, flag }: { center: string; position: Position | null; zones: readonly Zone[]; flag: string | null }) {
-  const theme = useTheme();
   const near = position === null ? null : nearestZone(position, zones);
   const inside = flag !== "outside_zone" && flag !== "away_center";
   if (position === null) return null;
-  // Always where the mark was taken; the zone's circle only when it fits beside it, else how far it is.
   if (near === null) return <MarkMap at={position} zone={null} inside={null} center={center} />;
-  const far = !drawable(near);
-  return (
-    <>
-      <MarkMap at={position} zone={far ? null : near.zone} inside={inside} center={center} {...(far ? { away: distanceLabel(near.meters) } : {})} />
-      {far ? <Text style={[styles.far, { color: theme.mutedForeground }]}>{`A ${distanceLabel(near.meters)} de la zona`}</Text> : null}
-    </>
-  );
+  // Outside, a trip: from where the mark was taken to the zone, with how far it is.
+  const distance = inside ? {} : { distance: `A ${distanceLabel(near.meters)} de la zona` };
+  const away = drawable(near) ? {} : { away: distanceLabel(near.meters) };
+  return <MarkMap at={position} zone={near.zone} inside={inside} center={center} {...distance} {...away} />;
 }
 
 /** «Entrada registrada»: when, where on the map of the zone, how, and what comes next. */
@@ -103,5 +98,4 @@ const styles = StyleSheet.create({
   time: { fontSize: 44, lineHeight: 48, fontFamily: fonts.semibold, letterSpacing: -0.8, fontVariant: ["tabular-nums"] },
   note: { fontSize: 14, lineHeight: 20, fontFamily: fonts.regular, textAlign: "center" },
   link: { fontFamily: fonts.semibold },
-  far: { fontSize: 15, fontFamily: fonts.regular, textAlign: "center" },
 });
