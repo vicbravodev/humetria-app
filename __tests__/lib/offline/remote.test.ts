@@ -56,7 +56,7 @@ describe("deliverQueue", () => {
     const sent: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : null;
     expect(typeof url === "string" ? url : "").toMatch(/\/api\/worker\/v1\/companies\/alba\/punch\/offline$/);
     expect(init?.method).toBe("POST");
-    expect(init?.headers).toEqual({ Accept: "application/json", "Content-Type": "application/json", "X-App-Version": "1.0.0" });
+    expect(init?.headers).toEqual({ Accept: "application/json", "Content-Type": "application/json", "X-App-Version": "1.1.0" });
     expect(sent).toEqual({ items: [mark(1).item] });
     expect(delivered).toEqual({ notices: [{ seq: 1, employeeId: "e-1", kind: "received" }], nextAt: null });
     expect(await store.marks()).toEqual([]);

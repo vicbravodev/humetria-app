@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { EntryFooter } from "../entry/entry-footer";
-import { CompanyTop } from "../home/company-top";
 import { useSession } from "../../hooks/use-session";
 import { useVacations } from "../../hooks/use-vacations";
 import { Badge } from "../../lib/components/Badge";
@@ -92,7 +91,7 @@ export default function VacationsScreen() {
   // «Pedir días» stays at the bottom, where the thumb reaches, as the canvas draws it.
   return (
     <View style={styles.page}>
-      <Screen title="Mis vacaciones" top={<CompanyTop />} onBack={() => {
+      <Screen title="Mis vacaciones" onBack={() => {
         router.back();
       }}>
         <Balance vacations={data} />

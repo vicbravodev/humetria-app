@@ -15,11 +15,6 @@ jest.mock("expo-secure-store", () => ({
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
-jest.mock("../../../lib/home", () => ({
-  fetchHome: jest.fn(() =>
-    Promise.resolve({ now: "2026-12-07T15:00:00Z", company: { name: "Alba del Bajío" }, person: { firstName: "Ximena", fullName: "Ximena Chávez" }, day: null, sections: [] }),
-  ),
-}));
 jest.mock("../../../lib/vacations", () => ({
   ...jest.requireActual<typeof import("../../../lib/vacations")>("../../../lib/vacations"),
   fetchVacations: jest.fn(),
@@ -64,12 +59,6 @@ beforeEach(() => {
 });
 
 describe("Mis vacaciones", () => {
-  it("names the company at the top, as the tabs", async () => {
-    await renderVacations();
-
-    expect(await screen.findByText("Alba del Bajío")).toBeTruthy();
-  });
-
   it("shows the days available, the period and the days waiting", async () => {
     await renderVacations();
 

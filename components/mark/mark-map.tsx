@@ -63,6 +63,6 @@ export function MarkMap({ at, zone, inside, center }: MarkMapProps) {
 
 const styles = StyleSheet.create({
   map: { height: HEIGHT, borderRadius: 26, overflow: "hidden" },
-  pill: { position: "absolute", left: 12, bottom: 12, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  pill: { position: "absolute", left: 12, top: 12, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
   pillText: { fontSize: 13, fontFamily: fonts.semibold },
 });
