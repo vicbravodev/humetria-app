@@ -15,6 +15,7 @@ export function Icon({ name, color, size = 20 }: IconProps) {
 
 export const ICONS = {
   chevron: { ios: "chevron.right", android: "chevron_right" },
+  back: { ios: "chevron.left", android: "chevron_left" },
   external: { ios: "arrow.up.right.square", android: "open_in_new" },
   person: { ios: "person.text.rectangle", android: "badge" },
   calendar: { ios: "calendar", android: "calendar_month" },
