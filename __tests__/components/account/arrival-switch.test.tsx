@@ -5,6 +5,15 @@ import { ApiError } from "../../../lib/api";
 import { arrivalOn, turnArrival } from "../../../lib/arrival";
 import { fetchPunch, type PunchScreen } from "../../../lib/punch";
 
+// The switch as the platform draws it: React Native's, also where iOS uses SwiftUI's.
+jest.mock("../../../lib/components/Toggle", () => {
+  const { Switch } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    Toggle: ({ label, value, disabled, onChange }: { label: string; value: boolean; disabled?: boolean; onChange: (value: boolean) => void }) => (
+      <Switch accessibilityLabel={label} value={value} disabled={disabled ?? false} onValueChange={onChange} />
+    ),
+  };
+});
 jest.mock("../../../lib/arrival", () => ({ arrivalOn: jest.fn(), turnArrival: jest.fn() }));
 jest.mock("../../../lib/punch", () => ({ fetchPunch: jest.fn() }));
 

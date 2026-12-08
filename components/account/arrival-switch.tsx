@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Switch, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { type ArrivalTurn, arrivalOn, turnArrival } from "../../lib/arrival";
+import { Toggle } from "../../lib/components/Toggle";
 import { errorMessage } from "../../lib/error-messages";
 import { fetchPunch } from "../../lib/punch";
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
@@ -49,7 +50,7 @@ export function ArrivalSwitch({ session }: { session: WorkerSession }) {
         {note === null ? null : <Text style={[styles.note, { color: theme.mutedForeground }]}>{note}</Text>}
         {failure === null ? null : <Text accessibilityRole="alert" style={[styles.note, { color: theme.danger }]}>{failure}</Text>}
       </View>
-      <Switch accessibilityLabel="Recordarme marcar al llegar" value={on} disabled={busy} trackColor={{ true: theme.primary }} onValueChange={(value) => void change(value)} />
+      <Toggle label="Recordarme marcar al llegar" value={on} disabled={busy} onChange={(value) => void change(value)} />
     </View>
   );
 }

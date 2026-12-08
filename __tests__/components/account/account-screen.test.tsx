@@ -28,6 +28,15 @@ jest.mock("../../../lib/appearance", () => ({
   savedLook: jest.fn(() => Promise.resolve("auto")),
   chooseLook: jest.fn(() => Promise.resolve()),
 }));
+// The switch as the platform draws it: React Native's, also where iOS uses SwiftUI's.
+jest.mock("../../../lib/components/Toggle", () => {
+  const { Switch } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    Toggle: ({ label, value, disabled, onChange }: { label: string; value: boolean; disabled?: boolean; onChange: (value: boolean) => void }) => (
+      <Switch accessibilityLabel={label} value={value} disabled={disabled ?? false} onValueChange={onChange} />
+    ),
+  };
+});
 jest.mock("../../../lib/arrival", () => ({ arrivalOn: jest.fn(() => Promise.resolve(false)), turnArrival: jest.fn() }));
 
 const alert = jest.spyOn(Alert, "alert");
