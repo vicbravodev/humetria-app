@@ -1,0 +1,5 @@
+<!-- The h of Humetría's symbol (stem and arch), for the Live Update's chip: the arch alone reads as «∩». -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp" android:height="24dp" android:viewportWidth="64" android:viewportHeight="64">
+  <path android:pathData="M14,6V58M14,38A18,18 0,0 1,50 38V58" android:strokeColor="#FFFFFFFF" android:strokeWidth="8" android:strokeLineCap="round" android:fillColor="#00000000" />
+</vector>

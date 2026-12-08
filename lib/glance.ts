@@ -1,6 +1,7 @@
 import { AndroidImportance, dismissNotificationAsync, scheduleNotificationAsync, setNotificationChannelAsync } from "expo-notifications";
 import { Platform } from "react-native";
 
+import { AndroidGlance } from "../modules/android-glance";
 import DayActivity from "../widgets/day-activity";
 import DayWidget from "../widgets/day-widget";
 import type { HomeCompany, NextMark } from "../types/worker";
@@ -176,7 +177,16 @@ async function syncActivity(glance: DayGlance, extensions: boolean, live: boolea
   else await first.update(glance);
 }
 
+/** Android 16 and later: the day as a Live Update, drawn by the app's own module; before, the plain ongoing notification. */
+function syncLiveUpdate(glance: DayGlance, live: boolean): boolean {
+  if (AndroidGlance === null || !AndroidGlance.liveUpdates()) return false;
+  if (live && isOpen(glance)) AndroidGlance.showLive(glance);
+  else AndroidGlance.hideLive();
+  return true;
+}
+
 async function syncOngoing(glance: DayGlance, live: boolean): Promise<void> {
+  if (syncLiveUpdate(glance, live)) return;
   if (!live || !isOpen(glance)) {
     await dismissNotificationAsync(DAY_ONGOING_ID);
     return;

@@ -7,6 +7,7 @@ import { DAY_ONGOING_ID, dayGlance, extensionsOn, syncGlances } from "../../lib/
 import { liveDayChoice } from "../../lib/live-day";
 import { syncQuickActions } from "../../lib/quick-actions";
 import DayActivity from "../../widgets/day-activity";
+import { AndroidGlance } from "../../modules/android-glance";
 import DayWidget from "../../widgets/day-widget";
 
 jest.mock("expo-notifications", () => ({
@@ -18,6 +19,7 @@ jest.mock("expo-notifications", () => ({
 jest.mock("../../lib/live-day", () => ({ liveDayChoice: jest.fn(() => Promise.resolve("on")) }));
 jest.mock("../../lib/quick-actions", () => ({ syncQuickActions: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../widgets/day-widget", () => ({ __esModule: true, default: { show: jest.fn() } }));
+jest.mock("../../modules/android-glance", () => ({ AndroidGlance: { show: jest.fn(), liveUpdates: jest.fn(() => false), showLive: jest.fn(), hideLive: jest.fn() } }));
 jest.mock("../../widgets/day-activity", () => ({ __esModule: true, default: { start: jest.fn(), getInstances: jest.fn(() => []) } }));
 
 const START: DayMark = { type: "start", time: "09:02", at: "2026-12-08T15:02:00Z" };
@@ -241,6 +243,33 @@ describe("syncGlances", () => {
 
     await syncGlances(dayGlance(null, NOW));
     expect(dismissNotificationAsync).toHaveBeenCalledWith(DAY_ONGOING_ID);
+  });
+
+  it("puts the open day as a Live Update on Android 16 and later, instead of the plain notification", async () => {
+    Platform.OS = "android";
+    jest.mocked(AndroidGlance?.liveUpdates ?? jest.fn()).mockReturnValue(true);
+    const glance = dayGlance(day([START], ["break_start", "end"]), NOW, ALBA);
+
+    await syncGlances(glance);
+
+    expect(AndroidGlance?.showLive).toHaveBeenCalledWith(glance);
+    expect(scheduleNotificationAsync).not.toHaveBeenCalled();
+
+    await syncGlances(dayGlance(null, NOW));
+    expect(AndroidGlance?.hideLive).toHaveBeenCalled();
+    jest.mocked(AndroidGlance?.liveUpdates ?? jest.fn()).mockReturnValue(false);
+  });
+
+  it("keeps no Live Update until the person turns it on", async () => {
+    Platform.OS = "android";
+    jest.mocked(AndroidGlance?.liveUpdates ?? jest.fn()).mockReturnValue(true);
+    jest.mocked(liveDayChoice).mockResolvedValueOnce("off");
+
+    await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW));
+
+    expect(AndroidGlance?.showLive).not.toHaveBeenCalled();
+    expect(AndroidGlance?.hideLive).toHaveBeenCalled();
+    jest.mocked(AndroidGlance?.liveUpdates ?? jest.fn()).mockReturnValue(false);
   });
 
   it("never fails the screen when a glance is not available", async () => {

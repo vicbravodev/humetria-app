@@ -1,9 +1,12 @@
 import { router } from "expo-router";
+import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
 import { dayLine, type Week, type WeekDay } from "../../lib/week";
 import { type DayClock, dayDetail, dayLength, dayPieces, dayShortfall, daySegments, openMinutes, weekLunchRoom, weekScale } from "../../lib/week-bars";
+import { DURATION, EASE_OUT, staggerDelay } from "../../lib/motion";
 import { shortDay } from "../../lib/week-words";
 import { fonts, useTheme } from "../../lib/tokens";
 
@@ -42,8 +45,14 @@ const VISIBLE = 6;
  * Two bars: the long one is the agreed day in its own order (work, the lunch where it happened, work), with what is missing
  * dashed in amber at the end; the short one, apart, holds the extra hours in stripes. No clock: the words above say when.
  */
-function Bar({ day, scale, lunchRoom, now }: { day: WeekDay; scale: number; lunchRoom: number; now: DayClock }) {
+function Bar({ day, scale, lunchRoom, now, index }: { day: WeekDay; scale: number; lunchRoom: number; now: DayClock; index: number }) {
   const theme = useTheme();
+  // The bars grow from the left, a day after the other, as the week opens.
+  const grown = useSharedValue(0);
+  useEffect(() => {
+    grown.value = withDelay(staggerDelay(index), withTiming(1, { duration: DURATION.fill, easing: EASE_OUT, reduceMotion: ReduceMotion.System }));
+  }, [grown, index]);
+  const growing = useAnimatedStyle(() => ({ transform: [{ scaleX: grown.value }] }));
   const worked = day.workedMinutes + openMinutes(day, now);
   const agreed = day.scheduledMinutes > 0 ? day.scheduledMinutes : 0;
   const shift = agreed + lunchRoom;
@@ -59,20 +68,24 @@ function Bar({ day, scale, lunchRoom, now }: { day: WeekDay; scale: number; lunc
     <View style={styles.bars}>
       {agreed > 0 ? (
         <View style={[styles.track, { flex: shift, backgroundColor: theme.container }]}>
-          {dayPieces(day, now).map((piece) => (
-            <View
-              key={`${piece.kind}-${String(piece.at)}`}
-              testID={piece.kind === "lunch" ? "lunch" : undefined}
-              style={[styles.piece, { left: share(piece.at, length), width: share(piece.minutes, length) }, pieceStyle(piece.kind)]}
-            />
-          ))}
+          <Animated.View style={[StyleSheet.absoluteFill, styles.grow, growing]}>
+            {dayPieces(day, now).map((piece) => (
+              <View
+                key={`${piece.kind}-${String(piece.at)}`}
+                testID={piece.kind === "lunch" ? "lunch" : undefined}
+                style={[styles.piece, { left: share(piece.at, length), width: share(piece.minutes, length) }, pieceStyle(piece.kind)]}
+              />
+            ))}
+          </Animated.View>
         </View>
       ) : null}
       <View style={[styles.track, styles.room, { flex: room, borderColor: theme.border }]}>
         {past > 0 ? (
-          <View testID="extra" style={[styles.piece, { left: 0, minWidth: VISIBLE, width: share(Math.min(past, room), room), overflow: "hidden" }]}>
-            <Stripes color={theme.primary} id={`extra-${day.date}`} />
-          </View>
+          <Animated.View style={[StyleSheet.absoluteFill, styles.grow, growing]}>
+            <View testID="extra" style={[styles.piece, { left: 0, minWidth: VISIBLE, width: share(Math.min(past, room), room), overflow: "hidden" }]}>
+              <Stripes color={theme.primary} id={`extra-${day.date}`} />
+            </View>
+          </Animated.View>
         ) : null}
       </View>
     </View>
@@ -139,7 +152,7 @@ export function WeekBars({ week, asked, now }: { week: Week; asked: ReadonlySet<
             </View>
             <Text style={[styles.detail, { color: lacking ? theme.warningForeground : theme.mutedForeground }]}>{detail}</Text>
             {asked.has(day.date) ? <Text style={[styles.detail, { color: theme.warningForeground }]}>Corrección pedida</Text> : null}
-            {marked ? <Bar day={day} scale={scale} lunchRoom={lunchRoom} now={now} /> : null}
+            {marked ? <Bar day={day} scale={scale} lunchRoom={lunchRoom} now={now} index={index} /> : null}
           </Pressable>
         );
       })}
@@ -154,6 +167,7 @@ const styles = StyleSheet.create({
   hours: { fontSize: 17, fontFamily: fonts.semibold, fontVariant: ["tabular-nums"] },
   detail: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular, fontVariant: ["tabular-nums"] },
   bars: { flexDirection: "row", gap: 4, marginTop: 8 },
+  grow: { transformOrigin: "left" },
   track: { height: 12, borderRadius: 6, overflow: "hidden" },
   room: { borderWidth: StyleSheet.hairlineWidth * 2 },
   piece: { position: "absolute", top: 0, bottom: 0 },

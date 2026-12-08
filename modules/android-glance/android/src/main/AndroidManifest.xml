@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Live Updates (Android 16): the open day in a chip on the status bar. A normal permission, granted at install. -->
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
   <application>
     <!-- «Mi día» on the home screen: the state and the next step, never the hours worked. -->
     <receiver android:name="mx.humetria.glance.DayWidgetProvider" android:exported="false" android:label="@string/humetria_day_widget">

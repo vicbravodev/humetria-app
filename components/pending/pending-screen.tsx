@@ -7,6 +7,7 @@ import { BodyText } from "../../lib/components/BodyText";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
+import { Enter } from "../../lib/components/Motion";
 import { Screen } from "../../lib/components/Screen";
 import { pendingItems, type PendingItem } from "../../lib/pending";
 import { fonts, spacing, useTheme } from "../../lib/tokens";
@@ -56,7 +57,7 @@ export default function PendingScreen() {
   const onWeb = items.filter((item) => item.opens.in === "web");
 
   return (
-    <Screen title="Pendientes" subtitle="Lo que espera su respuesta o su confirmación.">
+    <Screen title="Pendientes" subtitle="Lo que espera su respuesta o su confirmación." onRefresh={refetch}>
       {items.length === 0 ? (
         <View style={styles.empty}>
           <Text style={[styles.emptyTitle, { color: theme.foreground }]}>Nada pendiente</Text>
@@ -66,7 +67,9 @@ export default function PendingScreen() {
       {inApp.length > 0 ? (
         <ListGroup>
           {inApp.map((item, index) => (
-            <Row key={item.key} item={item} first={index === 0} />
+            <Enter key={item.key} index={index}>
+              <Row item={item} first={index === 0} />
+            </Enter>
           ))}
         </ListGroup>
       ) : null}
@@ -74,7 +77,9 @@ export default function PendingScreen() {
         <>
           <ListGroup title="En el navegador">
             {onWeb.map((item, index) => (
-              <Row key={item.key} item={item} first={index === 0} />
+              <Enter key={item.key} index={inApp.length + index}>
+                <Row item={item} first={index === 0} />
+              </Enter>
             ))}
           </ListGroup>
           <BodyText muted>Estos se abren en el navegador, con su misma llave.</BodyText>

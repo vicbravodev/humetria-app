@@ -1,8 +1,12 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated, { ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
 import type { ArcFill } from "../../lib/arc";
+import { DURATION, EASE_OUT } from "../../lib/motion";
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /** The h of Humetría's symbol, as the canvas draws it: the stem, and the arch the hours run along, foot to foot. */
 const STEM = "M12 6V36";
@@ -36,6 +40,27 @@ interface HoursArcProps {
   children: ReactNode;
 }
 
+/** The hours run along the arch from where they were to where they are: from the foot when Hoy opens, a stretch after a mark. */
+function WorkedPath({ worked, color }: { worked: number; color: string }) {
+  const drawn = useSharedValue(0);
+  useEffect(() => {
+    drawn.value = withTiming(worked, { duration: DURATION.fill, easing: EASE_OUT, reduceMotion: ReduceMotion.System });
+  }, [drawn, worked]);
+  const props = useAnimatedProps(() => ({ strokeDashoffset: ARCH_LENGTH - drawn.value }));
+  return (
+    <AnimatedPath
+      testID="arc-worked"
+      d={ARCH}
+      fill="none"
+      stroke={color}
+      strokeWidth={WIDTH}
+      strokeLinecap="round"
+      strokeDasharray={[ARCH_LENGTH, ARCH_LENGTH * 2]}
+      animatedProps={props}
+    />
+  );
+}
+
 /** The hours fill the h of the symbol toward the agreed day; at lunch, the time away shows after them, paler. */
 export function HoursArc({ fill, label, color, children }: HoursArcProps) {
   const worked = fill.worked * ARCH_LENGTH;
@@ -58,7 +83,7 @@ export function HoursArc({ fill, label, color, children }: HoursArcProps) {
             strokeDasharray={[0, pause.from * ARCH_LENGTH, (pause.to - pause.from) * ARCH_LENGTH, ARCH_LENGTH * 2]}
           />
         ) : null}
-        {worked > 0 ? <Path d={ARCH} fill="none" stroke={color} strokeWidth={WIDTH} strokeLinecap="round" strokeDasharray={[worked, ARCH_LENGTH * 2]} /> : null}
+        {worked > 0 ? <WorkedPath worked={worked} color={color} /> : null}
       </Svg>
       <View style={styles.inside}>{children}</View>
     </View>

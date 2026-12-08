@@ -4,6 +4,7 @@ import { useBiometricName } from "../../hooks/use-biometric-name";
 import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
 import { evidenceChips, type EvidenceChip } from "../../lib/evidence-words";
 import type { TimelineRow } from "../../lib/timeline";
+import { Enter } from "../../lib/components/Motion";
 import { fonts, useTheme } from "../../lib/tokens";
 
 const CHIP_ICONS: Record<EvidenceChip["kind"], IconName> = { qr: ICONS.qr, key: ICONS.faceid, zone: ICONS.pin };
@@ -51,7 +52,7 @@ export function MarkTimeline({ rows }: { rows: readonly TimelineRow[] }) {
         const later = row.state === "later";
         const proof = row.state === "done" ? <Proof row={row} biometric={biometric} /> : null;
         return (
-          <View key={`${row.type}-${String(index)}`} style={styles.row}>
+          <Enter key={`${row.type}-${String(index)}`} index={index} style={styles.row}>
             <View style={styles.rail}>
               {/* The line stops short of each dot: it joins them, it never runs through a ring. */}
               <View style={[styles.line, { backgroundColor: index > 0 ? theme.separator : "transparent" }]} />
@@ -61,7 +62,7 @@ export function MarkTimeline({ rows }: { rows: readonly TimelineRow[] }) {
             <Text style={[styles.time, { color: later ? theme.mutedForeground : theme.foreground, fontFamily: row.state === "done" ? fonts.semibold : fonts.regular }]}>{row.time ?? ""}</Text>
             <Text style={[styles.label, { color: later ? theme.mutedForeground : theme.foreground, fontFamily: row.state === "next" ? fonts.semibold : fonts.regular }]}>{row.label}</Text>
             {proof}
-          </View>
+          </Enter>
         );
       })}
     </View>
