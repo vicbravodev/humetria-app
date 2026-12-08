@@ -106,12 +106,14 @@ describe("dayExtra", () => {
 describe("weekScale", () => {
   const now = { date: "2026-12-08", minutes: 13 * 60 };
 
-  it("is the longest day of the week, worked or agreed: every bar on the same measure", () => {
-    expect(weekScale([day([], { workedMinutes: 0 }), day([mark("start", "08:58"), mark("end", "19:01")], { workedMinutes: 528 })], now)).toBe(528);
+  it("is the agreed day plus two hours, so the line of the day stays in place from one week to the next", () => {
+    expect(weekScale([day([], { workedMinutes: 0 }), day([mark("start", "08:58"), mark("end", "19:01")], { workedMinutes: 528 })], now)).toBe(600);
+    expect(weekScale([day([mark("start", "08:55"), mark("end", "18:05")], { workedMinutes: 500 })], now)).toBe(600);
+    expect(weekScale([day([], { scheduledMinutes: 0 })], now)).toBe(600);
   });
 
-  it("is at least eight hours, and counts today's open stretch", () => {
-    expect(weekScale([day([], { scheduledMinutes: 0 })], now)).toBe(480);
-    expect(weekScale([day([mark("start", "03:00")], { date: "2026-12-08", scheduledMinutes: 0 })], now)).toBe(600);
+  it("grows only for a day longer than that, today's open stretch counted", () => {
+    expect(weekScale([day([mark("start", "07:00"), mark("end", "19:30")], { workedMinutes: 690 })], now)).toBe(690);
+    expect(weekScale([day([mark("start", "01:00")], { date: "2026-12-08", scheduledMinutes: 0 })], now)).toBe(720);
   });
 });

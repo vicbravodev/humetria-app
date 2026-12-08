@@ -98,9 +98,17 @@ export function dayDetail(day: WeekDay, now?: DayClock): string {
   return parts.join(" · ");
 }
 
-/** The measure of every bar of the week: its longest day, worked or agreed, and never under eight hours. */
+/** Room past the agreed day on every bar, for the extra hours. */
+const EXTRA_ROOM = 120;
+
+/**
+ * The measure of every bar of the week: the agreed day (8 h when none) plus two hours, so its line stays in the same place
+ * every week; it grows only for a day worked longer than that.
+ */
 export function weekScale(days: readonly WeekDay[], now: DayClock): number {
-  return Math.max(480, ...days.map((day) => Math.max(day.scheduledMinutes, day.workedMinutes + openMinutes(day, now))));
+  const agreed = Math.max(0, ...days.map((day) => day.scheduledMinutes));
+  const longest = Math.max(0, ...days.map((day) => day.workedMinutes + openMinutes(day, now)));
+  return Math.max((agreed === 0 ? 480 : agreed) + EXTRA_ROOM, longest);
 }
 
 /** The minutes agreed for the week. */
