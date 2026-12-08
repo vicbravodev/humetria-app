@@ -9,7 +9,7 @@ import { Icon, ICONS } from "../../lib/components/Icon";
 import { Tile } from "../../lib/components/Tile";
 import { mondayOf } from "../../lib/calendar";
 import { longDate } from "../../lib/day";
-import { nearestZone } from "../../lib/geo";
+import { distanceLabel, drawable, nearestZone } from "../../lib/geo";
 import { doneTitle, markHow, nextLine } from "../../lib/mark-messages";
 import type { MarkResult, Position, Zone } from "../../lib/punch";
 import { fonts, useTheme } from "../../lib/tokens";
@@ -31,9 +31,13 @@ interface DoneStepProps {
 }
 
 function Where({ center, position, zones, flag }: { center: string; position: Position | null; zones: readonly Zone[]; flag: string | null }) {
+  const theme = useTheme();
   const near = position === null ? null : nearestZone(position, zones);
   const inside = flag !== "outside_zone" && flag !== "away_center";
   if (position === null || near === null) return null;
+  if (!drawable(near)) {
+    return <Text style={[styles.far, { color: theme.mutedForeground }]}>{`A ${distanceLabel(near.meters)} de la zona`}</Text>;
+  }
   return <MarkMap at={position} zone={near.zone} inside={inside} center={center} />;
 }
 
@@ -45,7 +49,7 @@ export function DoneStep({ result, center, position, zones, onDone, onWeek }: Do
   if (last === undefined) return null;
   const how = markHow(result.evidence, result.flag);
   const near = position === null ? null : nearestZone(position, zones);
-  const whereLine = FLAGS[result.flag ?? ""] ?? (near === null ? undefined : `A ${String(near.meters)} m del centro de la zona`);
+  const whereLine = FLAGS[result.flag ?? ""] ?? (near === null || !drawable(near) ? undefined : `A ${distanceLabel(near.meters)} del centro de la zona`);
   const next = nextLine(result.next);
   const date = longDate(new Date(`${last.date}T12:00:00Z`), "UTC");
 
@@ -94,4 +98,5 @@ const styles = StyleSheet.create({
   time: { fontSize: 44, lineHeight: 48, fontFamily: fonts.semibold, letterSpacing: -0.8, fontVariant: ["tabular-nums"] },
   note: { fontSize: 14, lineHeight: 20, fontFamily: fonts.regular, textAlign: "center" },
   link: { fontFamily: fonts.semibold },
+  far: { fontSize: 15, fontFamily: fonts.regular, textAlign: "center" },
 });

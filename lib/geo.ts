@@ -35,3 +35,18 @@ export function offsetMeters(origin: Coordinates, point: Coordinates): { east: n
   const east = radians(point.longitude - origin.longitude) * EARTH_RADIUS * Math.cos(radians(origin.latitude));
   return { east, north };
 }
+
+/** «18 m», «1.5 km», «576 km». */
+export function distanceLabel(meters: number): string {
+  if (meters < 1_000) return `${String(Math.round(meters))} m`;
+  const km = meters / 1_000;
+  return `${km < 10 ? km.toFixed(1) : String(Math.round(km))} km`;
+}
+
+/**
+ * A mark far from the zone does not fit on the small map: the circle would shrink to a dot. Past a kilometer, or eight
+ * radii in a larger zone, the screen says the distance instead of an empty map.
+ */
+export function drawable(near: { zone: Zone; meters: number }): boolean {
+  return near.meters <= Math.max(1_000, near.zone.radius * 8);
+}

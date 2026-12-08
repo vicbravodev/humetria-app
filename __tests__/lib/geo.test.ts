@@ -1,4 +1,4 @@
-import { metersBetween, nearestZone, offsetMeters } from "../../lib/geo";
+import { distanceLabel, drawable, metersBetween, nearestZone, offsetMeters } from "../../lib/geo";
 
 const ZONE = { latitude: 20.5888, longitude: -100.3899, radius: 80 };
 
@@ -38,5 +38,20 @@ describe("offsetMeters", () => {
 
     expect(Math.round(north)).toBe(111);
     expect(Math.round(east)).toBe(104);
+  });
+});
+
+describe("distanceLabel and drawable", () => {
+  it("says meters up close and kilometers far", () => {
+    expect(distanceLabel(18)).toBe("18 m");
+    expect(distanceLabel(999)).toBe("999 m");
+    expect(distanceLabel(1_460)).toBe("1.5 km");
+    expect(distanceLabel(576_120)).toBe("576 km");
+  });
+
+  it("draws the zone only when the mark fits on the same small map", () => {
+    expect(drawable({ zone: ZONE, meters: 300 })).toBe(true);
+    expect(drawable({ zone: ZONE, meters: 1_500 })).toBe(false);
+    expect(drawable({ zone: { ...ZONE, radius: 400 }, meters: 1_500 })).toBe(true);
   });
 });

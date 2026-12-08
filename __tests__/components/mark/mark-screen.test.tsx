@@ -205,12 +205,23 @@ describe("Marcar", () => {
 
   it("says on the map when the mark was taken outside the zone", async () => {
     jest.mocked(takeMark).mockResolvedValue({ ...taken, flag: "outside_zone" });
-    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.6, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.595, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
     await renderMark("start");
 
     expect(await screen.findByRole("image", { name: "Mapa: marcó fuera de la zona de Oficinas Querétaro" })).toBeTruthy();
     expect(screen.getByText("Fuera de la zona")).toBeTruthy();
     expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
+  });
+
+  it("says how far the mark was instead of an empty map when the zone is far away", async () => {
+    jest.mocked(takeMark).mockResolvedValue({ ...taken, flag: "outside_zone" });
+    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 25.79, longitude: -100.39, radius: 120 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(screen.queryByRole("image")).toBeNull();
+    expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
+    expect(screen.getByText("A 578 km de la zona")).toBeTruthy();
   });
 
   it("draws no map without a position or zones", async () => {
