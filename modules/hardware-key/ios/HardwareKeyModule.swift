@@ -92,18 +92,18 @@ public class HardwareKeyModule: Module {
 
 /// The reason reaches JavaScript as the error's code: `cancelled`, `key_missing`, `key_unavailable`, `sign_failed`.
 final class KeyException: Exception, @unchecked Sendable {
-  private let name: String
+  private let failure: String
 
-  init(_ name: String) {
-    self.name = name
+  init(_ failure: String) {
+    self.failure = failure
     super.init()
   }
 
   override var code: String {
-    name
+    failure
   }
 
   override var reason: String {
-    "The key of the phone could not be used: \(name)"
+    "The key of the phone could not be used: \(failure)"
   }
 }
