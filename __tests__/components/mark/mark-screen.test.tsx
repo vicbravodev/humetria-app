@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import MarkScreen from "../../../components/mark/mark-screen";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
+import { refreshArrival } from "../../../lib/arrival";
 import { useFlash } from "../../../lib/flash";
 import { currentPosition, takeMark } from "../../../lib/mark-flow";
 import type { MarkResult, PunchScreen } from "../../../lib/punch";
@@ -48,6 +49,7 @@ jest.mock("../../../lib/api", () => ({
   apiFetch: jest.fn(),
 }));
 jest.mock("../../../lib/mark-flow");
+jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
 
 const POSITION = { latitude: 20.59, longitude: -100.39, accuracy: 12 };
 const start = { type: "start", time: "09:02", at: "2026-12-07T15:02:00Z" };
@@ -59,6 +61,7 @@ const PUNCH: PunchScreen = {
   marks: [],
   next: ["start"],
   qrTypes: ["start", "end"],
+  zones: [],
   agreement: null,
 };
 
@@ -120,6 +123,15 @@ describe("Marcar", () => {
     expect(screen.getByText("Con QR y ubicación")).toBeTruthy();
     expect(screen.getByText("Siguiente: salir a comer o marcar su salida")).toBeTruthy();
     expect(notificationAsync).toHaveBeenCalledWith("success");
+  });
+
+  it("keeps the reminder on arrival watching the zones as the center has them now", async () => {
+    serve({ ...PUNCH, zones: [{ latitude: 19.4, longitude: -99.1, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    await waitFor(() => {
+      expect(refreshArrival).toHaveBeenCalledWith("alba", [{ latitude: 19.4, longitude: -99.1, radius: 80 }]);
+    });
   });
 
   it("does not send a code of another company, and lets the person read again", async () => {

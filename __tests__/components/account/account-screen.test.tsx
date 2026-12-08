@@ -22,6 +22,7 @@ jest.mock("../../../lib/api", () => ({
 }));
 jest.mock("../../../lib/account");
 jest.mock("../../../lib/auth");
+jest.mock("../../../lib/arrival", () => ({ arrivalOn: jest.fn(() => Promise.resolve(false)), turnArrival: jest.fn() }));
 
 const alert = jest.spyOn(Alert, "alert");
 const session = { slug: "acme", name: "María López", token: "s-1" };
@@ -63,6 +64,12 @@ describe("Cuenta", () => {
     expect(await screen.findByText("María López")).toBeTruthy();
     expect(screen.getByText("Constructora Acme")).toBeTruthy();
     expect(screen.getByText("ML")).toBeTruthy();
+  });
+
+  it("offers the reminder on arrival, off until the person turns it on", async () => {
+    await renderAccount();
+
+    expect(await screen.findByRole("switch", { name: "Recordarme marcar al llegar", checked: false })).toBeTruthy();
   });
 
   it("signs out keeping the phone's key", async () => {

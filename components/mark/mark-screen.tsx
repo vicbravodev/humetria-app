@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHome } from "../../hooks/use-home";
 import { useMarkFlow } from "../../hooks/use-mark-flow";
 import { usePunch } from "../../hooks/use-punch";
+import { refreshArrival } from "../../lib/arrival";
 import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../../lib/api";
 import { LoadState } from "../../lib/components/LoadState";
@@ -97,6 +98,11 @@ export default function MarkScreen() {
     if (type === null) router.back();
     else if (unreachable) router.replace({ pathname: "/mark-offline", params: { type } });
   }, [type, unreachable]);
+
+  const zones = punch.data?.zones;
+  useEffect(() => {
+    if (session !== null && zones !== undefined) void refreshArrival(session.slug, zones);
+  }, [session, zones]);
 
   if (type === null || session === null) return null;
   if (punch.data === undefined || home.data === undefined) {

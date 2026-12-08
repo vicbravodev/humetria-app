@@ -51,6 +51,7 @@ const PUNCH: PunchScreen = {
   marks: [],
   next: ["start"],
   qrTypes: [],
+  zones: [],
   agreement: { version: 4, body: "Acepto registrar mi asistencia con la llave de este teléfono." },
 };
 

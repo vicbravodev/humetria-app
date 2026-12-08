@@ -17,6 +17,7 @@ const SCREEN = {
   marks: [{ type: "start", time: "09:00", date: "2026-11-09", clock: null }],
   next: ["break_start", "end"],
   qrTypes: ["start", "end"],
+  zones: [{ latitude: 19.4326, longitude: -99.1332, radius: 50 }],
   agreement: null,
 };
 
@@ -59,6 +60,12 @@ describe("punch", () => {
     await expect(fetchPunch("acme", "s-1")).rejects.toMatchObject({
       code: "invalid_response",
     });
+  });
+
+  it("refuses zones that are not circles", async () => {
+    respond(200, { ...SCREEN, zones: [{ latitude: "19.4", longitude: -99.1, radius: 50 }] });
+
+    await expect(fetchPunch("acme", "s-1")).rejects.toMatchObject({ code: "invalid_response" });
   });
 
   it("asks for the challenge of a mark", async () => {
