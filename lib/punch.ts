@@ -71,9 +71,19 @@ export type MarkResult =
       center: string | null;
     };
 
+/** The acta just signed and the folio printed on it (firmas.md §1). */
+export interface SignedActa {
+  id: string;
+  folio: string;
+}
+
+function signedActa(value: unknown): SignedActa | null {
+  return isRecord(value) && typeof value["id"] === "string" && typeof value["folio"] === "string" ? { id: value["id"], folio: value["folio"] } : null;
+}
+
 export type AgreementStep =
   | { kind: "sign"; pending: string; challenge: string }
-  | { kind: "accepted" }
+  | { kind: "accepted"; acta: SignedActa | null }
   | { kind: "outdated"; agreement: Agreement };
 
 export type QrReading =
@@ -254,7 +264,7 @@ async function agreementStep(
   }
 
   if (isRecord(response) && response["accepted"] === true)
-    return { kind: "accepted" };
+    return { kind: "accepted", acta: signedActa(response["acta"]) };
   if (
     isRecord(response) &&
     typeof response["pending"] === "string" &&

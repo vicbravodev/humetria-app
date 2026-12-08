@@ -120,21 +120,22 @@ export async function saveData(session: WorkerSession, data: OnboardingData, onR
   }
 }
 
-export type SignDocument = { kind: "read"; title: string; text: string } | { kind: "signed"; acta: string; signedAt: string };
+export type SignDocument = { kind: "read"; title: string; text: string } | { kind: "signed"; acta: string; folio: string; signedAt: string };
 
 /** The document to sign (§5.3), or its acta when it was signed already. */
 export async function readSign(session: WorkerSession, sign: { kind: string; reference: string }, onRenewed: Renewed): Promise<SignDocument> {
   const query = `sign?kind=${encodeURIComponent(sign.kind)}&reference=${encodeURIComponent(sign.reference)}`;
   const read = await withProof(session, (token) => apiFetch(path(session.slug, query), { sessionToken: token }), onRenewed);
-  if (isRecord(read) && isRecord(read["signed"]) && typeof read["signed"]["acta"] === "string" && typeof read["signed"]["signedAt"] === "string") {
-    return { kind: "signed", acta: read["signed"]["acta"], signedAt: read["signed"]["signedAt"] };
+  const signed = isRecord(read) ? read["signed"] : null;
+  if (isRecord(signed) && typeof signed["acta"] === "string" && typeof signed["folio"] === "string" && typeof signed["signedAt"] === "string") {
+    return { kind: "signed", acta: signed["acta"], folio: signed["folio"], signedAt: signed["signedAt"] };
   }
   const document = isRecord(read) ? read["document"] : null;
   if (!isRecord(document) || typeof document["title"] !== "string" || typeof document["text"] !== "string") throw new ApiError("invalid_response", 200);
   return { kind: "read", title: document["title"], text: document["text"] };
 }
 
-export type SignResult = { kind: "signed"; acta: string } | { kind: "changed" };
+export type SignResult = { kind: "signed"; acta: string; folio: string } | { kind: "changed" };
 
 /** Signs that the person received the document: the face or the finger, then `sign:` + the challenge. */
 export async function signDocument(session: WorkerSession, sign: { kind: string; reference: string }, stroke: Stroke | null): Promise<SignResult> {
@@ -143,8 +144,8 @@ export async function signDocument(session: WorkerSession, sign: { kind: string;
   const signature = await signWithPhone("Confirme que es usted para firmar que recibió su contrato", begun["challenge"], "sign:");
   try {
     const done = await apiFetch(path(session.slug, "sign"), { method: "POST", sessionToken: session.token, body: { pending: begun["pending"], signature } });
-    if (!isRecord(done) || typeof done["acta"] !== "string") throw new ApiError("invalid_response", 201);
-    return { kind: "signed", acta: done["acta"] };
+    if (!isRecord(done) || typeof done["acta"] !== "string" || typeof done["folio"] !== "string") throw new ApiError("invalid_response", 201);
+    return { kind: "signed", acta: done["acta"], folio: done["folio"] };
   } catch (error) {
     if (error instanceof ApiError && error.code === "document_changed") return { kind: "changed" };
     throw error;

@@ -108,9 +108,9 @@ const STROKE: Stroke = { w: 1000, h: 400, strokes: [[[0, 0], [10, 10]]] };
 describe("signAgreement", () => {
   it("signs the hash of the acta with sign: after the finger or the face", async () => {
     mockedBegin.mockResolvedValue({ kind: "sign", pending: "p-1", challenge: "hash" });
-    mockedAccept.mockResolvedValue({ kind: "accepted" });
+    mockedAccept.mockResolvedValue({ kind: "accepted", acta: null });
 
-    await expect(signAgreement("acme", "s-1", 4, STROKE)).resolves.toEqual({ kind: "accepted" });
+    await expect(signAgreement("acme", "s-1", 4, STROKE)).resolves.toEqual({ kind: "accepted", acta: null });
 
     expect(mockedBegin).toHaveBeenCalledWith("acme", "s-1", 4, STROKE);
     expect(mockedSign).toHaveBeenCalledWith("priv", "hash", "sign:");

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import ContractScreen from "../../../components/onboarding/contract-screen";
 import { useSession } from "../../../hooks/use-session";
+import { openActa } from "../../../lib/actas";
 import { ApiError } from "../../../lib/api";
 import type { PadDrawing } from "../../../lib/components/SignaturePad";
 import { fetchOnboarding, readSign, signDocument } from "../../../lib/onboarding";
@@ -41,6 +42,7 @@ jest.mock("../../../lib/components/SignaturePad", () => {
     ),
   };
 });
+jest.mock("../../../lib/actas", () => ({ openActa: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../../lib/onboarding", () => ({
   ...jest.requireActual<typeof import("../../../lib/onboarding")>("../../../lib/onboarding"),
   fetchOnboarding: jest.fn(),
@@ -65,7 +67,7 @@ beforeEach(() => {
   useSession.setState({ session: SESSION });
   jest.mocked(fetchOnboarding).mockResolvedValue(ONBOARDING);
   jest.mocked(readSign).mockResolvedValue({ kind: "read", title: "Contrato individual de trabajo", text: "Cláusula primera. La empresa contrata a Ximena." });
-  jest.mocked(signDocument).mockResolvedValue({ kind: "signed", acta: "Acta 7F2C: Ximena Chávez firmó que recibió su contrato." });
+  jest.mocked(signDocument).mockResolvedValue({ kind: "signed", acta: "a-1", folio: "ACT-2026-0418C2E1" });
 });
 
 describe("Su contrato", () => {
@@ -86,7 +88,10 @@ describe("Su contrato", () => {
 
     expect(signDocument).toHaveBeenCalledWith(SESSION, SIGN, expect.objectContaining({ w: 1000, h: 400 }));
     expect(await screen.findByText("Contrato firmado")).toBeTruthy();
-    expect(screen.getByText("Acta 7F2C: Ximena Chávez firmó que recibió su contrato.")).toBeTruthy();
+    expect(screen.getByText("Acta ACT-2026-0418C2E1")).toBeTruthy();
+    expect(screen.getByText("Su acta queda en «Mis firmas», en Cuenta.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Ver el acta" }));
+    expect(openActa).toHaveBeenCalledWith(SESSION, { id: "a-1", folio: "ACT-2026-0418C2E1" }, expect.any(Function));
   });
 
   it("lets the phone turn sideways only while the person traces", async () => {
@@ -121,11 +126,13 @@ describe("Su contrato", () => {
   });
 
   it("shows the acta of a contract already signed", async () => {
-    jest.mocked(readSign).mockResolvedValue({ kind: "signed", acta: "Acta 7F2C", signedAt: "2026-12-02T16:30:00Z" });
+    jest.mocked(readSign).mockResolvedValue({ kind: "signed", acta: "a-1", folio: "ACT-2026-0418C2E1", signedAt: "2026-12-02T16:30:00Z" });
     await renderContract();
 
     expect(await screen.findByText("Contrato firmado")).toBeTruthy();
-    expect(screen.getByText("Acta 7F2C")).toBeTruthy();
+    expect(screen.getByText("Acta ACT-2026-0418C2E1")).toBeTruthy();
+    expect(screen.getByText("Firmó que lo recibió el 2 de diciembre de 2026.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ver el acta" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Firmar que lo recibí" })).toBeNull();
   });
 
