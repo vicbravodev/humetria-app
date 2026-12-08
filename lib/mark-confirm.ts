@@ -5,6 +5,8 @@ export interface Confirmation {
   title: string;
   body: string;
   confirm: string;
+  /** For an early exit, the hours as the canvas draws them: the arch, what was worked and what is left. */
+  hours?: { worked: string; share: number; rest: string; remaining: string };
 }
 
 const EXIT_IS_NEAR = 60;
@@ -37,7 +39,8 @@ export function beforeMarking(day: Day, type: NextMark, now: Date): Confirmation
   if (remaining <= EXIT_IS_NEAR) return null;
   return {
     title: "¿Terminar su jornada?",
-    body: `Lleva ${durationLabel(worked)} de su jornada de ${durationLabel(planned)}; le faltan ${durationLabel(remaining)}. Si vuelve a entrar hoy, Recursos Humanos lo revisará.`,
+    body: "Si vuelve a entrar hoy, Recursos Humanos lo revisará.",
     confirm: "Sí, marcar salida",
+    hours: { worked: durationLabel(worked), share: worked / planned, rest: `de su jornada de ${durationLabel(planned)} · le faltan`, remaining: durationLabel(remaining) },
   };
 }

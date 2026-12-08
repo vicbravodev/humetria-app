@@ -66,3 +66,10 @@ export function shortDate(date: string): string {
   const [, month = 1, day = 1] = date.split("-").map(Number);
   return `${SHORT_WEEKDAYS[weekday(date)] ?? ""} ${String(day)} ${SHORT_MONTHS[month - 1] ?? ""}`;
 }
+
+/** The Monday that opens the week of a day: weeks go from Monday to Sunday, as Mi semana. */
+export function mondayOf(date: string): string {
+  const [year = 1970, month = 1, day = 1] = date.split("-").map(Number);
+  const back = (weekday(date) + 6) % 7;
+  return iso(new Date(Date.UTC(year, month - 1, day - back)));
+}

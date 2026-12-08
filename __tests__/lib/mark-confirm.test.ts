@@ -14,8 +14,9 @@ describe("beforeMarking: asks only when it is easy to get wrong", () => {
   it("asks before ending the day with more than an hour to go", () => {
     expect(beforeMarking(day([start]), "end", new Date("2026-12-07T18:12:00Z"))).toEqual({
       title: "¿Terminar su jornada?",
-      body: "Lleva 3 h 10 min de su jornada de 8 h; le faltan 4 h 50 min. Si vuelve a entrar hoy, Recursos Humanos lo revisará.",
+      body: "Si vuelve a entrar hoy, Recursos Humanos lo revisará.",
       confirm: "Sí, marcar salida",
+      hours: { worked: "3 h 10 min", share: 190 / 480, rest: "de su jornada de 8 h · le faltan", remaining: "4 h 50 min" },
     });
   });
 

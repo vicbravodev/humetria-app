@@ -1,4 +1,4 @@
-import { addMonths, dayName, monthGrid, monthTitle, pickDay, shortDate, type DateRange } from "../../lib/calendar";
+import { addMonths, dayName, mondayOf, monthGrid, monthTitle, pickDay, shortDate, type DateRange } from "../../lib/calendar";
 
 describe("monthGrid", () => {
   it("lays the month in weeks from Monday, with blanks before the first day", () => {
@@ -45,5 +45,13 @@ describe("dayName and shortDate", () => {
   it("names the day in full for the reader, and short for the cell", () => {
     expect(dayName("2026-12-22")).toBe("martes 22 de diciembre");
     expect(shortDate("2026-12-26")).toBe("sáb 26 dic");
+  });
+});
+
+describe("mondayOf", () => {
+  it("takes the Monday that opens the week of a day", () => {
+    expect(mondayOf("2026-12-07")).toBe("2026-12-07");
+    expect(mondayOf("2026-12-13")).toBe("2026-12-07");
+    expect(mondayOf("2027-01-01")).toBe("2026-12-28");
   });
 });

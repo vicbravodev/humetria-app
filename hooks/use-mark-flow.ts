@@ -9,14 +9,14 @@ import { useFlash } from "../lib/flash";
 import type { Confirmation } from "../lib/mark-confirm";
 import { currentPosition, takeMark } from "../lib/mark-flow";
 import { refusalMessage } from "../lib/mark-messages";
-import { type MarkResult, type PunchScreen, qrCodeFrom } from "../lib/punch";
+import { type MarkResult, type Position, type PunchScreen, qrCodeFrom } from "../lib/punch";
 import type { NextMark, WorkerSession } from "../types/worker";
 
 export type MarkPhase =
   | { kind: "confirm"; confirmation: Confirmation }
   | { kind: "scan"; problem: string | null }
   | { kind: "verifying"; withCode: boolean; located: boolean | null }
-  | { kind: "done"; result: Extract<MarkResult, { ok: true }> }
+  | { kind: "done"; result: Extract<MarkResult, { ok: true }>; position: Position | null }
   | { kind: "refused"; message: string };
 
 const QR_PROBLEMS = {
@@ -40,7 +40,7 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
       const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position });
       if (result.ok) {
         void notificationAsync(NotificationFeedbackType.Success);
-        setPhase({ kind: "done", result });
+        setPhase({ kind: "done", result, position });
         return;
       }
       if (result.reason === "agreement_not_accepted") {

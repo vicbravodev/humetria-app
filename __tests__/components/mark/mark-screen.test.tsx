@@ -29,6 +29,10 @@ jest.mock("expo-router", () => ({
   router: { back: jest.fn(), replace: jest.fn(), push: jest.fn() },
   useLocalSearchParams: jest.fn(),
 }));
+jest.mock("expo-maps", () => {
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return { AppleMaps: { View: (): ReactNode => <View /> } };
+});
 // The camera reads whatever the test says the screen of the center shows.
 let mockScanned = "https://humetria.com.mx/me/alba/punch?q=CODE1";
 jest.mock("expo-camera", () => {
@@ -120,9 +124,24 @@ describe("Marcar", () => {
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
     expect(takeMark).toHaveBeenCalledWith({ slug: "alba", token: "s-1", type: "start", qr: "CODE1", position: POSITION });
     expect(screen.getByText("9:02")).toBeTruthy();
+    expect(screen.getByText("Lunes 7 de diciembre")).toBeTruthy();
     expect(screen.getByText("Con QR y ubicación")).toBeTruthy();
     expect(screen.getByText("Siguiente: salir a comer o marcar su salida")).toBeTruthy();
     expect(notificationAsync).toHaveBeenCalledWith("success");
+  });
+
+  it("closes the camera without marking, and turns the flashlight on to read in the dark", async () => {
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada")).toBeTruthy();
+    const light = screen.getByRole("switch", { name: "Linterna" });
+    expect(light).not.toBeChecked();
+    await fireEvent.press(light);
+    expect(screen.getByRole("switch", { name: "Linterna" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("button", { name: "Cerrar" }));
+
+    expect(router.back).toHaveBeenCalled();
+    expect(takeMark).not.toHaveBeenCalled();
   });
 
   it("keeps the reminder on arrival watching the zones as the center has them now", async () => {
@@ -173,6 +192,42 @@ describe("Marcar", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["home"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["punch"] });
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it("shows on the map of the zone where the mark was taken, and how far from its center", async () => {
+    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByRole("image", { name: "Mapa: marcó dentro de la zona de Oficinas Querétaro" })).toBeTruthy();
+    expect(screen.getByText("Dentro de la zona")).toBeTruthy();
+    expect(screen.getByText("A 18 m del centro de la zona")).toBeTruthy();
+  });
+
+  it("says on the map when the mark was taken outside the zone", async () => {
+    jest.mocked(takeMark).mockResolvedValue({ ...taken, flag: "outside_zone" });
+    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.6, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByRole("image", { name: "Mapa: marcó fuera de la zona de Oficinas Querétaro" })).toBeTruthy();
+    expect(screen.getByText("Fuera de la zona")).toBeTruthy();
+    expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
+  });
+
+  it("draws no map without a position or zones", async () => {
+    serve({ ...PUNCH, qrTypes: [], mode: "remote", zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(screen.queryByRole("image")).toBeNull();
+  });
+
+  it("asks for a correction of the day just marked", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    await fireEvent.press(await screen.findByRole("link", { name: "pida una corrección" }));
+
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/correction", params: { start: "2026-12-07", date: "2026-12-07" } });
   });
 
   it("opens the week from the mark just taken", async () => {
@@ -242,6 +297,9 @@ describe("Marcar", () => {
     await renderMark("end");
 
     expect(await screen.findByText("¿Terminar su jornada?")).toBeTruthy();
+    expect(screen.getByText("3 h 10 min")).toBeTruthy();
+    expect(screen.getByText("4 h 50 min")).toBeTruthy();
+    expect(screen.getByText("Si vuelve a entrar hoy, Recursos Humanos lo revisará.")).toBeTruthy();
     expect(takeMark).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole("button", { name: "Sí, marcar salida" }));
 

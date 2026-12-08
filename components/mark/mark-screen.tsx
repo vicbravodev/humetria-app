@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef } from "react";
-import { Platform, ScrollView, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
 
 import { useHome } from "../../hooks/use-home";
 import { useMarkFlow } from "../../hooks/use-mark-flow";
@@ -12,7 +11,6 @@ import { ApiError } from "../../lib/api";
 import { LoadState } from "../../lib/components/LoadState";
 import { beforeMarking, type Confirmation } from "../../lib/mark-confirm";
 import type { PunchScreen } from "../../lib/punch";
-import { spacing, useTheme } from "../../lib/tokens";
 import type { NextMark, WorkerSession } from "../../types/worker";
 import { DoneStep } from "./done-step";
 import { ConfirmStep, RefusedStep, VerifyingStep } from "./mark-steps";
@@ -34,8 +32,6 @@ interface FlowProps {
 }
 
 function Flow({ session, type, punch, confirmation }: FlowProps) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const flow = useMarkFlow(session, type, punch, confirmation);
   const started = useRef(false);
 
@@ -62,12 +58,23 @@ function Flow({ session, type, punch, confirmation }: FlowProps) {
     );
   }
 
+  if (phase.kind === "done") {
+    return (
+      <DoneStep
+        result={phase.result}
+        center={punch.center}
+        position={phase.position}
+        zones={punch.zones}
+        onDone={() => void flow.finish(null)}
+        onWeek={() => void flow.finish("/week")}
+      />
+    );
+  }
+
+  // Over Inicio, dimmed: the question, the verification and a refusal are sheets at the bottom, as the canvas draws them.
   return (
-    <ScrollView
-      style={{ backgroundColor: Platform.OS === "android" ? theme.surface : theme.background }}
-      contentContainerStyle={[styles.page, { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.lg }]}
-    >
-      <View style={styles.spacer} />
+    <View style={styles.over}>
+      <View style={[StyleSheet.absoluteFill, styles.scrim]} />
       {phase.kind === "confirm" ? (
         <ConfirmStep confirmation={phase.confirmation} onConfirm={flow.proceed} onCancel={() => {
           router.back();
@@ -77,10 +84,7 @@ function Flow({ session, type, punch, confirmation }: FlowProps) {
       {phase.kind === "refused" ? <RefusedStep message={phase.message} onBack={() => {
         router.back();
       }} /> : null}
-      {phase.kind === "done" ? (
-        <DoneStep result={phase.result} center={punch.center} onDone={() => void flow.finish(null)} onWeek={() => void flow.finish("/week")} />
-      ) : null}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -115,6 +119,6 @@ export default function MarkScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flexGrow: 1, paddingHorizontal: spacing.md, gap: spacing.md },
-  spacer: { flexGrow: 1 },
+  over: { flex: 1, justifyContent: "flex-end" },
+  scrim: { backgroundColor: "rgba(15,23,22,0.35)" },
 });
