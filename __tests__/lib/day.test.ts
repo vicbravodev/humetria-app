@@ -1,0 +1,159 @@
+import { dayPlan, durationLabel, greeting, longDate, workedMinutes, type DayMark } from "../../lib/day";
+
+function mark(type: DayMark["type"], at: string, time: string): DayMark {
+  return { type, at, time };
+}
+
+const start = mark("start", "2026-12-07T15:02:00Z", "9:02");
+const lunch = mark("break_start", "2026-12-07T20:00:00Z", "14:00");
+const back = mark("break_end", "2026-12-07T21:00:00Z", "15:00");
+const out = mark("end", "2026-12-08T00:04:00Z", "18:04");
+const schedule = { start: "09:00", minutes: 480 };
+
+function day(marks: DayMark[], next: DayMark["type"][], withSchedule = true) {
+  return { center: "Oficinas Querétaro", timezone: "America/Mexico_City", schedule: withSchedule ? schedule : null, marks, next };
+}
+
+describe("workedMinutes", () => {
+  it("counts the open stretch up to now", () => {
+    expect(workedMinutes([start], new Date("2026-12-07T18:12:00Z"))).toBe(190);
+  });
+
+  it("leaves the lunch out", () => {
+    expect(workedMinutes([start, lunch], new Date("2026-12-07T20:58:00Z"))).toBe(298);
+    expect(workedMinutes([start, lunch, back], new Date("2026-12-07T23:20:00Z"))).toBe(438);
+  });
+
+  it("stops at the exit", () => {
+    expect(workedMinutes([start, lunch, back, out], new Date("2026-12-08T05:00:00Z"))).toBe(482);
+  });
+
+  it("is zero before the entry", () => {
+    expect(workedMinutes([], new Date("2026-12-07T18:00:00Z"))).toBe(0);
+  });
+});
+
+describe("dayPlan: the big button is the probable next step", () => {
+  it("offers only the entry before the day starts, with the agreed day", () => {
+    expect(dayPlan(day([], ["start"]), new Date("2026-12-07T14:50:00Z"))).toEqual({
+      state: "not_started",
+      title: "Listo para su entrada",
+      detail: "Su jornada: 8 h desde las 9:00",
+      primary: { type: "start", label: "Marcar entrada" },
+      secondary: null,
+      worked: 0,
+      planned: 480,
+    });
+  });
+
+  it("says the agreed hours without a start time when RH set none", () => {
+    expect(dayPlan({ ...day([], ["start"]), schedule: { start: null, minutes: 450 } }, new Date("2026-12-07T14:50:00Z")).detail).toBe(
+      "Su jornada: 7 h 30 min",
+    );
+  });
+
+  it("with more than an hour to go, the lunch is big and the exit small", () => {
+    const plan = dayPlan(day([start], ["break_start", "end"]), new Date("2026-12-07T18:12:00Z"));
+
+    expect(plan).toMatchObject({
+      state: "working",
+      title: "Está trabajando",
+      detail: "Entró a las 9:02",
+      primary: { type: "break_start", label: "Salir a comer" },
+      secondary: { type: "end", label: "Marcar salida" },
+      worked: 190,
+    });
+  });
+
+  it("on lunch, coming back is big and ending the day small", () => {
+    expect(dayPlan(day([start, lunch], ["break_end", "end"]), new Date("2026-12-07T20:58:00Z"))).toMatchObject({
+      state: "on_break",
+      title: "En la comida",
+      detail: "Desde las 14:00",
+      primary: { type: "break_end", label: "Regresar de comer" },
+      secondary: { type: "end", label: "Terminar mi jornada" },
+    });
+  });
+
+  it("with an hour or less to go, the exit is big and another pause small", () => {
+    expect(dayPlan(day([start, lunch, back], ["break_start", "end"]), new Date("2026-12-07T23:20:00Z"))).toMatchObject({
+      state: "working",
+      detail: "Regresó a las 15:00",
+      primary: { type: "end", label: "Marcar salida" },
+      secondary: { type: "break_start", label: "Otra pausa" },
+    });
+  });
+
+  it("after the lunch, the exit is big even with time to go", () => {
+    expect(dayPlan(day([start, lunch, back], ["break_start", "end"]), new Date("2026-12-07T21:30:00Z")).primary).toEqual({
+      type: "end",
+      label: "Marcar salida",
+    });
+  });
+
+  it("at exactly one hour to go the exit is already big", () => {
+    expect(dayPlan(day([start], ["break_start", "end"]), new Date("2026-12-07T22:02:00Z")).primary?.type).toBe("end");
+    expect(dayPlan(day([start], ["break_start", "end"]), new Date("2026-12-07T22:01:00Z")).primary?.type).toBe("break_start");
+  });
+
+  it("without a schedule, the lunch stays big until it is taken", () => {
+    expect(dayPlan(day([start], ["break_start", "end"], false), new Date("2026-12-08T01:00:00Z")).primary?.type).toBe("break_start");
+  });
+
+  it("when the day is over there is no big button: going back is a second entry", () => {
+    expect(dayPlan(day([start, lunch, back, out], ["start"]), new Date("2026-12-08T01:00:00Z"))).toEqual({
+      state: "finished",
+      title: "Jornada terminada",
+      detail: "9:02 a 18:04",
+      primary: null,
+      secondary: { type: "start", label: "Regresé a trabajar" },
+      worked: 482,
+      planned: 480,
+    });
+  });
+
+  it("offers only what the server allows next", () => {
+    const plan = dayPlan(day([start], ["end"]), new Date("2026-12-07T18:12:00Z"));
+
+    expect(plan.primary).toEqual({ type: "end", label: "Marcar salida" });
+    expect(plan.secondary).toBeNull();
+  });
+
+  it("has nothing to mark on a day without marks nor next steps", () => {
+    expect(dayPlan(day([], []), new Date("2026-12-07T18:12:00Z"))).toMatchObject({
+      state: "none",
+      title: "Hoy no tiene marcas por hacer",
+      detail: null,
+      primary: null,
+      secondary: null,
+    });
+  });
+});
+
+describe("durationLabel", () => {
+  it.each([
+    [0, "0 min"],
+    [45, "45 min"],
+    [60, "1 h"],
+    [190, "3 h 10 min"],
+    [480, "8 h"],
+  ])("%d minutes read «%s»", (minutes, label) => {
+    expect(durationLabel(minutes)).toBe(label);
+  });
+});
+
+describe("greeting and date, in the center's time", () => {
+  it.each([
+    ["2026-12-07T15:00:00Z", "Buenos días, Ximena"],
+    ["2026-12-07T18:00:00Z", "Buenas tardes, Ximena"],
+    ["2026-12-08T01:00:00Z", "Buenas noches, Ximena"],
+    ["2026-12-07T11:00:00Z", "Buenos días, Ximena"],
+  ])("at %s says «%s»", (at, text) => {
+    expect(greeting("Ximena", new Date(at), "America/Mexico_City")).toBe(text);
+  });
+
+  it("reads the day as «Lunes 7 de diciembre»", () => {
+    expect(longDate(new Date("2026-12-07T15:00:00Z"), "America/Mexico_City")).toBe("Lunes 7 de diciembre");
+    expect(longDate(new Date("2026-12-08T03:00:00Z"), "America/Mexico_City")).toBe("Lunes 7 de diciembre");
+  });
+});

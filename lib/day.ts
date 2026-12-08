@@ -1,0 +1,165 @@
+import type { NextMark } from "../types/worker";
+
+export interface DayMark {
+  type: NextMark;
+  /** Local time where the mark was taken, as the server wrote it. */
+  time: string;
+  at: string;
+}
+
+export interface Day {
+  center: string | null;
+  timezone: string;
+  schedule: { start: string | null; minutes: number } | null;
+  marks: DayMark[];
+  next: NextMark[];
+}
+
+export type DayState = "not_started" | "working" | "on_break" | "finished" | "none";
+
+export interface DayAction {
+  type: NextMark;
+  label: string;
+}
+
+export interface DayPlan {
+  state: DayState;
+  title: string;
+  detail: string | null;
+  primary: DayAction | null;
+  secondary: DayAction | null;
+  worked: number;
+  planned: number | null;
+}
+
+/** With this many minutes or fewer left, the exit is the probable next step. */
+const EXIT_IS_NEAR = 60;
+
+const OPENS: readonly NextMark[] = ["start", "break_end"];
+
+export function workedMinutes(marks: readonly DayMark[], now: Date): number {
+  let total = 0;
+  let openedAt: number | null = null;
+  for (const mark of marks) {
+    const at = Date.parse(mark.at);
+    if (OPENS.includes(mark.type)) openedAt = at;
+    else if (openedAt !== null) {
+      total += at - openedAt;
+      openedAt = null;
+    }
+  }
+  if (openedAt !== null) total += Math.max(0, now.getTime() - openedAt);
+  return Math.floor(total / 60_000);
+}
+
+export function durationLabel(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${String(rest)} min`;
+  return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
+}
+
+function clock(time: string): string {
+  return time.replace(/^0(\d)/, "$1");
+}
+
+function stateOf(marks: readonly DayMark[], next: readonly NextMark[]): DayState {
+  const last = marks.at(-1);
+  if (last === undefined) return next.includes("start") ? "not_started" : "none";
+  if (last.type === "break_start") return "on_break";
+  return last.type === "end" ? "finished" : "working";
+}
+
+function allowed(next: readonly NextMark[], action: DayAction | null): DayAction | null {
+  return action !== null && next.includes(action.type) ? action : null;
+}
+
+function workingActions(day: Day, worked: number): [DayAction, DayAction] {
+  const tookBreak = day.marks.some((mark) => mark.type === "break_start");
+  const remaining = day.schedule === null ? null : day.schedule.minutes - worked;
+  const pause: DayAction = { type: "break_start", label: tookBreak ? "Otra pausa" : "Salir a comer" };
+  const exit: DayAction = { type: "end", label: "Marcar salida" };
+  const lunchFirst = !tookBreak && (remaining === null || remaining > EXIT_IS_NEAR);
+  return lunchFirst ? [pause, exit] : [exit, pause];
+}
+
+function plannedDetail(schedule: Day["schedule"]): string | null {
+  if (schedule === null) return null;
+  const hours = durationLabel(schedule.minutes);
+  return schedule.start === null ? `Su jornada: ${hours}` : `Su jornada: ${hours} desde las ${clock(schedule.start)}`;
+}
+
+function describe(state: DayState, day: Day): Pick<DayPlan, "title" | "detail"> {
+  const last = day.marks.at(-1);
+  const first = day.marks.at(0);
+  switch (state) {
+    case "not_started":
+      return { title: "Listo para su entrada", detail: plannedDetail(day.schedule) };
+    case "working":
+      return { title: "Está trabajando", detail: last?.type === "break_end" ? `Regresó a las ${clock(last.time)}` : `Entró a las ${clock(last?.time ?? "")}` };
+    case "on_break":
+      return { title: "En la comida", detail: `Desde las ${clock(last?.time ?? "")}` };
+    case "finished":
+      return { title: "Jornada terminada", detail: `${clock(first?.time ?? "")} a ${clock(last?.time ?? "")}` };
+    case "none":
+      return { title: "Hoy no tiene marcas por hacer", detail: null };
+  }
+}
+
+function actions(state: DayState, day: Day, worked: number): [DayAction | null, DayAction | null] {
+  switch (state) {
+    case "not_started":
+      return [{ type: "start", label: "Marcar entrada" }, null];
+    case "working":
+      return workingActions(day, worked);
+    case "on_break":
+      return [{ type: "break_end", label: "Regresar de comer" }, { type: "end", label: "Terminar mi jornada" }];
+    case "finished":
+      return [null, { type: "start", label: "Regresé a trabajar" }];
+    case "none":
+      return [null, null];
+  }
+}
+
+/** The day as Inicio shows it: what is happening and the probable next step big, the other small (PWA logic). */
+export function dayPlan(day: Day, now: Date): DayPlan {
+  const state = stateOf(day.marks, day.next);
+  const worked = workedMinutes(day.marks, now);
+  const [primary, secondary] = actions(state, day, worked);
+  const big = allowed(day.next, primary);
+  const small = allowed(day.next, secondary);
+  // An ended day keeps its one way back small; any other day makes its only step the big one.
+  const promote = big === null && state !== "finished";
+  return {
+    state,
+    ...describe(state, day),
+    primary: promote ? small : big,
+    secondary: promote ? null : small,
+    worked,
+    planned: day.schedule?.minutes ?? null,
+  };
+}
+
+function localParts(at: Date, timezone: string): Record<string, string> {
+  const parts = new Intl.DateTimeFormat("es-MX", {
+    timeZone: timezone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(at);
+  return Object.fromEntries(parts.map((part) => [part.type, part.value]));
+}
+
+export function greeting(firstName: string, at: Date, timezone: string): string {
+  const hour = Number(localParts(at, timezone)["hour"]);
+  const salute = hour < 12 ? "Buenos días" : hour < 19 ? "Buenas tardes" : "Buenas noches";
+  return `${salute}, ${firstName}`;
+}
+
+export function longDate(at: Date, timezone: string): string {
+  const parts = localParts(at, timezone);
+  const weekday = parts["weekday"] ?? "";
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${parts["day"] ?? ""} de ${parts["month"] ?? ""}`;
+}
