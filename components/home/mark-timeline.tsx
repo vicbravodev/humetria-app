@@ -53,9 +53,10 @@ export function MarkTimeline({ rows }: { rows: readonly TimelineRow[] }) {
         return (
           <View key={`${row.type}-${String(index)}`} style={styles.row}>
             <View style={styles.rail}>
-              {index > 0 ? <View style={[styles.line, styles.lineTop, { backgroundColor: theme.separator }]} /> : null}
+              {/* The line stops short of each dot: it joins them, it never runs through a ring. */}
+              <View style={[styles.line, { backgroundColor: index > 0 ? theme.separator : "transparent" }]} />
               <Dot row={row} />
-              {index < rows.length - 1 ? <View style={[styles.line, styles.lineBottom, { backgroundColor: theme.separator }]} /> : null}
+              <View style={[styles.line, { backgroundColor: index < rows.length - 1 ? theme.separator : "transparent" }]} />
             </View>
             <Text style={[styles.time, { color: later ? theme.mutedForeground : theme.foreground, fontFamily: row.state === "done" ? fonts.semibold : fonts.regular }]}>{row.time ?? ""}</Text>
             <Text style={[styles.label, { color: later ? theme.mutedForeground : theme.foreground, fontFamily: row.state === "next" ? fonts.semibold : fonts.regular }]}>{row.label}</Text>
@@ -71,10 +72,8 @@ const styles = StyleSheet.create({
   box: { gap: 0 },
   title: { fontSize: 14, fontFamily: fonts.medium, marginBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", minHeight: 46, gap: 12 },
-  rail: { width: 14, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
-  line: { position: "absolute", width: 2, left: 6 },
-  lineTop: { top: 0, bottom: "50%" },
-  lineBottom: { top: "50%", bottom: 0 },
+  rail: { width: 14, alignSelf: "stretch", alignItems: "center", gap: 4 },
+  line: { flex: 1, width: 2 },
   dot: { width: 13, height: 13, borderRadius: 999 },
   ring: { borderWidth: 2.5, backgroundColor: "transparent" },
   dashed: { borderStyle: "dashed" },
