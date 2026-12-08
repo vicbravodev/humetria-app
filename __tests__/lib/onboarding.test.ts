@@ -101,14 +101,14 @@ describe("the receipt of the contract", () => {
     await expect(readSign(SESSION, SIGN, RENEWED)).resolves.toEqual({ kind: "read", title: "Contrato", text: "Texto" });
     expect(apiFetch).toHaveBeenCalledWith("/companies/alba/sign?kind=onboarding.contract&reference=c-1", { sessionToken: "s-1" });
 
-    jest.mocked(apiFetch).mockResolvedValueOnce({ document: null, signed: { acta: "HMT-2026-00418", signedAt: "2026-12-08T16:24:00Z" } });
-    await expect(readSign(SESSION, SIGN, RENEWED)).resolves.toEqual({ kind: "signed", acta: "HMT-2026-00418", signedAt: "2026-12-08T16:24:00Z" });
+    jest.mocked(apiFetch).mockResolvedValueOnce({ document: null, signed: { acta: "a-1", signedAt: "2026-12-08T16:24:00Z", folio: "ACT-2026-0418C2E1" } });
+    await expect(readSign(SESSION, SIGN, RENEWED)).resolves.toEqual({ kind: "signed", acta: "a-1", folio: "ACT-2026-0418C2E1", signedAt: "2026-12-08T16:24:00Z" });
   });
 
   it("signs with the phone's key, without a stroke, and returns the acta", async () => {
-    jest.mocked(apiFetch).mockResolvedValueOnce({ pending: "p-1", challenge: "Y2g", challengeExpiresAt: "" }).mockResolvedValueOnce({ acta: "HMT-2026-00418" });
+    jest.mocked(apiFetch).mockResolvedValueOnce({ pending: "p-1", challenge: "Y2g", challengeExpiresAt: "" }).mockResolvedValueOnce({ acta: "a-1", folio: "ACT-2026-0418C2E1" });
 
-    await expect(signDocument(SESSION, SIGN, null)).resolves.toEqual({ kind: "signed", acta: "HMT-2026-00418" });
+    await expect(signDocument(SESSION, SIGN, null)).resolves.toEqual({ kind: "signed", acta: "a-1", folio: "ACT-2026-0418C2E1" });
     expect(apiFetch).toHaveBeenNthCalledWith(1, "/companies/alba/sign/challenge", { method: "POST", sessionToken: "s-1", body: { ...SIGN, stroke: null } });
     expect(signWithPhone).toHaveBeenCalledWith("Confirme que es usted para firmar que recibió su contrato", "Y2g", "sign:");
     expect(apiFetch).toHaveBeenNthCalledWith(2, "/companies/alba/sign", { method: "POST", sessionToken: "s-1", body: { pending: "p-1", signature: "sig" } });
