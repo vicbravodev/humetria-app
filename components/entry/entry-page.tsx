@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GlassButton } from "../../lib/components/GlassButton";
@@ -23,7 +23,8 @@ export function EntryPage({ title, subtitle, onBack, footer, children }: EntryPa
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.page, { backgroundColor: Platform.OS === "android" ? theme.surface : theme.background }]}>
+    // The keyboard pushes the step up instead of covering it: «Continuar» stays in sight while the code is typed.
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={[styles.page, { backgroundColor: Platform.OS === "android" ? theme.surface : theme.background }]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]}>
         {onBack !== undefined ? (
           <View style={styles.top}>
@@ -42,7 +43,7 @@ export function EntryPage({ title, subtitle, onBack, footer, children }: EntryPa
         {children}
       </ScrollView>
       <EntryFooter>{footer}</EntryFooter>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

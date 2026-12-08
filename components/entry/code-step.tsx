@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from "react-native";
 
 import { Button } from "../../lib/components/Button";
 import { codeSlots, isCompleteInvitation } from "../../lib/invitation-code";
@@ -43,6 +43,10 @@ export function CodeStep({ value, loading, problem, onChange, onContinue, onBack
           accessibilityLabel="Código o enlace de invitación"
           autoCapitalize="characters"
           autoCorrect={false}
+          spellCheck={false}
+          autoComplete="off"
+          // Without the keyboard's suggestions: a code is not a word.
+          keyboardType={Platform.OS === "android" ? "visible-password" : "ascii-capable"}
           autoFocus
           editable={!loading}
           onChangeText={onChange}
