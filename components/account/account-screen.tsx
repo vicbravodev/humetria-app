@@ -9,7 +9,6 @@ import { useSession } from "../../hooks/use-session";
 import { removePhone, signOut } from "../../lib/account";
 import { APP_VERSION } from "../../lib/api";
 import { forgetDevice } from "../../lib/auth";
-import { CompanyTop } from "../home/company-top";
 import { Logo } from "../entry/brand";
 import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
@@ -89,7 +88,7 @@ export default function AccountScreen() {
   }
 
   return (
-    <Screen title="Su cuenta" top={<CompanyTop account={false} />}>
+    <Screen title="Cuenta">
       <ListGroup>
         <ListRow
           first
@@ -151,6 +150,6 @@ const styles = StyleSheet.create({
   actionText: { fontSize: 17, fontFamily: fonts.regular },
   actionSub: { fontSize: 14, fontFamily: fonts.regular },
   brand: { alignItems: "center", gap: 4, opacity: 0.8 },
-  version: { fontSize: 12, fontFamily: fonts.regular },
+  version: { fontSize: 13, fontFamily: fonts.regular },
   failure: { fontSize: 15, fontFamily: fonts.regular },
 });

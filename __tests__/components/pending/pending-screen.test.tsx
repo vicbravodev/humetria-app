@@ -60,11 +60,12 @@ beforeEach(() => {
 });
 
 describe("Pendientes", () => {
-  it("names the company at the top, with the account in glass", async () => {
+  it("leaves the company's logo to Hoy and Cuenta: the title alone on top", async () => {
     await renderPending();
 
-    expect(await screen.findByText("Constructora Acme")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cuenta" })).toBeTruthy();
+    expect(await screen.findByText("Pendientes")).toBeTruthy();
+    expect(screen.queryByText("Constructora Acme")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cuenta" })).toBeNull();
   });
 
   it("lists what the app does first, and what opens in the browser apart", async () => {
