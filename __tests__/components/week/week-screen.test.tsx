@@ -19,7 +19,13 @@ jest.mock("expo-secure-store", () => ({
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("../../../lib/home", () => ({
   fetchHome: jest.fn(() =>
-    Promise.resolve({ now: "2026-12-07T15:00:00Z", company: { name: "Alba del Bajío" }, person: { firstName: "Ximena", fullName: "Ximena Chávez" }, day: null, sections: [] }),
+    Promise.resolve({
+      now: "2026-12-07T15:00:00Z",
+      company: { name: "Alba del Bajío", initials: "AB", logo: null, logoDark: null, colors: null },
+      person: { firstName: "Ximena", fullName: "Ximena Chávez" },
+      day: null,
+      sections: [{ key: "vacations", label: "Mis vacaciones", description: "Tiene 12 días disponibles", pending: 0, externalUrl: null }],
+    }),
   ),
 }));
 jest.mock("../../../lib/week", () => ({
@@ -74,23 +80,41 @@ beforeEach(() => {
 });
 
 describe("Mi semana", () => {
-  it("names the company at the top, with the account in glass", async () => {
+  it("leaves the company's logo to Hoy and Cuenta: the title alone on top", async () => {
     await renderWeek();
 
-    expect(await screen.findByText("Alba del Bajío")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Cuenta" })).toBeTruthy();
+    expect(await screen.findByText("Semana")).toBeTruthy();
+    expect(screen.queryByText("Alba del Bajío")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cuenta" })).toBeNull();
   });
 
-  it("shows the last week that ended, its days and its total", async () => {
+  it("shows the last week that ended with its total big, against what was agreed, and its state beside it", async () => {
     await renderWeek();
 
     expect(await screen.findByText("30 nov a 6 dic")).toBeTruthy();
     expect(fetchWeek).toHaveBeenCalledWith("alba", "s-1", null);
+    expect(screen.getByText("15:48")).toBeTruthy();
+    expect(screen.getByText("de 24 h en la semana")).toBeTruthy();
     expect(screen.getByText("Sin confirmar")).toBeTruthy();
-    expect(screen.getByText("15 h 48 min")).toBeTruthy();
-    expect(screen.getByText("9:14 a 18:00")).toBeTruthy();
-    expect(screen.getByText("7 h 46 min")).toBeTruthy();
-    expect(screen.getByText("Descanso")).toBeTruthy();
+  });
+
+  it("draws each day as bars on one axis of hours, with its hours at the end", async () => {
+    await renderWeek();
+
+    expect(await screen.findByText("8:02")).toBeTruthy();
+    expect(screen.getByText("7:46")).toBeTruthy();
+    expect(screen.getByLabelText("mar 1, 9:14 a 18:00")).toBeTruthy();
+    expect(screen.getByLabelText("sáb 5, Descanso")).toBeTruthy();
+    expect(screen.getByText("9")).toBeTruthy();
+    expect(screen.getByText("19")).toBeTruthy();
+  });
+
+  it("opens vacations from the week, with the days left", async () => {
+    await renderWeek();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Mis vacaciones" }));
+
+    expect(router.push).toHaveBeenCalledWith("/vacations");
   });
 
   it("goes to the week before, and back to the next", async () => {
@@ -136,7 +160,7 @@ describe("Mi semana", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Confirmar mi semana" }));
 
     expect(await screen.findByText("Su semana cambió mientras la leía. Revísela de nuevo antes de confirmar.")).toBeTruthy();
-    expect(screen.getByText("16 h")).toBeTruthy();
+    expect(screen.getByText("16:00")).toBeTruthy();
   });
 
   it("says so when the person cancels the finger or the face", async () => {
@@ -176,7 +200,8 @@ describe("Mi semana", () => {
 
     expect(await screen.findByText("Sus correcciones")).toBeTruthy();
     expect(screen.getByText("Entrada del mar 1: 9:14 → 9:00")).toBeTruthy();
-    expect(screen.getAllByText("Pendiente")).toHaveLength(2);
+    expect(screen.getByText("Pendiente")).toBeTruthy();
+    expect(screen.getByText("corrección pedida")).toBeTruthy();
     expect(screen.getByText("Salida del lun 30: 18:30")).toBeTruthy();
     expect(screen.getByText("Rechazada")).toBeTruthy();
     expect(screen.getByText("El acceso marca 18:02.")).toBeTruthy();

@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { CompanyTop } from "../home/company-top";
+import { useHome } from "../../hooks/use-home";
 import { useSession } from "../../hooks/use-session";
 import { useWeek } from "../../hooks/use-week";
 import { Badge, type BadgeTone } from "../../lib/components/Badge";
@@ -16,13 +16,14 @@ import { Screen } from "../../lib/components/Screen";
 import { durationLabel } from "../../lib/day";
 import { errorMessage } from "../../lib/error-messages";
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
-import { answerWeek, dayLine, rangeLabel, type Week } from "../../lib/week";
-import { answeredLine, BLOCKED, REQUEST_STATUS, requestLine, shortDay, WEEK_REFUSALS, WEEK_STATUS } from "../../lib/week-words";
+import { answerWeek, rangeLabel, type Week } from "../../lib/week";
+import { weekPlanned } from "../../lib/week-bars";
+import { WeekBars } from "./week-bars";
+import { answeredLine, BLOCKED, REQUEST_STATUS, requestLine, WEEK_REFUSALS, WEEK_STATUS } from "../../lib/week-words";
 import type { WorkerSession } from "../../types/worker";
 
 function Nav({ week, onGo }: { week: Week; onGo: (start: string) => void }) {
   const theme = useTheme();
-  const total = durationLabel(week.summary.ordinaryMinutes + week.summary.overtimeMinutes);
   return (
     <View style={styles.nav}>
       <GlassButton label="Semana anterior" onPress={() => {
@@ -30,10 +31,7 @@ function Nav({ week, onGo }: { week: Week; onGo: (start: string) => void }) {
       }}>
         <Icon name={ICONS.back} color={theme.foreground} />
       </GlassButton>
-      <View style={styles.navText}>
-        <Text style={[styles.range, { color: theme.foreground }]}>{rangeLabel(week.week)}</Text>
-        <Text style={[styles.total, { color: theme.mutedForeground }]}>{total}</Text>
-      </View>
+      <Text style={[styles.range, { color: theme.foreground }]}>{rangeLabel(week.week)}</Text>
       {week.next !== null ? (
         <GlassButton label="Semana siguiente" onPress={() => {
           if (week.next !== null) onGo(week.next);
@@ -45,32 +43,40 @@ function Nav({ week, onGo }: { week: Week; onGo: (start: string) => void }) {
   );
 }
 
-function Days({ week }: { week: Week }) {
+function Total({ week }: { week: Week }) {
   const theme = useTheme();
-  const asked = new Set(week.requests.filter((request) => request.status === "pending").map((request) => request.day));
+  const status = WEEK_STATUS[week.status];
+  const worked = week.summary.ordinaryMinutes + week.summary.overtimeMinutes;
+  const planned = weekPlanned(week.days);
+  const tone = { warning: theme.warningForeground, danger: theme.danger, success: theme.primary, muted: theme.mutedForeground }[status.tone];
+  return (
+    <View style={styles.total}>
+      <View>
+        <Text style={[styles.totalHours, { color: theme.foreground }]}>{`${String(Math.floor(worked / 60))}:${String(worked % 60).padStart(2, "0")}`}</Text>
+        {planned > 0 ? <Text style={[styles.totalOf, { color: theme.mutedForeground }]}>{`de ${durationLabel(planned)} en la semana`}</Text> : null}
+      </View>
+      <Text style={[styles.status, { color: tone }]}>{status.label}</Text>
+    </View>
+  );
+}
+
+function Vacations() {
+  const theme = useTheme();
+  const session = useSession((state) => state.session);
+  const { data } = useHome(session);
+  const section = data?.sections.find((item) => item.key === "vacations");
+  if (section === undefined) return null;
   return (
     <ListGroup>
-      {week.days.map((day, index) => {
-        const line = dayLine(day);
-        const hours = day.workedMinutes > 0 ? durationLabel(day.workedMinutes) : "";
-        return (
-          <ListRow
-            key={day.date}
-            first={index === 0}
-            title={shortDay(day.date)}
-            subtitle={line}
-            accessibilityLabel={`${shortDay(day.date)}, ${line}`}
-            trailing={
-              <View style={styles.trailing}>
-                {asked.has(day.date) ? <Badge label="Pendiente" tone="warning" /> : <Text style={[styles.hours, { color: theme.mutedForeground }]}>{hours}</Text>}
-              </View>
-            }
-            onPress={() => {
-              router.push({ pathname: "/correction", params: { start: week.week.start, date: day.date } });
-            }}
-          />
-        );
-      })}
+      <ListRow
+        first
+        title={section.label}
+        subtitle={section.description}
+        trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
+        onPress={() => {
+          router.push("/vacations");
+        }}
+      />
     </ListGroup>
   );
 }
@@ -103,7 +109,7 @@ function WeekView({ session, week, onGo }: { session: WorkerSession; week: Week;
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const status = WEEK_STATUS[week.status];
+  const asked = new Set(week.requests.filter((request) => request.status === "pending").map((request) => request.day));
   const blocked = week.status === "pending" && week.blocked !== null ? BLOCKED[week.blocked] : undefined;
   const answered = answeredLine(week);
 
@@ -124,11 +130,11 @@ function WeekView({ session, week, onGo }: { session: WorkerSession; week: Week;
   }
 
   return (
-    <Screen title="Su semana" top={<CompanyTop />}>
-      <View style={styles.badge}><Badge label={status.label} tone={status.tone} /></View>
+    <Screen title="Semana">
       <Nav week={week} onGo={onGo} />
+      <Total week={week} />
       {notice !== null ? <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
-      <Days week={week} />
+      <WeekBars week={week} asked={asked} />
       <Text style={[styles.hint, { color: theme.mutedForeground }]}>Toque un día para corregirlo.</Text>
       {blocked !== undefined ? <Text style={[styles.hint, { color: theme.foreground }]}>{blocked}</Text> : null}
       {answered !== null ? <Text style={[styles.hint, { color: theme.mutedForeground }]}>{answered}</Text> : null}
@@ -137,6 +143,7 @@ function WeekView({ session, week, onGo }: { session: WorkerSession; week: Week;
         router.push({ pathname: "/dispute", params: { start: week.week.start } });
       }} /> : null}
       <Requests week={week} />
+      <Vacations />
     </Screen>
   );
 }
@@ -152,14 +159,13 @@ export default function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
-  badge: { flexDirection: "row", marginTop: -8 },
   nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   navButton: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
-  navText: { alignItems: "center" },
   range: { fontSize: 17, fontFamily: fonts.semibold },
-  total: { fontSize: 14, fontFamily: fonts.regular },
-  trailing: { flexDirection: "row", alignItems: "center", gap: 6 },
-  hours: { fontSize: 15, fontFamily: fonts.regular },
+  total: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 },
+  totalHours: { fontSize: 48, lineHeight: 54, fontFamily: fonts.semibold, letterSpacing: -1, fontVariant: ["tabular-nums"] },
+  totalOf: { fontSize: 15, fontFamily: fonts.regular },
+  status: { fontSize: 15, fontFamily: fonts.semibold, paddingBottom: 4 },
   hint: { fontSize: 14, fontFamily: fonts.regular, textAlign: "center" },
   notice: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
 });
