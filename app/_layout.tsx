@@ -4,6 +4,9 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 
 import { useSession } from "../hooks/use-session";
+import { defineOfflineDelivery } from "../lib/offline/background";
+
+defineOfflineDelivery();
 
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient());

@@ -4,12 +4,14 @@ import { AppState, type AppStateStatus } from "react-native";
 
 import { discardMark, offlineFor, syncOffline, useOffline, useOfflineSync } from "../../hooks/use-offline";
 import { QUEUE_SCHEMA, type QueuedMark } from "../../lib/offline/queue";
+import { keepDeliveryScheduled } from "../../lib/offline/background";
 import { deliverQueue, fetchTickets } from "../../lib/offline/remote";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
 jest.mock("../../lib/offline/remote", () => ({ fetchTickets: jest.fn(), deliverQueue: jest.fn() }));
+jest.mock("../../lib/offline/background", () => ({ keepDeliveryScheduled: jest.fn(() => Promise.resolve()) }));
 
 const SESSION = { slug: "alba", name: "Ximena", token: "s-1" };
 
@@ -47,6 +49,17 @@ describe("syncOffline", () => {
     expect(deliverQueue).toHaveBeenCalledWith(expect.anything(), "alba", expect.any(Function));
     expect(useOffline.getState()).toMatchObject({ slug: "alba", tickets: 1 });
     expect(useOffline.getState().marks.map((queued) => queued.seq)).toEqual([1]);
+  });
+
+  it("keeps the system waking the app while a mark waits, and stops it once none does", async () => {
+    await offlineFor("alba").commitMark(mark(1), []);
+    await syncOffline(SESSION);
+    expect(keepDeliveryScheduled).toHaveBeenLastCalledWith(true);
+
+    await offlineFor("alba").discard(1);
+    await offlineFor("alba").commitMark(mark(2, "kept"), []);
+    await syncOffline(SESSION);
+    expect(keepDeliveryScheduled).toHaveBeenLastCalledWith(false);
   });
 
   it("still delivers when the tickets cannot be asked for", async () => {

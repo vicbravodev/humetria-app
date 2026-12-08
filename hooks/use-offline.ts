@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";
 
+import { keepDeliveryScheduled } from "../lib/offline/background";
 import { asyncStore } from "../lib/offline/async-store";
 import { offlineStore, type OfflineStore } from "../lib/offline/offline-store";
 import { forPerson, type QueuedMark } from "../lib/offline/queue";
@@ -28,6 +29,7 @@ export async function refreshOffline(slug: string): Promise<void> {
   const store = offlineFor(slug);
   const context = await store.context();
   const marks = await store.marks();
+  void keepDeliveryScheduled(marks.some((mark) => mark.state === "queued"));
   useOffline.setState({ slug, context, tickets: (await store.tickets()).length, marks: context === null ? marks : forPerson(marks, context.employeeId) });
 }
 
