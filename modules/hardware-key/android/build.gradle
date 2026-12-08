@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'mx.humetria'
+version = '1.0.0'
+
+android {
+  namespace "mx.humetria.hardwarekey"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // The same as expo-local-authentication, already in the app.
+  implementation "androidx.biometric:biometric:1.2.0-alpha04"
+}
