@@ -1,0 +1,80 @@
+import { AndroidImportance, dismissNotificationAsync, scheduleNotificationAsync, setNotificationChannelAsync } from "expo-notifications";
+import { Platform } from "react-native";
+
+import DayActivity from "../widgets/day-activity";
+import DayWidget from "../widgets/day-widget";
+import { type Day, dayPlan, type DayState } from "./day";
+
+/*
+ * The day seen without opening the app: the widget, the Live Activity on the locked screen (iOS) and the ongoing notification
+ * (Android). They say the state and the next step, never the hours worked, which the app shows only after the face or the finger.
+ */
+
+export interface DayGlance {
+  state: DayState;
+  title: string;
+  detail: string;
+  next: string | null;
+  url: string;
+}
+
+export const DAY_ONGOING_ID = "day-ongoing";
+
+/** What a glance says of the day, and the step a tap opens. */
+export function dayGlance(day: Day | null, now: Date): DayGlance {
+  if (day === null) return { state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: null, url: "humetria://" };
+  const plan = dayPlan(day, now);
+  return {
+    state: plan.state,
+    title: plan.title,
+    detail: plan.detail ?? "",
+    next: plan.primary?.label ?? null,
+    url: plan.primary === null ? "humetria://" : `humetria://mark?type=${plan.primary.type}`,
+  };
+}
+
+function isOpen(glance: DayGlance): boolean {
+  return glance.state === "working" || glance.state === "on_break";
+}
+
+async function syncActivity(glance: DayGlance): Promise<void> {
+  const current = DayActivity.getInstances();
+  if (!isOpen(glance)) {
+    await Promise.all(current.map((activity) => activity.end("default")));
+    return;
+  }
+  const [first] = current;
+  if (first === undefined) DayActivity.start(glance, glance.url);
+  else await first.update(glance);
+}
+
+async function syncOngoing(glance: DayGlance): Promise<void> {
+  if (!isOpen(glance)) {
+    await dismissNotificationAsync(DAY_ONGOING_ID);
+    return;
+  }
+  await setNotificationChannelAsync("day", { name: "Mi día", importance: AndroidImportance.LOW });
+  await scheduleNotificationAsync({
+    identifier: DAY_ONGOING_ID,
+    content: { title: glance.title, body: glance.next === null ? glance.detail : `${glance.detail} · Siguiente: ${glance.next}`, sticky: true, autoDismiss: false, data: { url: glance.url } },
+    trigger: { channelId: "day" },
+  });
+}
+
+async function attempt(step: () => Promise<void>): Promise<void> {
+  try {
+    await step();
+  } catch {
+    // Expo Go, an iPhone without Live Activities, a phone that turned notifications off: the app still shows the day.
+  }
+}
+
+/** Puts the day on every glance of this phone; one that is not available never fails the screen. */
+export async function syncGlances(glance: DayGlance): Promise<void> {
+  await attempt(() => {
+    DayWidget.show(glance);
+    return Promise.resolve();
+  });
+  if (Platform.OS === "ios") await attempt(() => syncActivity(glance));
+  if (Platform.OS === "android") await attempt(() => syncOngoing(glance));
+}

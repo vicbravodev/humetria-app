@@ -3,6 +3,7 @@ import { router } from "expo-router";
 
 import { useHome } from "../../hooks/use-home";
 import { syncExitReminder } from "../../lib/exit-reminder";
+import { dayGlance, syncGlances } from "../../lib/glance";
 import { useSession } from "../../hooks/use-session";
 import { FlashBanner } from "../../lib/components/FlashBanner";
 import { ICONS, Icon, type IconName } from "../../lib/components/Icon";
@@ -57,7 +58,10 @@ export default function HomeScreen() {
   const { data, error, refetch } = useHome(session);
 
   useEffect(() => {
-    if (data !== undefined) void syncExitReminder(data.day, new Date(data.now));
+    if (data === undefined) return;
+    const now = new Date(data.now);
+    void syncExitReminder(data.day, now);
+    void syncGlances(dayGlance(data.day, now));
   }, [data]);
 
   if (data === undefined) {

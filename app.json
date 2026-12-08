@@ -12,7 +12,10 @@
       "bundleIdentifier": "mx.humetria.app",
       "associatedDomains": [
         "applinks:humetria.com.mx"
-      ]
+      ],
+      "infoPlist": {
+        "NSSupportsLiveActivities": true
+      }
     },
     "android": {
       "package": "mx.humetria.app",
@@ -90,6 +93,26 @@
             "./assets/fonts/Figtree-Regular.ttf",
             "./assets/fonts/Figtree-Medium.ttf",
             "./assets/fonts/Figtree-SemiBold.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "DayWidget",
+              "displayName": "Mi día",
+              "description": "Su jornada y el siguiente paso.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              },
+              "android": null
+            }
           ]
         }
       ]

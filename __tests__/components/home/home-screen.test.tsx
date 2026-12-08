@@ -8,6 +8,7 @@ import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { forgetDevice } from "../../../lib/auth";
 import { syncExitReminder } from "../../../lib/exit-reminder";
+import { syncGlances } from "../../../lib/glance";
 import { useFlash } from "../../../lib/flash";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -26,6 +27,12 @@ jest.mock("../../../lib/api", () => ({
 }));
 jest.mock("../../../lib/auth");
 jest.mock("../../../lib/exit-reminder", () => ({ syncExitReminder: jest.fn(() => Promise.resolve()) }));
+jest.mock("../../../lib/glance", () => ({
+  ...jest.requireActual<typeof import("../../../lib/glance")>("../../../lib/glance"),
+  syncGlances: jest.fn(() => Promise.resolve()),
+}));
+jest.mock("../../../widgets/day-widget", () => ({ __esModule: true, default: { show: jest.fn() } }));
+jest.mock("../../../widgets/day-activity", () => ({ __esModule: true, default: { start: jest.fn(), getInstances: jest.fn(() => []) } }));
 
 const mockedFetch = jest.mocked(apiFetch);
 const NOW = Date.parse("2026-12-07T18:12:00Z");
@@ -90,6 +97,13 @@ describe("Inicio", () => {
 
     await screen.findByText("Está trabajando");
     expect(syncExitReminder).toHaveBeenCalledWith(day([start], ["break_start", "end"]), new Date("2026-12-07T18:12:00Z"));
+  });
+
+  it("puts the day on the widget and the locked screen", async () => {
+    await renderHome();
+
+    await screen.findByText("Está trabajando");
+    expect(syncGlances).toHaveBeenCalledWith({ state: "working", title: "Está trabajando", detail: "Entró a las 9:02", next: "Salir a comer", url: "humetria://mark?type=break_start" });
   });
 
   it("keeps the other step small and just as reachable", async () => {
