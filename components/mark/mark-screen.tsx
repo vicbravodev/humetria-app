@@ -62,6 +62,7 @@ function Flow({ session, type, punch, confirmation }: FlowProps) {
     return (
       <DoneStep
         result={phase.result}
+        qrRead={punch.qrTypes.includes(type) && punch.mode !== "remote"}
         center={punch.center}
         position={phase.position}
         zones={punch.zones}

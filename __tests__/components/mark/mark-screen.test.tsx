@@ -53,6 +53,10 @@ jest.mock("../../../lib/api", () => ({
   apiFetch: jest.fn(),
 }));
 jest.mock("../../../lib/mark-flow");
+jest.mock("expo-local-authentication", () => ({
+  ...jest.requireActual<object>("expo-local-authentication"),
+  supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
+}));
 jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
 
 const POSITION = { latitude: 20.59, longitude: -100.39, accuracy: 12 };
@@ -143,7 +147,7 @@ describe("Marcar", () => {
     await expectMarked("CODE1", POSITION);
     expect(screen.getByText("9:02")).toBeTruthy();
     expect(screen.getByText("Lunes 7 de diciembre")).toBeTruthy();
-    expect(screen.getByText("Con QR y ubicación")).toBeTruthy();
+    expect(screen.getByText("QR del centro")).toBeTruthy();
     expect(screen.getByText("Siguiente: salir a comer o marcar su salida")).toBeTruthy();
     expect(notificationAsync).toHaveBeenCalledWith("success");
   });
@@ -239,7 +243,7 @@ describe("Marcar", () => {
 
     expect(await screen.findByRole("image", { name: "Mapa: marcó dentro de la zona de Oficinas Querétaro" })).toBeTruthy();
     expect(screen.getByText("Dentro de la zona")).toBeTruthy();
-    expect(screen.getByText("A 18 m del centro de la zona")).toBeTruthy();
+    expect(screen.getByText("Oficinas Querétaro, a 18 m del centro de la zona.")).toBeTruthy();
   });
 
   it("says on the map when the mark was taken outside the zone", async () => {
@@ -288,6 +292,34 @@ describe("Marcar", () => {
     await fireEvent.press(await screen.findByRole("link", { name: "pida una corrección" }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/correction", params: { start: "2026-12-07", date: "2026-12-07" } });
+  });
+
+  it("says with what the mark was proved, in chips: the center's QR, the face and the location", async () => {
+    serve({ ...PUNCH, zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+    await fireEvent.press(await screen.findByText("Cámara"));
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(screen.getByText("QR del centro")).toBeTruthy();
+    expect(await screen.findByText("Face ID")).toBeTruthy();
+    expect(screen.getByText("Ubicación")).toBeTruthy();
+  });
+
+  it("has no QR chip where the mark did not read it, nor a location chip without a position", async () => {
+    serve({ ...PUNCH, qrTypes: [], mode: "remote" }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(screen.queryByText("QR del centro")).toBeNull();
+    expect(screen.queryByText("Ubicación")).toBeNull();
+  });
+
+  it("closes from the bar on top, as the system's own sheets", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Listo" })).toHaveLength(1);
   });
 
   it("opens the week from the mark just taken", async () => {
