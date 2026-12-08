@@ -81,9 +81,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Permite que Humetría tome su ubicación solo en el momento en que usted marca su asistencia.",
+          "locationWhenInUsePermission": "Permite que Humetría tome su ubicación en el momento en que usted marca su asistencia.",
+          "locationAlwaysAndWhenInUsePermission": "Solo si usted activa «Recordarme marcar al llegar»: Humetría le avisa al llegar a su centro. Su ubicación no sale del teléfono por esto.",
           "isIosBackgroundLocationEnabled": false,
-          "isAndroidBackgroundLocationEnabled": false
+          "isAndroidBackgroundLocationEnabled": true
         }
       ],
       [

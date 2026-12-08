@@ -10,20 +10,21 @@ describe("app.json", () => {
 });
 
 describe("the location", () => {
-  it("is asked only while marking, in «usted», and never in the background", () => {
+  // Victor, 2026-12-08: «siempre» only for the reminder on arrival, and only when the person turns it on in Cuenta.
+  it("is asked while marking, and always only for the reminder on arrival the person turns on, in «usted»", () => {
     expect(appConfig.expo.plugins).toContainEqual([
       "expo-location",
       {
-        locationWhenInUsePermission:
-          "Permite que Humetría tome su ubicación solo en el momento en que usted marca su asistencia.",
+        locationWhenInUsePermission: "Permite que Humetría tome su ubicación en el momento en que usted marca su asistencia.",
+        locationAlwaysAndWhenInUsePermission:
+          "Solo si usted activa «Recordarme marcar al llegar»: Humetría le avisa al llegar a su centro. Su ubicación no sale del teléfono por esto.",
         isIosBackgroundLocationEnabled: false,
-        isAndroidBackgroundLocationEnabled: false,
+        isAndroidBackgroundLocationEnabled: true,
       },
     ]);
     expect(appConfig.expo.android.permissions).toEqual(
       expect.arrayContaining(["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]),
     );
-    expect(appConfig.expo.android.permissions).not.toContain("android.permission.ACCESS_BACKGROUND_LOCATION");
   });
 
   it("asks for no microphone: the camera only reads the center's code", () => {
