@@ -79,7 +79,8 @@
       "/node_modules/",
       "<rootDir>/__tests__/support/",
       "<rootDir>/__tests__/fixtures/"
-    ]
+    ],
+    "globalSetup": "./jest.global-setup.ts"
   },
   "private": true
 }
