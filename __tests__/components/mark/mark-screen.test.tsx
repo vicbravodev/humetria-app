@@ -200,6 +200,34 @@ describe("Marcar", () => {
     await expectMarked(null, null);
   });
 
+  // Victor, 2026-12-08: the Live Activity still said «Salir a comer» after the break began; its old link asked for the break
+  // again, the face confirmed it and the server refused it. A mark that is not the day's next step is never attempted.
+  it("marks nothing when the link asks for a step that is no longer next, and goes back to Hoy saying so", async () => {
+    serve({ ...PUNCH, qrTypes: [], next: ["break_end", "end"] }, home([start, { type: "break_start", time: "12:49", at: "2026-12-07T18:49:00Z" }], ["break_end", "end"]));
+    await renderMark("break_start");
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+    expect(takeMark).not.toHaveBeenCalled();
+    expect(useFlash.getState().message).toEqual({ title: "Ese paso ya no toca.", body: "En Hoy está el siguiente." });
+  });
+
+  it("refreshes Inicio as soon as the mark is taken, so the widget and the Live Activity already say the next step", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    jest.mocked(useLocalSearchParams).mockReturnValue({ type: "start" });
+    client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await render(
+      <QueryClientProvider client={client}>
+        <MarkScreen />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["home"] });
+  });
+
   it("refreshes Inicio and goes back to it when the person is done", async () => {
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     await renderMark("start");

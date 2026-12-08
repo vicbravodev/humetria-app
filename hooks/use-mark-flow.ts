@@ -43,6 +43,8 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
       const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position: locating });
       const position = await locating;
       if (result.ok) {
+        // Inicio reloads at once: it puts the next step on the widget and the Live Activity even if the person never taps Listo.
+        void queryClient.invalidateQueries({ queryKey: ["home"] });
         void notificationAsync(NotificationFeedbackType.Success);
         setPhase({ kind: "done", result, position });
         return;
