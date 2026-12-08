@@ -1,5 +1,5 @@
 <!-- The arch of Humetría's symbol in the accent color, for the widget's badge. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
   android:width="18dp" android:height="18dp" android:viewportWidth="64" android:viewportHeight="56">
-  <path android:pathData="M10,49V33A22,22 0,0 1,54 33V49" android:strokeColor="@color/humetria_widget_primary" android:strokeWidth="8" android:strokeLineCap="round" android:fillColor="#00000000" />
+  <path android:pathData="M10,49V33A22,22 0,0 1,54 33V49" android:strokeColor="@color/humetria_widget_on_primary" android:strokeWidth="8" android:strokeLineCap="round" android:fillColor="#00000000" />
 </vector>

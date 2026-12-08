@@ -1,3 +1,3 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-  <solid android:color="@color/humetria_widget_soft" />
+  <solid android:color="@color/humetria_widget_primary" />
 </shape>
