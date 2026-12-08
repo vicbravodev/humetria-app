@@ -1,6 +1,7 @@
 import { NativeTabs } from "expo-router/native-tabs";
 
 import { useHome } from "../../../hooks/use-home";
+import { useOfflineSync } from "../../../hooks/use-offline";
 import { useSession } from "../../../hooks/use-session";
 import { pendingTotal } from "../../../lib/pending";
 import { useTheme } from "../../../lib/tokens";
@@ -10,6 +11,7 @@ export default function TabsLayout() {
   const theme = useTheme();
   const session = useSession((state) => state.session);
   const { data } = useHome(session);
+  useOfflineSync(session);
   const pending = data === undefined ? 0 : pendingTotal(data.sections);
 
   return (

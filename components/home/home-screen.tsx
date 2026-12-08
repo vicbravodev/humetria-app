@@ -5,6 +5,7 @@ import { useSession } from "../../hooks/use-session";
 import { FlashBanner } from "../../lib/components/FlashBanner";
 import { ICONS, Icon, type IconName } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
+import { ApiError } from "../../lib/api";
 import { LoadState } from "../../lib/components/LoadState";
 import { Screen } from "../../lib/components/Screen";
 import { Tile } from "../../lib/components/Tile";
@@ -12,6 +13,8 @@ import { dayPlan, greeting, longDate } from "../../lib/day";
 import { useTheme } from "../../lib/tokens";
 import type { HomeSection } from "../../types/worker";
 import { DayCard } from "./day-card";
+import { OfflineHome } from "./offline-home";
+import { OfflineQueue } from "./offline-queue";
 
 /** The sections Inicio opens in the app, with their screen and icon. */
 const OPENS: Partial<Record<string, { route: "/vacations" | "/onboarding"; icon: IconName }>> = {
@@ -51,7 +54,10 @@ export default function HomeScreen() {
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useHome(session);
 
-  if (data === undefined) return <LoadState error={error} onRetry={() => void refetch()} />;
+  if (data === undefined) {
+    if (error instanceof ApiError && error.code === "network_error") return <OfflineHome />;
+    return <LoadState error={error} onRetry={() => void refetch()} />;
+  }
 
   const now = new Date(data.now);
   const timezone = data.day?.timezone ?? "America/Mexico_City";
@@ -61,6 +67,7 @@ export default function HomeScreen() {
     <Screen title={greeting(data.person.firstName, now, timezone)} subtitle={`${longDate(now, timezone)} · ${place}`}>
       <FlashBanner />
       {data.day !== null ? <DayCard plan={dayPlan(data.day, now)} /> : null}
+      <OfflineQueue />
       <Waiting sections={data.sections} />
     </Screen>
   );
