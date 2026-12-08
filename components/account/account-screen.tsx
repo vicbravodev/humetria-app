@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -13,6 +14,7 @@ import { Logo } from "../entry/brand";
 import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
+import { Tile } from "../../lib/components/Tile";
 import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
 import { initials } from "../../lib/initials";
@@ -104,7 +106,26 @@ export default function AccountScreen() {
         <ArrivalSwitch session={current} />
       </ListGroup>
       <ListGroup>
-        <AppearanceRow first />
+        <ListRow
+          first
+          title="Mis avisos"
+          subtitle="También por WhatsApp"
+          leading={<Tile icon={ICONS.bell} />}
+          trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
+          onPress={() => {
+            router.push("/notices");
+          }}
+        />
+        <ListRow
+          title="Mis firmas"
+          subtitle="Actas, marcas y correcciones"
+          leading={<Tile icon={ICONS.signature} />}
+          trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
+          onPress={() => {
+            router.push("/signatures");
+          }}
+        />
+        <AppearanceRow />
       </ListGroup>
       <ListGroup title="Este teléfono">
         <Action first title="Salir" subtitle="Su llave sigue en este teléfono" icon={ICONS.exit} onPress={() => void leave()} />
