@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import DayActivity from "../widgets/day-activity";
 import DayWidget from "../widgets/day-widget";
 import { type Day, dayPlan, type DayState } from "./day";
+import { syncQuickActions } from "./quick-actions";
 
 /*
  * The day seen without opening the app: the widget, the Live Activity on the locked screen (iOS) and the ongoing notification
@@ -75,6 +76,7 @@ export async function syncGlances(glance: DayGlance): Promise<void> {
     DayWidget.show(glance);
     return Promise.resolve();
   });
+  await syncQuickActions(glance);
   if (Platform.OS === "ios") await attempt(() => syncActivity(glance));
   if (Platform.OS === "android") await attempt(() => syncOngoing(glance));
 }

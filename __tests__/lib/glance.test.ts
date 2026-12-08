@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 
 import type { Day, DayMark } from "../../lib/day";
 import { DAY_ONGOING_ID, dayGlance, syncGlances } from "../../lib/glance";
+import { syncQuickActions } from "../../lib/quick-actions";
 import DayActivity from "../../widgets/day-activity";
 import DayWidget from "../../widgets/day-widget";
 
@@ -12,6 +13,7 @@ jest.mock("expo-notifications", () => ({
   dismissNotificationAsync: jest.fn(() => Promise.resolve()),
   setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
 }));
+jest.mock("../../lib/quick-actions", () => ({ syncQuickActions: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../widgets/day-widget", () => ({ __esModule: true, default: { show: jest.fn() } }));
 jest.mock("../../widgets/day-activity", () => ({ __esModule: true, default: { start: jest.fn(), getInstances: jest.fn(() => []) } }));
 
@@ -46,12 +48,13 @@ describe("syncGlances", () => {
     jest.clearAllMocks();
   });
 
-  it("puts the day on the widget", async () => {
+  it("puts the day on the widget and its next step on the icon", async () => {
     const glance = dayGlance(day([START], ["break_start", "end"]), NOW);
 
     await syncGlances(glance);
 
     expect(DayWidget.show).toHaveBeenCalledWith(glance);
+    expect(syncQuickActions).toHaveBeenCalledWith(glance);
   });
 
   it("starts the Live Activity when the day opens, and updates it after", async () => {
