@@ -44,6 +44,16 @@ describe("the location", () => {
       },
     ]);
   });
+
+  it("never lets the photo picker block the camera: with `false` it strips CAMERA from Android and the text from iOS", () => {
+    const picker = appConfig.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-image-picker");
+    expect(picker).toEqual([
+      "expo-image-picker",
+      expect.objectContaining({
+        cameraPermission: "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo.",
+      }),
+    ]);
+  });
 });
 
 describe("the invitation's links", () => {

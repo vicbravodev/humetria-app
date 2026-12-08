@@ -121,7 +121,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Permite que Humetría use la foto que usted elija para entregar un documento de su expediente.",
-          "cameraPermission": false,
+          "cameraPermission": "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo.",
           "microphonePermission": false
         }
       ]
