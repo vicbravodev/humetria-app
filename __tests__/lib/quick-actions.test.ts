@@ -17,7 +17,7 @@ describe("quickActionsFor", () => {
   });
 
   it("offers no mark when the day has no step", () => {
-    expect(quickActionsFor({ ...WORKING, state: "finished", next: null, url: "humetria://" }).map((action) => action.id)).toEqual(["week", "vacations"]);
+    expect(quickActionsFor({ ...WORKING, state: "finished", next: "", url: "humetria://" }).map((action) => action.id)).toEqual(["week", "vacations"]);
   });
 });
 

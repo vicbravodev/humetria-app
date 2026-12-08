@@ -15,7 +15,7 @@ function DayActivityLayout(props: DayGlance): LiveActivityLayout {
         <VStack alignment="leading" spacing={2}>
           <Text modifiers={[font({ size: 17, weight: "semibold" })]}>{props.title}</Text>
           <Text modifiers={[font({ size: 15 }), foregroundStyle({ type: "hierarchical", style: "secondary" })]}>{props.detail}</Text>
-          {props.next === null ? null : <Text modifiers={[font({ size: 15, weight: "medium" }), foregroundStyle("#1F7A6B")]}>{`Siguiente: ${props.next}`}</Text>}
+          {props.next === "" ? null : <Text modifiers={[font({ size: 15, weight: "medium" }), foregroundStyle("#1F7A6B")]}>{`Siguiente: ${props.next}`}</Text>}
         </VStack>
       </HStack>
     ),
@@ -24,7 +24,7 @@ function DayActivityLayout(props: DayGlance): LiveActivityLayout {
     minimal: <Image systemName={symbol} color="#3FB8A2" />,
     expandedLeading: <Image systemName={symbol} size={28} color="#3FB8A2" />,
     expandedCenter: <Text modifiers={[font({ size: 17, weight: "semibold" })]}>{props.title}</Text>,
-    expandedBottom: <Text modifiers={[font({ size: 15 })]}>{props.next === null ? props.detail : `${props.detail} · Siguiente: ${props.next}`}</Text>,
+    expandedBottom: <Text modifiers={[font({ size: 15 })]}>{props.next === "" ? props.detail : `${props.detail} · Siguiente: ${props.next}`}</Text>,
   };
 }
 

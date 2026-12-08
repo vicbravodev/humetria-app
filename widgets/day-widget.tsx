@@ -8,12 +8,12 @@ import type { DayGlance } from "../lib/glance";
 function DayWidgetLayout(props: DayGlance, environment: WidgetEnvironment) {
   "widget";
   const symbol = props.state === "on_break" ? "fork.knife" : props.state === "working" ? "briefcase.fill" : "clock";
-  if (environment.widgetFamily === "accessoryInline") return <Text>{props.next === null ? props.title : `${props.title} · ${props.next}`}</Text>;
+  if (environment.widgetFamily === "accessoryInline") return <Text>{props.next === "" ? props.title : `${props.title} · ${props.next}`}</Text>;
   if (environment.widgetFamily === "accessoryRectangular") {
     return (
       <VStack alignment="leading" spacing={1}>
         <Text modifiers={[font({ size: 15, weight: "semibold" })]}>{props.title}</Text>
-        <Text modifiers={[lineLimit(1)]}>{props.next ?? props.detail}</Text>
+        <Text modifiers={[lineLimit(1)]}>{props.next === "" ? props.detail : props.next}</Text>
       </VStack>
     );
   }
@@ -23,12 +23,12 @@ function DayWidgetLayout(props: DayGlance, environment: WidgetEnvironment) {
       <Spacer />
       <Text modifiers={[font({ size: 17, weight: "semibold" }), lineLimit(2)]}>{props.title}</Text>
       <Text modifiers={[font({ size: 13 }), foregroundStyle({ type: "hierarchical", style: "secondary" }), lineLimit(1)]}>{props.detail}</Text>
-      {props.next === null ? null : <Text modifiers={[font({ size: 13, weight: "medium" }), foregroundStyle("#1F7A6B"), lineLimit(1)]}>{props.next}</Text>}
+      {props.next === "" ? null : <Text modifiers={[font({ size: 13, weight: "medium" }), foregroundStyle("#1F7A6B"), lineLimit(1)]}>{props.next}</Text>}
     </VStack>
   );
 }
 
-const widget = createWidget<DayGlance>("DayWidget", DayWidgetLayout, { state: "none", title: "Abra Humetría para ver su día", detail: "", next: null, url: "humetria://" });
+const widget = createWidget<DayGlance>("DayWidget", DayWidgetLayout, { state: "none", title: "Abra Humetría para ver su día", detail: "", next: "", url: "humetria://" });
 
 /** «Mi día»: what the widget shows now, replaced each time the day changes. */
 const DayWidget = {

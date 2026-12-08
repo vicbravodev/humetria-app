@@ -15,7 +15,8 @@ export interface DayGlance {
   state: DayState;
   title: string;
   detail: string;
-  next: string | null;
+  /** The next step's name, or "" when there is none: iOS keeps the widget's props only without nulls. */
+  next: string;
   url: string;
 }
 
@@ -23,13 +24,13 @@ export const DAY_ONGOING_ID = "day-ongoing";
 
 /** What a glance says of the day, and the step a tap opens. */
 export function dayGlance(day: Day | null, now: Date): DayGlance {
-  if (day === null) return { state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: null, url: "humetria://" };
+  if (day === null) return { state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: "humetria://" };
   const plan = dayPlan(day, now);
   return {
     state: plan.state,
     title: plan.title,
     detail: plan.detail ?? "",
-    next: plan.primary?.label ?? null,
+    next: plan.primary?.label ?? "",
     url: plan.primary === null ? "humetria://" : `humetria://mark?type=${plan.primary.type}`,
   };
 }
@@ -57,7 +58,7 @@ async function syncOngoing(glance: DayGlance): Promise<void> {
   await setNotificationChannelAsync("day", { name: "Mi día", importance: AndroidImportance.LOW });
   await scheduleNotificationAsync({
     identifier: DAY_ONGOING_ID,
-    content: { title: glance.title, body: glance.next === null ? glance.detail : `${glance.detail} · Siguiente: ${glance.next}`, sticky: true, autoDismiss: false, data: { url: glance.url } },
+    content: { title: glance.title, body: glance.next === "" ? glance.detail : `${glance.detail} · Siguiente: ${glance.next}`, sticky: true, autoDismiss: false, data: { url: glance.url } },
     trigger: { channelId: "day" },
   });
 }

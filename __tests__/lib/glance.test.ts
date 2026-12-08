@@ -36,7 +36,14 @@ describe("dayGlance", () => {
   });
 
   it("opens Inicio when there is no step, and says nothing of a day without marks", () => {
-    expect(dayGlance(null, NOW)).toEqual({ state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: null, url: "humetria://" });
+    expect(dayGlance(null, NOW)).toEqual({ state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: "humetria://" });
+  });
+
+  it("never carries a null, which iOS cannot keep for the widget and closes the app", () => {
+    const finished = day([START, { type: "end", time: "18:00", at: "2026-12-09T00:00:00Z" }], []);
+    for (const glance of [dayGlance(null, NOW), dayGlance(finished, NOW), dayGlance(day([START], ["break_start", "end"]), NOW)]) {
+      expect(Object.values(glance)).not.toContain(null);
+    }
   });
 });
 
