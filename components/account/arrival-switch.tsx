@@ -41,21 +41,22 @@ export function ArrivalSwitch({ session }: { session: WorkerSession }) {
     }
   }
 
+  // The note goes under the title, beside the switch: the switch stays centered on the whole row, as Settings does.
   return (
-    <View style={styles.box}>
-      <View style={styles.row}>
+    <View style={styles.row}>
+      <View style={styles.text}>
         <Text style={[styles.title, { color: theme.foreground }]}>Recordarme marcar al llegar</Text>
-        <Switch accessibilityLabel="Recordarme marcar al llegar" value={on} disabled={busy} trackColor={{ true: theme.primary }} onValueChange={(value) => void change(value)} />
+        {note === null ? null : <Text style={[styles.note, { color: theme.mutedForeground }]}>{note}</Text>}
+        {failure === null ? null : <Text accessibilityRole="alert" style={[styles.note, { color: theme.danger }]}>{failure}</Text>}
       </View>
-      {note === null ? null : <Text style={[styles.note, { color: theme.mutedForeground }]}>{note}</Text>}
-      {failure === null ? null : <Text accessibilityRole="alert" style={[styles.note, { color: theme.danger }]}>{failure}</Text>}
+      <Switch accessibilityLabel="Recordarme marcar al llegar" value={on} disabled={busy} trackColor={{ true: theme.primary }} onValueChange={(value) => void change(value)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { paddingHorizontal: 16, paddingVertical: 8, gap: 4 },
-  row: { minHeight: MIN_TOUCH_TARGET, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  title: { flex: 1, fontSize: 17, fontFamily: fonts.regular },
+  row: { minHeight: MIN_TOUCH_TARGET + 12, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  text: { flex: 1, gap: 4 },
+  title: { fontSize: 17, fontFamily: fonts.regular },
   note: { fontSize: 14, fontFamily: fonts.regular, lineHeight: 20 },
 });
