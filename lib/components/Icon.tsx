@@ -35,4 +35,7 @@ export const ICONS = {
   signature: { ios: "signature", android: "draw" },
   camera: { ios: "camera.fill", android: "photo_camera" },
   appearance: { ios: "circle.lefthalf.filled", android: "contrast" },
+  bell: { ios: "bell", android: "notifications" },
+  share: { ios: "square.and.arrow.up", android: "share" },
+  lock: { ios: "lock.fill", android: "lock" },
 } as const satisfies Record<string, IconName>;
