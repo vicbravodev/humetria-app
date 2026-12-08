@@ -72,6 +72,10 @@ async function renderWeek() {
   );
 }
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 beforeEach(() => {
   jest.clearAllMocks();
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
@@ -127,6 +131,23 @@ describe("Mi semana", () => {
     expect(screen.getByText("Trabajo")).toBeTruthy();
     expect(screen.getByText("Comida")).toBeTruthy();
     expect(screen.getByText("Faltante")).toBeTruthy();
+  });
+
+  it("counts today's open stretch up to now, in the day and in the week's total", async () => {
+    jest.useFakeTimers({ now: new Date("2026-12-08T19:12:00Z"), advanceTimers: true });
+    jest.mocked(fetchWeek).mockResolvedValue({
+      ...WEEK,
+      week: { start: "2026-12-07", end: "2026-12-13" },
+      status: "open",
+      days: [day("2026-12-08", [mark("a", "start", "12:07")], 0)],
+      summary: { ordinaryMinutes: 0, overtimeMinutes: 0 },
+      mayConfirm: false,
+      mayDispute: false,
+    });
+    await renderWeek();
+
+    expect(await screen.findByText("Hoy, desde las 12:07 · van 1:05")).toBeTruthy();
+    expect(screen.getAllByText("1:05")).toHaveLength(2);
   });
 
   it("opens vacations from the week, with the days left", async () => {

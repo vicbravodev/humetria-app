@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { dayLine, type Week, type WeekDay } from "../../lib/week";
-import { dayDetail, dayGaps, dayShortfall, daySegments, type Axis, weekAxis } from "../../lib/week-bars";
+import { type DayClock, dayDetail, dayGaps, dayShortfall, daySegments, type Axis, openMinutes, weekAxis } from "../../lib/week-bars";
 import { shortDay } from "../../lib/week-words";
 import { fonts, useTheme } from "../../lib/tokens";
 
@@ -21,7 +21,7 @@ function Piece({ from, to, axis, style }: { from: number; to: number; axis: Axis
 }
 
 /** One day on the week's axis: work solid, the lunch pale, what is missing dashed in amber; a thin line marks each hour. */
-function Bar({ day, axis }: { day: WeekDay; axis: Axis }) {
+function Bar({ day, axis, now }: { day: WeekDay; axis: Axis; now: DayClock }) {
   const theme = useTheme();
   const segments = daySegments(day);
   const last = segments.at(-1)?.to ?? null;
@@ -36,7 +36,7 @@ function Bar({ day, axis }: { day: WeekDay; axis: Axis }) {
         <Piece
           key={`work-${String(segment.from)}`}
           from={segment.from}
-          to={segment.to ?? segment.from + OPEN_STUB}
+          to={segment.to ?? segment.from + Math.max(OPEN_STUB, openMinutes(day, now))}
           axis={axis}
           style={{ backgroundColor: theme.primary, opacity: segment.to === null ? 0.55 : 1 }}
         />
@@ -74,7 +74,7 @@ function Legend() {
  * The days of the week, each in two lines and a bar: the day and its total; its entry and exit, lunch and what it lacks; and
  * the bar on one axis of hours for the whole week. Touch a day to correct it.
  */
-export function WeekBars({ week, asked }: { week: Week; asked: ReadonlySet<string> }) {
+export function WeekBars({ week, asked, now }: { week: Week; asked: ReadonlySet<string>; now: DayClock }) {
   const theme = useTheme();
   const axis = weekAxis(week.days);
   const span = axis.to - axis.from;
@@ -97,9 +97,10 @@ export function WeekBars({ week, asked }: { week: Week; asked: ReadonlySet<strin
       </View>
       {week.days.map((day, index) => {
         const marked = daySegments(day).length > 0;
-        const detail = marked ? dayDetail(day) : dayLine(day);
+        const detail = marked ? dayDetail(day, now) : dayLine(day);
         const lacking = day.missingEnd || dayShortfall(day) > 0;
-        const total = day.workedMinutes > 0 ? clock(day.workedMinutes) : "";
+        const worked = day.workedMinutes + openMinutes(day, now);
+        const total = worked > 0 ? clock(worked) : "";
         return (
           <Pressable
             key={day.date}
@@ -117,7 +118,7 @@ export function WeekBars({ week, asked }: { week: Week; asked: ReadonlySet<strin
             </View>
             <Text style={[styles.detail, { color: lacking ? theme.warningForeground : theme.mutedForeground }]}>{detail}</Text>
             {asked.has(day.date) ? <Text style={[styles.detail, { color: theme.warningForeground }]}>Corrección pedida</Text> : null}
-            {marked ? <Bar day={day} axis={axis} /> : null}
+            {marked ? <Bar day={day} axis={axis} now={now} /> : null}
           </Pressable>
         );
       })}

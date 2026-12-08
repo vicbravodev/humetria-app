@@ -57,12 +57,34 @@ function clock(total: number): string {
   return `${String(Math.floor(inDay / 60))}:${String(inDay % 60).padStart(2, "0")}`;
 }
 
+/** The date and the minute of the day where the company is: what «now» means for a day of the week. */
+export interface DayClock {
+  date: string;
+  minutes: number;
+}
+
+export function clockAt(at: Date, timezone: string): DayClock {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "00";
+  return { date: `${part("year")}-${part("month")}-${part("day")}`, minutes: Number.parseInt(part("hour"), 10) * 60 + Number.parseInt(part("minute"), 10) };
+}
+
+/** The open stretch of today, up to now: the server counts only the closed ones. */
+export function openMinutes(day: WeekDay, now: DayClock): number {
+  const last = daySegments(day).at(-1);
+  if (day.date !== now.date || last === undefined || last.to !== null) return 0;
+  return Math.max(0, now.minutes - last.from);
+}
+
 /** Under the day in Semana: «9:02 a 18:04 · comida 1:00», with what is missing when something is. */
-export function dayDetail(day: WeekDay): string {
+export function dayDetail(day: WeekDay, now?: DayClock): string {
   const segments = daySegments(day);
   const first = segments.at(0);
   const last = segments.at(-1);
   if (first === undefined || last === undefined) return "";
+  if (now !== undefined && day.date === now.date && last.to === null && !day.missingEnd) {
+    return `Hoy, desde las ${clock(first.from)} · van ${clock(day.workedMinutes + openMinutes(day, now))}`;
+  }
   const closed = day.marks.at(-1)?.type === "end" && !day.missingEnd && last.to !== null;
   const parts = [closed && last.to !== null ? `${clock(first.from)} a ${clock(last.to)}` : `Desde las ${clock(first.from)}`];
   const lunch = dayGaps(day).reduce((total, gap) => total + ((gap.to ?? gap.from) - gap.from), 0);

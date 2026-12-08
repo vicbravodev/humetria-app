@@ -1,4 +1,4 @@
-import { dayDetail, dayGaps, dayShortfall, daySegments, weekAxis, weekPlanned } from "../../lib/week-bars";
+import { clockAt, dayDetail, dayGaps, dayShortfall, daySegments, openMinutes, weekAxis, weekPlanned } from "../../lib/week-bars";
 import type { WeekDay, WeekMark } from "../../lib/week";
 
 function mark(type: WeekMark["type"], time: string, nextDay = false): WeekMark {
@@ -83,5 +83,25 @@ describe("weekAxis with what is missing", () => {
   it("reaches the end of the missing time after the last exit", () => {
     const short = day([mark("start", "12:00"), mark("end", "19:00")], { workedMinutes: 420, scheduledMinutes: 540 });
     expect(weekAxis([short]).to).toBe(1260);
+  });
+});
+
+describe("the day still going", () => {
+  const today = day([mark("start", "12:07")], { date: "2026-12-08" });
+  const now = { date: "2026-12-08", minutes: 13 * 60 + 12 };
+
+  it("reads the date and the minute of the day where the company is", () => {
+    expect(clockAt(new Date("2026-12-08T19:12:00Z"), "America/Mexico_City")).toEqual(now);
+    expect(clockAt(new Date("2026-12-09T05:30:00Z"), "America/Mexico_City")).toEqual({ date: "2026-12-08", minutes: 23 * 60 + 30 });
+  });
+
+  it("counts the open stretch up to now, only today", () => {
+    expect(openMinutes(today, now)).toBe(65);
+    expect(openMinutes(today, { date: "2026-12-09", minutes: 600 })).toBe(0);
+    expect(openMinutes(FULL, now)).toBe(0);
+  });
+
+  it("says since when and how much so far", () => {
+    expect(dayDetail(today, now)).toBe("Hoy, desde las 12:07 · van 1:05");
   });
 });

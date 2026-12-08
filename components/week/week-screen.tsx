@@ -17,7 +17,10 @@ import { durationLabel } from "../../lib/day";
 import { errorMessage } from "../../lib/error-messages";
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
 import { answerWeek, openingWeek, rangeLabel, type Week } from "../../lib/week";
-import { weekPlanned } from "../../lib/week-bars";
+import { clockAt, type DayClock, openMinutes, weekPlanned } from "../../lib/week-bars";
+
+/** Where the week's days are counted, as the rest of the app shows them. */
+const DISPLAY_ZONE = "America/Mexico_City";
 import { WeekBars } from "./week-bars";
 import { answeredLine, BLOCKED, REQUEST_STATUS, requestLine, WEEK_REFUSALS, WEEK_STATUS } from "../../lib/week-words";
 import type { WorkerSession } from "../../types/worker";
@@ -43,10 +46,11 @@ function Nav({ week, onGo }: { week: Week; onGo: (start: string) => void }) {
   );
 }
 
-function Total({ week }: { week: Week }) {
+function Total({ week, now }: { week: Week; now: DayClock }) {
   const theme = useTheme();
   const status = WEEK_STATUS[week.status];
-  const worked = week.summary.ordinaryMinutes + week.summary.overtimeMinutes;
+  // The server counts closed stretches; today's open one counts up to now, as in its row.
+  const worked = week.summary.ordinaryMinutes + week.summary.overtimeMinutes + week.days.reduce((total, day) => total + openMinutes(day, now), 0);
   const planned = weekPlanned(week.days);
   const tone = { warning: theme.warningForeground, danger: theme.danger, success: theme.primary, muted: theme.mutedForeground }[status.tone];
   return (
@@ -107,6 +111,7 @@ function Requests({ week }: { week: Week }) {
 function WeekView({ session, week, onGo }: { session: WorkerSession; week: Week; onGo: (start: string) => void }) {
   const theme = useTheme();
   const queryClient = useQueryClient();
+  const now = clockAt(new Date(), DISPLAY_ZONE);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const asked = new Set(week.requests.filter((request) => request.status === "pending").map((request) => request.day));
@@ -132,9 +137,9 @@ function WeekView({ session, week, onGo }: { session: WorkerSession; week: Week;
   return (
     <Screen title="Semana">
       <Nav week={week} onGo={onGo} />
-      <Total week={week} />
+      <Total week={week} now={now} />
       {notice !== null ? <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
-      <WeekBars week={week} asked={asked} />
+      <WeekBars week={week} asked={asked} now={now} />
       <Text style={[styles.hint, { color: theme.mutedForeground }]}>Toque un día para corregirlo.</Text>
       {blocked !== undefined ? <Text style={[styles.hint, { color: theme.foreground }]}>{blocked}</Text> : null}
       {answered !== null ? <Text style={[styles.hint, { color: theme.mutedForeground }]}>{answered}</Text> : null}
