@@ -5,9 +5,10 @@ import { quickActionsFor, syncQuickActions } from "../../lib/quick-actions";
 
 jest.mock("expo-quick-actions", () => ({ setItems: jest.fn(() => Promise.resolve()) }));
 
-const WORKING: DayGlance = { state: "working", title: "Está trabajando", detail: "Entró a las 9:02", next: "Salir a comer", url: "humetria://mark?type=break_start" };
+const WORKING: DayGlance = { state: "working", title: "Está trabajando", detail: "Entró a las 9:02", next: "Salir a comer", url: "humetria://", markUrl: "humetria://mark?type=break_start" };
 
 describe("quickActionsFor", () => {
+  // The long press names the mark on its own item: choosing it is the person's intent, unlike a tap on a glance.
   it("puts the next step of the day first, then Mi semana and Pedir vacaciones", () => {
     expect(quickActionsFor(WORKING)).toEqual([
       { id: "mark", title: "Salir a comer", icon: "symbol:clock.badge.checkmark", params: { url: "humetria://mark?type=break_start" } },
@@ -17,7 +18,7 @@ describe("quickActionsFor", () => {
   });
 
   it("offers no mark when the day has no step", () => {
-    expect(quickActionsFor({ ...WORKING, state: "finished", next: "", url: "humetria://" }).map((action) => action.id)).toEqual(["week", "vacations"]);
+    expect(quickActionsFor({ ...WORKING, state: "finished", next: "", markUrl: "" }).map((action) => action.id)).toEqual(["week", "vacations"]);
   });
 });
 

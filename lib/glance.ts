@@ -17,21 +17,27 @@ export interface DayGlance {
   detail: string;
   /** The next step's name, or "" when there is none: iOS keeps the widget's props only without nulls. */
   next: string;
+  /** What a tap on a glance opens: always Hoy, so a tap by mistake never records a mark. */
   url: string;
+  /** The next mark's screen, only for the long press that names it (quick actions); "" when there is none. */
+  markUrl: string;
 }
 
 export const DAY_ONGOING_ID = "day-ongoing";
 
-/** What a glance says of the day, and the step a tap opens. */
+const HOY = "humetria://";
+
+/** What a glance says of the day: a tap opens Hoy, where the big button is the next step. */
 export function dayGlance(day: Day | null, now: Date): DayGlance {
-  if (day === null) return { state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: "humetria://" };
+  if (day === null) return { state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: HOY, markUrl: "" };
   const plan = dayPlan(day, now);
   return {
     state: plan.state,
     title: plan.title,
     detail: plan.detail ?? "",
     next: plan.primary?.label ?? "",
-    url: plan.primary === null ? "humetria://" : `humetria://mark?type=${plan.primary.type}`,
+    url: HOY,
+    markUrl: plan.primary === null ? "" : `humetria://mark?type=${plan.primary.type}`,
   };
 }
 

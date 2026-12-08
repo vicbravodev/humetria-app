@@ -4,7 +4,7 @@ import type { DayGlance } from "./glance";
 
 /** What a long press on the icon offers: the next step of the day, Mi semana and Pedir vacaciones. */
 export function quickActionsFor(glance: DayGlance): Action[] {
-  const mark: Action[] = glance.next === "" ? [] : [{ id: "mark", title: glance.next, icon: "symbol:clock.badge.checkmark", params: { url: glance.url } }];
+  const mark: Action[] = glance.markUrl === "" ? [] : [{ id: "mark", title: glance.next, icon: "symbol:clock.badge.checkmark", params: { url: glance.markUrl } }];
   return [
     ...mark,
     { id: "week", title: "Mi semana", icon: "symbol:calendar", params: { url: "humetria://week" } },

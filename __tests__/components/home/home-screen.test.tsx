@@ -114,7 +114,7 @@ describe("Inicio", () => {
     await renderHome();
 
     await screen.findByText("Está trabajando");
-    expect(syncGlances).toHaveBeenCalledWith({ state: "working", title: "Está trabajando", detail: "Entró a las 9:02", next: "Salir a comer", url: "humetria://mark?type=break_start" });
+    expect(syncGlances).toHaveBeenCalledWith({ state: "working", title: "Está trabajando", detail: "Entró a las 9:02", next: "Salir a comer", url: "humetria://", markUrl: "humetria://mark?type=break_start" });
   });
 
   it("keeps the other step small and just as reachable", async () => {

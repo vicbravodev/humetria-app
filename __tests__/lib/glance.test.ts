@@ -25,18 +25,20 @@ function day(marks: DayMark[], next: Day["next"]): Day {
 }
 
 describe("dayGlance", () => {
-  it("says the state, when it began and the probable next step, which it opens", () => {
+  // Victor, 2026-12-08: a tap on the Live Activity marked straight away; a tap by mistake must never record a mark.
+  it("says the state, when it began and the probable next step, and a tap only opens Hoy", () => {
     expect(dayGlance(day([START], ["break_start", "end"]), NOW)).toEqual({
       state: "working",
       title: "Está trabajando",
       detail: "Entró a las 9:02",
       next: "Salir a comer",
-      url: "humetria://mark?type=break_start",
+      url: "humetria://",
+      markUrl: "humetria://mark?type=break_start",
     });
   });
 
-  it("opens Inicio when there is no step, and says nothing of a day without marks", () => {
-    expect(dayGlance(null, NOW)).toEqual({ state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: "humetria://" });
+  it("opens Hoy when there is no step, and says nothing of a day without marks", () => {
+    expect(dayGlance(null, NOW)).toEqual({ state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: "humetria://", markUrl: "" });
   });
 
   it("never carries a null, which iOS cannot keep for the widget and closes the app", () => {
@@ -127,7 +129,7 @@ describe("syncGlances", () => {
 
     expect(scheduleNotificationAsync).toHaveBeenCalledWith({
       identifier: DAY_ONGOING_ID,
-      content: { title: "Está trabajando", body: "Entró a las 9:02 · Siguiente: Salir a comer", sticky: true, autoDismiss: false, data: { url: "humetria://mark?type=break_start" } },
+      content: { title: "Está trabajando", body: "Entró a las 9:02 · Siguiente: Salir a comer", sticky: true, autoDismiss: false, data: { url: "humetria://" } },
       trigger: { channelId: "day" },
     });
 

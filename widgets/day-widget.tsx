@@ -28,7 +28,7 @@ function DayWidgetLayout(props: DayGlance, environment: WidgetEnvironment) {
   );
 }
 
-const widget = createWidget<DayGlance>("DayWidget", DayWidgetLayout, { state: "none", title: "Abra Humetría para ver su día", detail: "", next: "", url: "humetria://" });
+const widget = createWidget<DayGlance>("DayWidget", DayWidgetLayout, { state: "none", title: "Abra Humetría para ver su día", detail: "", next: "", url: "humetria://", markUrl: "" });
 
 /** «Mi día»: what the widget shows now, replaced each time the day changes. */
 const DayWidget = {
