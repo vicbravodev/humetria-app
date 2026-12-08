@@ -125,9 +125,9 @@ describe("Mi semana", () => {
     expect(screen.queryByRole("button", { name: "Semana siguiente" })).toBeNull();
   });
 
-  it("opens on this week when the one that ended has no marks and nothing to answer", async () => {
+  it("opens on this week when the one that ended has no marks, even if it asks to be confirmed", async () => {
     jest.mocked(fetchWeek).mockImplementation((_slug, _token, start) => Promise.resolve(start === null
-      ? { ...WEEK, days: [], mayConfirm: false, mayDispute: false, next: "2026-12-07" }
+      ? { ...WEEK, days: [], mayConfirm: true, mayDispute: true, next: "2026-12-07" }
       : { ...WEEK, week: { start: "2026-12-07", end: "2026-12-13" }, status: "open", mayConfirm: false, mayDispute: false }));
     await renderWeek();
 

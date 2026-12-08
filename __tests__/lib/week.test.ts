@@ -159,10 +159,12 @@ describe("openingWeek", () => {
     expect(openingWeek(empty)).toBe("2026-12-07");
   });
 
-  it("stays on the week that ended when it has marks, or asks for an answer", () => {
-    expect(openingWeek({ ...empty, days: [day("2026-11-30", [mark("m1", "start", "09:00")])] })).toBeNull();
-    expect(openingWeek({ ...empty, mayConfirm: true })).toBeNull();
-    expect(openingWeek({ ...empty, mayDispute: true })).toBeNull();
+  it("moves on even when the empty week asks to be confirmed: there is nothing in it to agree with", () => {
+    expect(openingWeek({ ...empty, mayConfirm: true, mayDispute: true })).toBe("2026-12-07");
+  });
+
+  it("stays on the week that ended when it has marks", () => {
+    expect(openingWeek({ ...empty, days: [day("2026-11-30", [mark("m1", "start", "09:00")])], mayConfirm: true })).toBeNull();
   });
 
   it("stays where it is when there is no newer week", () => {
