@@ -1,14 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
-import { useSession } from "../../hooks/use-session";
-import { openActa } from "../../lib/actas";
+import { useActa } from "../../hooks/use-acta";
 import { Button } from "../../lib/components/Button";
 import { ICONS } from "../../lib/components/Icon";
 import { ListGroup } from "../../lib/components/ListGroup";
 import { Screen } from "../../lib/components/Screen";
-import { errorMessage } from "../../lib/error-messages";
 import { actaHow, signedStamp } from "../../lib/signatures";
 import { fonts, spacing, useTheme } from "../../lib/tokens";
 
@@ -34,35 +31,26 @@ function Row({ label, value, first = false }: { label: string; value: string; fi
 /** An acta of «Mis firmas»: its folio, when and how, and the acta itself as a PDF. */
 export default function ActaScreen() {
   const theme = useTheme();
-  const session = useSession((state) => state.session);
-  const setSession = useSession((state) => state.setSession);
   const params = useLocalSearchParams();
-  const [failure, setFailure] = useState<string | null>(null);
+  const acta = useActa();
   const id = param(params["id"]);
+  const folio = param(params["folio"]);
   const signedAt = param(params["signedAt"]);
   const how = actaHow({ method: param(params["method"]), traced: param(params["traced"]) === "1" });
-
-  function view() {
-    if (session === null) return;
-    setFailure(null);
-    openActa(session, { id, folio: param(params["folio"]) }, setSession).catch((error: unknown) => {
-      setFailure(errorMessage(error));
-    });
-  }
 
   return (
     <Screen title={param(params["title"])} onBack={back}>
       <ListGroup>
-        <Row first label="Folio" value={param(params["folio"])} />
+        <Row first label="Folio" value={folio} />
         <Row label="Firmado" value={signedAt === "" ? "" : signedStamp(signedAt)} />
         <Row label="Cómo" value={how} />
         <Row label="Verificación" value={param(params["verificationCode"])} />
       </ListGroup>
       <Text style={[styles.note, { color: theme.mutedForeground }]}>Cualquiera puede comprobar el acta con el código QR que trae impreso.</Text>
       <View style={styles.actions}>
-        <Button title="Ver el acta" icon={ICONS.share} onPress={view} />
+        <Button title={acta.title} icon={ICONS.share} disabled={acta.opening} onPress={() => { acta.open({ id, folio }); }} />
         <Text style={[styles.note, styles.center, { color: theme.mutedForeground }]}>{Platform.OS === "ios" ? "PDF: guárdelo en Archivos o compártalo." : "PDF: guárdelo en su teléfono o compártalo."}</Text>
-        {failure === null ? null : <Text accessibilityRole="alert" style={[styles.note, styles.center, { color: theme.danger }]}>{failure}</Text>}
+        {acta.failure === null ? null : <Text accessibilityRole="alert" style={[styles.note, styles.center, { color: theme.danger }]}>{acta.failure}</Text>}
       </View>
     </Screen>
   );

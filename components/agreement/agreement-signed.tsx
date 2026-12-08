@@ -13,6 +13,9 @@ interface AgreementSignedProps {
   folio: string | null;
   /** Why «Ver el acta» did not open, said under it. */
   failure: string | null;
+  /** «Ver el acta», or «Preparando el acta…» while the PDF is made. */
+  actaTitle: string;
+  opening: boolean;
   onMark: () => void;
   onActa: () => void;
 }
@@ -28,7 +31,7 @@ function Row({ label, value, last = false }: { label: string; value: string; las
 }
 
 /** The agreement signed: its folio, when and how, back to mark, and its acta as a PDF. */
-export function AgreementSigned({ signedAt, traced, folio, failure, onMark, onActa }: AgreementSignedProps) {
+export function AgreementSigned({ signedAt, traced, folio, failure, actaTitle, opening, onMark, onActa }: AgreementSignedProps) {
   const theme = useTheme();
 
   return (
@@ -47,7 +50,7 @@ export function AgreementSigned({ signedAt, traced, folio, failure, onMark, onAc
       </View>
       <EntryFooter>
         <Button title="Ir a marcar" onPress={onMark} />
-        {folio === null ? null : <Button kind="plain" title="Ver el acta" onPress={onActa} />}
+        {folio === null ? null : <Button kind="plain" title={actaTitle} disabled={opening} onPress={onActa} />}
         {failure === null ? null : (
           <Text accessibilityRole="alert" style={[styles.failure, { color: theme.danger }]}>
             {failure}

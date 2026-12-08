@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
 
 import ActaScreen from "../../../components/signatures/acta-screen";
@@ -64,6 +64,18 @@ describe("Acta", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Ver el acta" }));
 
     expect(openActa).toHaveBeenCalledWith(SESSION, { id: "a-1", folio: "ACT-2026-7F3K92QD" }, expect.any(Function));
+  });
+
+  it("says it is preparing the acta while the PDF is made, and lets it be opened again after", async () => {
+    let finish = () => {};
+    jest.mocked(openActa).mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    await render(<ActaScreen />);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Ver el acta" }));
+
+    expect(screen.getByRole("button", { name: "Preparando el acta…" }).props.accessibilityState).toMatchObject({ disabled: true });
+    await act(() => { finish(); });
+    expect(screen.getByRole("button", { name: "Ver el acta" })).toBeTruthy();
   });
 
   it("says why the acta did not open", async () => {

@@ -7,12 +7,12 @@ import { StyleSheet, View } from "react-native";
 import { useHome } from "../../hooks/use-home";
 import { usePunch } from "../../hooks/use-punch";
 import { useTurnable } from "../../hooks/use-turnable";
+import { useActa } from "../../hooks/use-acta";
 import { useSession } from "../../hooks/use-session";
 import { agreementSections } from "../../lib/agreement-sections";
 import { LoadState } from "../../lib/components/LoadState";
 import { errorMessage } from "../../lib/error-messages";
 import { signAgreement } from "../../lib/mark-flow";
-import { openActa } from "../../lib/actas";
 import type { Agreement, SignedActa } from "../../lib/punch";
 import { toStroke } from "../../lib/stroke";
 import { fullDate, shortStamp } from "../../lib/day";
@@ -71,8 +71,7 @@ interface SigningProps {
 
 function Signing({ session, initial, company, now, timezone }: SigningProps) {
   const { agreement, step, setStep, notice, busy, sign, signed } = useSigning(session, initial);
-  const setSession = useSession((state) => state.setSession);
-  const [actaFailure, setActaFailure] = useState<string | null>(null);
+  const acta = useActa();
   const [drawing, setDrawing] = useState<PadDrawing>(EMPTY);
   const drawn = toStroke(drawing.lines, drawing.width, drawing.height) !== null;
   useTurnable(step === "trace");
@@ -83,17 +82,14 @@ function Signing({ session, initial, company, now, timezone }: SigningProps) {
         signedAt={shortStamp(signed.at, timezone)}
         traced={signed.traced}
         folio={signed.acta?.folio ?? null}
-        failure={actaFailure}
+        failure={acta.failure}
+        actaTitle={acta.title}
+        opening={acta.opening}
         onMark={() => {
           router.back();
         }}
         onActa={() => {
-          const { acta } = signed;
-          if (acta === null) return;
-          setActaFailure(null);
-          openActa(session, acta, setSession).catch((error: unknown) => {
-            setActaFailure(errorMessage(error));
-          });
+          if (signed.acta !== null) acta.open(signed.acta);
         }}
       />
     );

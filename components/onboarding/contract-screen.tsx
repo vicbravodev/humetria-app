@@ -4,9 +4,9 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { useActa } from "../../hooks/use-acta";
 import { useOnboarding } from "../../hooks/use-onboarding";
 import { useSession } from "../../hooks/use-session";
-import { openActa } from "../../lib/actas";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { LoadState } from "../../lib/components/LoadState";
@@ -27,16 +27,9 @@ function back() {
 
 type SignedActa = { id: string; folio: string };
 
-function Signed({ session, acta, signedAt }: { session: WorkerSession | null; acta: SignedActa | null; signedAt: string | null }) {
+function Signed({ acta, signedAt }: { acta: SignedActa | null; signedAt: string | null }) {
   const theme = useTheme();
-  const setSession = useSession((state) => state.setSession);
-  const [failure, setFailure] = useState<string | null>(null);
-
-  function view(shown: SignedActa) {
-    if (session === null) return;
-    setFailure(null);
-    openActa(session, shown, setSession).catch((error: unknown) => { setFailure(errorMessage(error)); });
-  }
+  const view = useActa();
 
   return (
     <Screen title="Contrato firmado" onBack={back}>
@@ -45,8 +38,8 @@ function Signed({ session, acta, signedAt }: { session: WorkerSession | null; ac
         {acta === null ? null : <Text style={[styles.folio, { color: theme.foreground }]}>{`Acta ${acta.folio}`}</Text>}
         {signedAt === null ? null : <Text style={[styles.body, { color: theme.mutedForeground }]}>{`Firmó que lo recibió el ${fullDate(new Date(signedAt), "America/Mexico_City")}.`}</Text>}
         {signedAt === null ? <Text style={[styles.body, { color: theme.mutedForeground }]}>Su acta queda en «Mis firmas», en Cuenta.</Text> : null}
-        {acta === null ? null : <Button kind="plain" title="Ver el acta" onPress={() => { view(acta); }} />}
-        {failure === null ? null : <Text accessibilityRole="alert" style={[styles.note, { color: theme.warningForeground }]}>{failure}</Text>}
+        {acta === null ? null : <Button kind="plain" title={view.title} disabled={view.opening} onPress={() => { view.open(acta); }} />}
+        {view.failure === null ? null : <Text accessibilityRole="alert" style={[styles.note, { color: theme.warningForeground }]}>{view.failure}</Text>}
       </View>
     </Screen>
   );
@@ -81,9 +74,9 @@ function ContractSigning({ session, sign }: { session: WorkerSession; sign: Sign
     }
   }
 
-  if (acta !== null) return <Signed session={session} acta={acta} signedAt={null} />;
+  if (acta !== null) return <Signed acta={acta} signedAt={null} />;
   if (read.data === undefined) return <LoadState error={read.error} onRetry={() => void read.refetch()} />;
-  if (read.data.kind === "signed") return <Signed session={session} acta={{ id: read.data.acta, folio: read.data.folio }} signedAt={read.data.signedAt} />;
+  if (read.data.kind === "signed") return <Signed acta={{ id: read.data.acta, folio: read.data.folio }} signedAt={read.data.signedAt} />;
 
   return (
     <Screen title={read.data.title} onBack={back}>
@@ -106,7 +99,7 @@ export default function ContractScreen() {
   if (session === null || data === undefined) return <LoadState error={error} onRetry={() => void refetch()} />;
   const sheet = data.contractSheet;
   if (sheet?.sign != null) return <ContractSigning session={session} sign={sheet.sign} />;
-  if (sheet?.acknowledged === true) return <Signed session={session} acta={null} signedAt={null} />;
+  if (sheet?.acknowledged === true) return <Signed acta={null} signedAt={null} />;
   return (
     <Screen title="Su contrato" onBack={back}>
       <Text style={[styles.body, { color: theme.mutedForeground }]}>Recursos Humanos está preparando su contrato. Le avisamos cuando pueda leerlo.</Text>
