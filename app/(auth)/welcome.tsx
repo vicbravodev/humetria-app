@@ -39,6 +39,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  logo: { fontSize: 36, fontFamily: fonts.bold },
+  logo: { fontSize: 36, fontFamily: fonts.semibold },
   actions: { gap: spacing.sm, marginTop: spacing.md },
 });

@@ -134,5 +134,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
   },
   logo: { width: 96, height: 96, alignSelf: "center" },
-  company: { fontSize: 24, fontFamily: fonts.bold, textAlign: "center" },
+  company: { fontSize: 24, fontFamily: fonts.semibold, textAlign: "center" },
 });

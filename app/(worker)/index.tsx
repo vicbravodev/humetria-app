@@ -101,6 +101,6 @@ export default function Home() {
 const styles = StyleSheet.create({
   container: { padding: spacing.lg, gap: spacing.md },
   status: { flex: 1, justifyContent: "center", padding: spacing.lg, gap: spacing.md },
-  greeting: { fontSize: 24, fontFamily: fonts.bold },
+  greeting: { fontSize: 24, fontFamily: fonts.semibold },
   cardValue: { fontSize: 20, fontFamily: fonts.semibold },
 });
