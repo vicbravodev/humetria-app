@@ -5,7 +5,7 @@ import DayActivity from "../widgets/day-activity";
 import DayWidget from "../widgets/day-widget";
 import type { HomeCompany, NextMark } from "../types/worker";
 import { arcFill } from "./arc";
-import { brandPalette } from "./brand";
+import { brandPalette, mix } from "./brand";
 import { type Day, type DayMark, dayPlan, type DayState, workedMinutes } from "./day";
 import { syncQuickActions } from "./quick-actions";
 
@@ -20,6 +20,8 @@ export interface GlanceStep {
   /** «9:02» once taken, "" before. */
   time: string;
   kind: "done" | "next" | "todo";
+  /** How long the stretch before it lasted, «2 min» or «1 h 06»: the line from the mark before; "" until both are taken. */
+  gap: string;
 }
 
 export interface DayGlance {
@@ -37,8 +39,12 @@ export interface DayGlance {
   /** The company's color as picked, and the text that reads on it: the Live Activity and the widget are this band. */
   band: string;
   onBand: string;
+  /** The h's track over the band, solid: dots that overlap with transparency look beaded. */
+  bandTrack: string;
   /** The company's tone that reads on black: the Dynamic Island. */
   soft: string;
+  /** The soft tone halfway into black: the stretch of the island that is still running. */
+  softDim: string;
   /** «Trabajando», «En comida»…; "" without a day. */
   status: string;
   /** «desde las 9:02». */
@@ -73,15 +79,25 @@ function hoursLabel(minutes: number): string {
   return `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function dress(company: HomeCompany | null): Pick<DayGlance, "company" | "initials" | "band" | "onBand" | "soft"> {
+function stretch(from: DayMark | undefined, to: DayMark | undefined): string {
+  if (from === undefined || to === undefined) return "";
+  const minutes = Math.round((Date.parse(to.at) - Date.parse(from.at)) / 60_000);
+  if (minutes < 60) return `${String(minutes)} min`;
+  return `${String(Math.floor(minutes / 60))} h ${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function dress(company: HomeCompany | null): Pick<DayGlance, "company" | "initials" | "band" | "onBand" | "bandTrack" | "soft" | "softDim"> {
   const colors = company?.colors ?? null;
   const light = brandPalette("light", colors);
+  const soft = brandPalette("dark", colors).primary;
   return {
     company: company?.name ?? "Humetría",
     initials: company?.initials ?? "H",
     band: light.band,
     onBand: light.onBand,
-    soft: brandPalette("dark", colors).primary,
+    bandTrack: mix(light.band, light.onBand, 0.28),
+    soft,
+    softDim: mix("#000000", soft, 0.5),
   };
 }
 
@@ -94,10 +110,11 @@ function workedTimerFrom(marks: readonly DayMark[]): string {
 }
 
 function steps(day: Day, next: NextMark | null): GlanceStep[] {
-  return STEPS.map(({ type, name }) => {
-    const mark = day.marks.findLast((taken) => taken.type === type);
-    if (mark !== undefined) return { name, time: clock(mark.time), kind: "done" };
-    return { name, time: "", kind: type === next ? "next" : "todo" };
+  const taken = STEPS.map(({ type }) => day.marks.findLast((mark) => mark.type === type));
+  return STEPS.map(({ type, name }, index) => {
+    const mark = taken[index];
+    if (mark !== undefined) return { name, time: clock(mark.time), kind: "done", gap: index === 0 ? "" : stretch(taken[index - 1], mark) };
+    return { name, time: "", kind: type === next ? "next" : "todo", gap: "" };
   });
 }
 

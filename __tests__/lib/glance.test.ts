@@ -88,11 +88,28 @@ describe("dayGlance", () => {
 
   it("lists the four marks of the day: the ones taken with their time, the next one, and what is left", () => {
     expect(dayGlance(day([START], ["break_start", "end"]), NOW, ALBA).steps).toEqual([
-      { name: "Entrada", time: "9:02", kind: "done" },
-      { name: "Comida", time: "", kind: "next" },
-      { name: "Regreso", time: "", kind: "todo" },
-      { name: "Salida", time: "", kind: "todo" },
+      { name: "Entrada", time: "9:02", kind: "done", gap: "" },
+      { name: "Comida", time: "", kind: "next", gap: "" },
+      { name: "Regreso", time: "", kind: "todo", gap: "" },
+      { name: "Salida", time: "", kind: "todo", gap: "" },
     ]);
+  });
+
+  // Victor, 2026-12-08: the marks of the island had no line between them, nor the time from one to the next.
+  it("says how long each stretch lasted, from the mark before it", () => {
+    const lunch: DayMark = { type: "break_start", time: "09:04", at: "2026-12-08T15:04:00Z" };
+    const back: DayMark = { type: "break_end", time: "10:10", at: "2026-12-08T16:10:00Z" };
+    const steps = dayGlance(day([START, lunch, back], ["end"]), NOW, ALBA).steps;
+    expect(steps.map((step) => step.gap)).toEqual(["", "2 min", "1 h 06", ""]);
+  });
+
+  // The track of the h drawn over the band: one solid tone, since dots that overlap with transparency look beaded.
+  it("gives the h a solid track over the band", () => {
+    expect(dayGlance(day([START], ["break_start", "end"]), NOW, ALBA).bandTrack).toBe("#5e80bd");
+  });
+
+  it("gives the island the company's soft tone halfway into black, for the stretch that is running", () => {
+    expect(dayGlance(day([START], ["break_start", "end"]), NOW, ALBA).softDim).toBe("#4f5c78");
   });
 
   it("opens Hoy when there is no step, and says nothing of a day without marks", () => {

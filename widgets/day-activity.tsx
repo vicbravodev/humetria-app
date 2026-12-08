@@ -1,4 +1,4 @@
-import { Circle, HStack, Image, ProgressView, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
+import { Circle, HStack, Overlay, ProgressView, Rectangle, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
 import {
   activityBackgroundTint,
   background,
@@ -8,6 +8,7 @@ import {
   frame,
   lineLimit,
   monospacedDigit,
+  multilineTextAlignment,
   offset,
   opacity,
   padding,
@@ -30,61 +31,84 @@ export type DayActivityProps = DayGlance & typeof H_ARC;
  */
 function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
   "widget";
-  function arc(size: number, color: string, track: number) {
+  // Solid colors only: dots that overlap with transparency add up and the stroke looks beaded, as if cut.
+  function arc(size: number, color: string, track: string) {
     const height = size * props.ratio;
     const dot = size * props.dot;
-    const count = props.arch.length / 2;
-    const filled = Math.round(props.share * count);
-    function dots(points: number[], lit: number) {
+    const filled = Math.round(props.share * (props.arch.length / 2));
+    function dots(points: number[], lit: number, name: string) {
       const out = [];
       for (let index = 0; index < points.length / 2; index += 1) {
         const x = (points[index * 2] ?? 0) * size - dot / 2;
         const y = (points[index * 2 + 1] ?? 0) * height - dot / 2;
-        out.push(<Circle key={`${String(lit)}-${String(index)}`} modifiers={[frame({ width: dot, height: dot }), foregroundStyle(color), opacity(index < lit ? 1 : track), offset({ x, y })]} />);
+        out.push(<Circle key={`${name}-${String(index)}`} modifiers={[frame({ width: dot, height: dot }), foregroundStyle(index < lit ? color : track), offset({ x, y })]} />);
       }
       return out;
     }
     return (
       <ZStack alignment="topLeading" modifiers={[frame({ width: size, height, alignment: "topLeading" })]}>
-        {dots(props.stem, 0)}
-        {dots(props.arch, filled)}
+        {dots(props.stem, 0, "stem")}
+        {dots(props.arch, filled, "arch")}
       </ZStack>
     );
   }
-  function timer(size: number, weight: "semibold" | "medium", color: string) {
-    const style = [font({ size, weight }), monospacedDigit(), foregroundStyle(color), lineLimit(1), environment("locale", "es_MX")];
+  function timer(size: number, color: string, align: "leading" | "trailing") {
+    const style = [font({ size, weight: "semibold" }), monospacedDigit(), foregroundStyle(color), lineLimit(1), multilineTextAlignment(align), environment("locale", "es_MX")];
     if (props.timerFrom === "") return <Text modifiers={style}>{props.worked}</Text>;
     return <Text date={new Date(props.timerFrom)} dateStyle="timer" modifiers={style} />;
   }
+  const ISLAND_TRACK = "#3A3F47";
+  const GRAY = "#9AA1AB";
   const next = props.next === "" ? props.detail : `Siguiente: ${props.next.toLowerCase()}`;
   function stepDot(kind: string) {
     if (kind === "done") return <Circle modifiers={[frame({ width: 10, height: 10 }), foregroundStyle(props.soft)]} />;
-    if (kind === "next") return <Circle modifiers={[frame({ width: 12, height: 12 }), foregroundStyle("#00000000"), strokeBorder({ content: props.soft, style: { lineWidth: 2.5 } })]} />;
-    return <Circle modifiers={[frame({ width: 7, height: 7 }), foregroundStyle("#5B6370")]} />;
+    if (kind === "next") return <Circle modifiers={[frame({ width: 12, height: 12 }), foregroundStyle("#000000"), strokeBorder({ content: props.soft, style: { lineWidth: 2.5 } })]} />;
+    return <Circle modifiers={[frame({ width: 8, height: 8 }), foregroundStyle("#5B6370")]} />;
   }
-  const steps = props.steps.map((step) => (
-    <VStack key={step.name} spacing={4} modifiers={[frame({ maxWidth: 200 })]}>
-      <ZStack modifiers={[frame({ height: 12 })]}>{stepDot(step.kind)}</ZStack>
-      <Text modifiers={[font({ size: 13, weight: "semibold" }), foregroundStyle(step.kind === "todo" ? "#9AA1AB" : "#FFFFFF"), lineLimit(1)]}>{step.name}</Text>
-      <Text modifiers={[font({ size: 12 }), monospacedDigit(), foregroundStyle("#9AA1AB"), lineLimit(1)]}>{step.kind === "next" ? "sigue" : step.time === "" ? " " : step.time}</Text>
+  /** The line into a step: lit once taken, half lit while it runs, the track before. */
+  function stretch(index: number) {
+    const step = props.steps[index];
+    if (step === undefined || index === 0) return "#00000000";
+    if (step.kind === "done") return props.soft;
+    return step.kind === "next" ? props.softDim : ISLAND_TRACK;
+  }
+  const last = props.steps.length - 1;
+  const steps = props.steps.map((step, index) => (
+    <VStack key={step.name} spacing={3} modifiers={[frame({ maxWidth: 400 })]}>
+      <Overlay alignment="topLeading">
+        <VStack spacing={2}>
+          <Text modifiers={[font({ size: 11 }), frame({ height: 13 })]}> </Text>
+          <ZStack modifiers={[frame({ height: 12 })]}>
+            <HStack spacing={0}>
+              <Rectangle modifiers={[frame({ maxWidth: 400, minHeight: 2, maxHeight: 2 }), foregroundStyle(stretch(index))]} />
+              <Rectangle modifiers={[frame({ maxWidth: 400, minHeight: 2, maxHeight: 2 }), foregroundStyle(index === last ? "#00000000" : stretch(index + 1))]} />
+            </HStack>
+            {stepDot(step.kind)}
+          </ZStack>
+        </VStack>
+        <Overlay.Content>
+          <Text modifiers={[font({ size: 11, weight: "medium" }), monospacedDigit(), foregroundStyle(GRAY), lineLimit(1), frame({ width: 64, height: 13 }), offset({ x: -32, y: 0 })]}>{step.gap}</Text>
+        </Overlay.Content>
+      </Overlay>
+      <Text modifiers={[font({ size: 13, weight: "semibold" }), foregroundStyle(step.kind === "todo" ? GRAY : "#FFFFFF"), lineLimit(1)]}>{step.name}</Text>
+      <Text modifiers={[font({ size: 12 }), monospacedDigit(), foregroundStyle(GRAY), lineLimit(1)]}>{step.kind === "next" ? "sigue" : step.time === "" ? " " : step.time}</Text>
     </VStack>
   ));
-  const symbol = props.state === "on_break" ? "fork.knife" : "briefcase.fill";
   const spanish = environment("locale", "es_MX");
   return {
     banner: (
       <VStack alignment="leading" spacing={8} modifiers={[padding({ horizontal: 16, vertical: 14 }), activityBackgroundTint(props.band), foregroundStyle(props.onBand), spanish]}>
-        <HStack spacing={12}>
+        <HStack alignment="center" spacing={12}>
           <VStack alignment="leading" spacing={2}>
             <HStack spacing={8}>
               <Text modifiers={[font({ size: 12, weight: "heavy" }), foregroundStyle(props.band), frame({ width: 26, height: 26 }), background("#FFFFFF", shapes.roundedRectangle({ cornerRadius: 8 }))]}>{props.initials}</Text>
               <Text modifiers={[font({ size: 14, weight: "medium" }), opacity(0.85), lineLimit(1)]}>{props.company}</Text>
             </HStack>
-            {timer(40, "semibold", props.onBand)}
+            {timer(40, props.onBand, "leading")}
             <Text modifiers={[font({ size: 15, weight: "medium" }), lineLimit(1)]}>{`${props.status} ${props.since}`}</Text>
           </VStack>
           <Spacer />
-          {arc(62, props.onBand, 0.24)}
+          {arc(64, props.onBand, props.bandTrack)}
         </HStack>
         <ProgressView value={props.share} modifiers={[tint(props.onBand)]} />
         <HStack>
@@ -94,26 +118,22 @@ function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
         </HStack>
       </VStack>
     ),
-    compactLeading: (
-      <HStack spacing={4} modifiers={[padding({ leading: 2 })]}>
-        <Image systemName={symbol} size={14} color={props.soft} />
-        <Text modifiers={[font({ size: 14, weight: "semibold" }), foregroundStyle(props.soft), lineLimit(1)]}>{props.initials}</Text>
-      </HStack>
-    ),
-    compactTrailing: timer(15, "semibold", props.soft),
-    minimal: <Image systemName={symbol} size={14} color={props.soft} />,
-    expandedLeading: arc(44, props.soft, 0.3),
+    // Tight to the camera: a timer takes all the width it is offered, so it gets a fixed one and sits against the edge.
+    compactLeading: <ZStack modifiers={[padding({ leading: 4 })]}>{arc(19, props.soft, ISLAND_TRACK)}</ZStack>,
+    compactTrailing: <ZStack modifiers={[frame({ width: 58, alignment: "trailing" }), padding({ trailing: 2 })]}>{timer(15, props.soft, "trailing")}</ZStack>,
+    minimal: arc(19, props.soft, ISLAND_TRACK),
+    expandedLeading: <ZStack modifiers={[padding({ leading: 6, top: 6 })]}>{arc(40, props.soft, ISLAND_TRACK)}</ZStack>,
     expandedCenter: (
-      <VStack alignment="leading" spacing={0}>
-        <Text modifiers={[font({ size: 17, weight: "semibold" })]}>{props.status}</Text>
-        <Text modifiers={[font({ size: 14, weight: "medium" }), foregroundStyle("#9AA1AB"), lineLimit(1)]}>{`${props.company} · ${props.since}`}</Text>
+      <VStack alignment="leading" spacing={1} modifiers={[frame({ maxWidth: 400, alignment: "leading" }), padding({ top: 6, leading: 4 })]}>
+        <Text modifiers={[font({ size: 17, weight: "semibold" }), lineLimit(1)]}>{props.status}</Text>
+        <Text modifiers={[font({ size: 13, weight: "medium" }), foregroundStyle(GRAY), lineLimit(1)]}>{`${props.company} · ${props.since}`}</Text>
       </VStack>
     ),
-    expandedTrailing: timer(30, "semibold", props.soft),
+    expandedTrailing: <ZStack modifiers={[frame({ width: 104, alignment: "trailing" }), padding({ trailing: 6, top: 6 })]}>{timer(28, props.soft, "trailing")}</ZStack>,
     expandedBottom: (
-      <VStack spacing={10} modifiers={[padding({ top: 6 }), spanish]}>
+      <VStack spacing={8} modifiers={[padding({ top: 4, horizontal: 4 }), spanish]}>
         <HStack alignment="top" spacing={0}>{steps}</HStack>
-        <Text modifiers={[font({ size: 13, weight: "medium" }), foregroundStyle("#9AA1AB")]}>Toque para abrir Hoy</Text>
+        <Text modifiers={[font({ size: 12, weight: "medium" }), foregroundStyle(GRAY)]}>Toque para abrir Hoy</Text>
       </VStack>
     ),
   };

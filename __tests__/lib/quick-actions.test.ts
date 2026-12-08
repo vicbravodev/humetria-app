@@ -5,7 +5,7 @@ import { quickActionsFor, syncQuickActions } from "../../lib/quick-actions";
 
 jest.mock("expo-quick-actions", () => ({ setItems: jest.fn(() => Promise.resolve()) }));
 
-const WORKING: DayGlance = { state: "working", title: "Está trabajando", detail: "Entró a las 9:02", next: "Salir a comer", url: "humetria://", markUrl: "humetria://mark?type=break_start", company: "Humetría", initials: "H", band: "#0B7A6F", onBand: "#FFFFFF", soft: "#0B7A6F", status: "", since: "", worked: "", timerFrom: "", share: 0, steps: [] };
+const WORKING: DayGlance = { state: "working", title: "Está trabajando", detail: "Entró a las 9:02", next: "Salir a comer", url: "humetria://", markUrl: "humetria://mark?type=break_start", company: "Humetría", initials: "H", band: "#0B7A6F", onBand: "#FFFFFF", bandTrack: "#5BA59D", soft: "#0B7A6F", softDim: "#063D38", status: "", since: "", worked: "", timerFrom: "", share: 0, steps: [] };
 
 describe("quickActionsFor", () => {
   // The long press names the mark on its own item: choosing it is the person's intent, unlike a tap on a glance.

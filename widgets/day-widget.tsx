@@ -26,23 +26,24 @@ type DayWidgetProps = DayGlance & typeof H_ARC;
  */
 function DayWidgetLayout(props: DayWidgetProps, context: WidgetEnvironment) {
   "widget";
-  function arc(size: number, color: string, track: number) {
+  // Solid colors only: dots that overlap with transparency add up and the stroke looks beaded, as if cut.
+  function arc(size: number, color: string, track: string) {
     const height = size * props.ratio;
     const dot = size * props.dot;
     const filled = Math.round(props.share * (props.arch.length / 2));
-    function dots(points: number[], lit: number) {
+    function dots(points: number[], lit: number, name: string) {
       const out = [];
       for (let index = 0; index < points.length / 2; index += 1) {
         const x = (points[index * 2] ?? 0) * size - dot / 2;
         const y = (points[index * 2 + 1] ?? 0) * height - dot / 2;
-        out.push(<Circle key={`${String(lit)}-${String(index)}`} modifiers={[frame({ width: dot, height: dot }), foregroundStyle(color), opacity(index < lit ? 1 : track), offset({ x, y })]} />);
+        out.push(<Circle key={`${name}-${String(index)}`} modifiers={[frame({ width: dot, height: dot }), foregroundStyle(index < lit ? color : track), offset({ x, y })]} />);
       }
       return out;
     }
     return (
       <ZStack alignment="topLeading" modifiers={[frame({ width: size, height, alignment: "topLeading" })]}>
-        {dots(props.stem, 0)}
-        {dots(props.arch, filled)}
+        {dots(props.stem, 0, "stem")}
+        {dots(props.arch, filled, "arch")}
       </ZStack>
     );
   }
@@ -53,12 +54,14 @@ function DayWidgetLayout(props: DayWidgetProps, context: WidgetEnvironment) {
   }
   const next = props.next === "" ? props.detail : `Sig.: ${props.next.toLowerCase()}`;
   const status = props.status === "" ? props.title : props.status;
-  if (context.widgetFamily === "accessoryInline") return <Text modifiers={[environment("locale", "es_MX")]}>{props.since === "" ? status : `${status} ${props.since}`}</Text>;
+  // iOS draws «Please adopt containerBackground API» instead of a widget without one, the locked screen's included.
+  const clear = containerBackground("#00000000", "widget");
+  if (context.widgetFamily === "accessoryInline") return <Text modifiers={[environment("locale", "es_MX"), clear, widgetURL(props.url)]}>{props.since === "" ? status : `${status} ${props.since}`}</Text>;
   if (context.widgetFamily === "accessoryRectangular") {
     return (
-      <VStack alignment="leading" spacing={1} modifiers={[widgetURL(props.url)]}>
+      <VStack alignment="leading" spacing={1} modifiers={[clear, widgetURL(props.url), environment("locale", "es_MX")]}>
         <HStack spacing={6}>
-          {arc(16, "#FFFFFF", 0.3)}
+          {arc(16, "#FFFFFF", "#5E5E5E")}
           <Text modifiers={[font({ size: 15, weight: "bold" }), lineLimit(1)]}>{status}</Text>
         </HStack>
         <Text modifiers={[font({ size: 14 }), monospacedDigit(), lineLimit(1)]}>{props.since === "" ? props.detail : `${props.worked} ${props.since}`}</Text>
@@ -71,7 +74,7 @@ function DayWidgetLayout(props: DayWidgetProps, context: WidgetEnvironment) {
       <HStack alignment="top">
         <Text modifiers={[font({ size: 13, weight: "heavy" }), foregroundStyle(props.band), frame({ width: 28, height: 28 }), background("#FFFFFF", shapes.roundedRectangle({ cornerRadius: 8 }))]}>{props.initials}</Text>
         <Spacer />
-        {arc(34, props.onBand, 0.24)}
+        {arc(36, props.onBand, props.bandTrack)}
       </HStack>
       <Spacer />
       <Text modifiers={[font({ size: 15, weight: "semibold" }), lineLimit(1)]}>{status}</Text>
@@ -92,7 +95,9 @@ const EMPTY: DayGlance = {
   initials: "H",
   band: "#0B7A6F",
   onBand: "#FFFFFF",
+  bandTrack: "#5BA59D",
   soft: "#0B7A6F",
+  softDim: "#063D38",
   status: "",
   since: "",
   worked: "",
