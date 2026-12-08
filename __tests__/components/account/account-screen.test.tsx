@@ -62,8 +62,30 @@ describe("Cuenta", () => {
     await renderAccount();
 
     expect(await screen.findByText("María López")).toBeTruthy();
-    expect(screen.getByText("Constructora Acme")).toBeTruthy();
+    // Above the title, as every tab, and under the person's name.
+    expect(screen.getAllByText("Constructora Acme")).toHaveLength(2);
     expect(screen.getByText("ML")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cuenta" })).toBeNull();
+  });
+
+  it("names the person's center beside the company", async () => {
+    jest.mocked(apiFetch).mockResolvedValue({
+      now: "2026-12-07T15:00:00Z",
+      company: { slug: "acme", name: "Constructora Acme" },
+      person: { firstName: "María", fullName: "María López" },
+      day: { center: "Obra Norte", timezone: "America/Mexico_City", schedule: null, marks: [], next: ["start"] },
+      sections: [],
+    });
+    await renderAccount();
+
+    expect(await screen.findByText("Constructora Acme · Obra Norte")).toBeTruthy();
+  });
+
+  it("says what removing the phone costs, and which version this is", async () => {
+    await renderAccount();
+
+    expect(await screen.findByText("Necesitará otra invitación")).toBeTruthy();
+    expect(screen.getByText(/^Versión /)).toBeTruthy();
   });
 
   it("offers the reminder on arrival, off until the person turns it on", async () => {

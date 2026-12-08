@@ -7,7 +7,9 @@ import { useSession } from "../../hooks/use-session";
 import { removePhone, signOut } from "../../lib/account";
 import { APP_VERSION } from "../../lib/api";
 import { forgetDevice } from "../../lib/auth";
-import { BodyText } from "../../lib/components/BodyText";
+import { CompanyTop } from "../home/company-top";
+import { Logo } from "../entry/brand";
+import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Screen } from "../../lib/components/Screen";
@@ -15,11 +17,31 @@ import { errorMessage } from "../../lib/error-messages";
 import { initials } from "../../lib/initials";
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
 
-function Action({ title, danger = false, onPress }: { title: string; danger?: boolean; onPress: () => void }) {
+interface ActionProps {
+  title: string;
+  subtitle?: string;
+  icon: IconName;
+  danger?: boolean;
+  first?: boolean;
+  onPress: () => void;
+}
+
+function Action({ title, subtitle, icon, danger = false, first = false, onPress }: ActionProps) {
   const theme = useTheme();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
-      <Text style={[styles.actionText, { color: danger ? theme.danger : theme.primary }]}>{title}</Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={[styles.action, first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}
+    >
+      <View style={[styles.tile, { backgroundColor: danger ? theme.dangerBackground : theme.accent }]}>
+        <Icon name={icon} color={danger ? theme.danger : theme.primary} size={18} />
+      </View>
+      <View style={styles.actionBody}>
+        <Text style={[styles.actionText, { color: danger ? theme.danger : theme.foreground }]}>{title}</Text>
+        {subtitle !== undefined ? <Text style={[styles.actionSub, { color: theme.mutedForeground }]}>{subtitle}</Text> : null}
+      </View>
     </Pressable>
   );
 }
@@ -64,12 +86,12 @@ export default function AccountScreen() {
   }
 
   return (
-    <Screen title="Su cuenta">
+    <Screen title="Su cuenta" top={<CompanyTop account={false} />}>
       <ListGroup>
         <ListRow
           first
           title={data.person.fullName}
-          subtitle={data.company.name}
+          subtitle={data.day?.center == null ? data.company.name : `${data.company.name} · ${data.day.center}`}
           leading={
             <View style={[styles.avatar, { backgroundColor: theme.accent }]}>
               <Text style={[styles.initials, { color: theme.primary }]}>{initials(data.person.fullName)}</Text>
@@ -81,15 +103,16 @@ export default function AccountScreen() {
         <ArrivalSwitch session={current} />
       </ListGroup>
       <ListGroup title="Este teléfono">
-        <Action title="Salir" onPress={() => void leave()} />
-        <View style={[styles.separator, { backgroundColor: theme.separator }]} />
-        <Action title="Quitar este teléfono" danger onPress={confirmRemove} />
+        <Action first title="Salir" subtitle="Su llave sigue en este teléfono" icon={ICONS.exit} onPress={() => void leave()} />
+        <Action title="Quitar este teléfono" subtitle="Necesitará otra invitación" icon={ICONS.key} danger onPress={confirmRemove} />
       </ListGroup>
       {failure !== null ? <Text style={[styles.failure, { color: theme.danger }]}>{errorMessage(failure)}</Text> : null}
-      <BodyText muted>
-        Salir cierra su sesión; su llave sigue en este teléfono. Humetría {APP_VERSION}
-        {Platform.OS === "ios" ? " para iPhone" : " para Android"}.
-      </BodyText>
+      <View style={styles.brand}>
+        <Logo width={84} />
+        <Text style={[styles.version, { color: theme.mutedForeground }]}>
+          {`Versión ${APP_VERSION}${Platform.OS === "ios" ? " para iPhone" : " para Android"}`}
+        </Text>
+      </View>
     </Screen>
   );
 }
@@ -97,8 +120,12 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   avatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   initials: { fontSize: 17, fontFamily: fonts.semibold },
-  action: { minHeight: MIN_TOUCH_TARGET + 8, justifyContent: "center", paddingHorizontal: 16 },
+  action: { minHeight: MIN_TOUCH_TARGET + 8, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
+  tile: { width: 34, height: 34, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  actionBody: { flex: 1, gap: 2 },
   actionText: { fontSize: 17, fontFamily: fonts.regular },
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: 16 },
+  actionSub: { fontSize: 14, fontFamily: fonts.regular },
+  brand: { alignItems: "center", gap: 4, opacity: 0.8 },
+  version: { fontSize: 12, fontFamily: fonts.regular },
   failure: { fontSize: 15, fontFamily: fonts.regular },
 });

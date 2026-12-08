@@ -6,7 +6,7 @@ import { initials } from "../../lib/initials";
 import { fonts, useTheme } from "../../lib/tokens";
 
 /** The company at the top of Inicio, and the person's initials in glass, which open the account. */
-export function HomeHeader({ company, person }: { company: string; person: string }) {
+export function HomeHeader({ company, person }: { company: string; person: string | null }) {
   const theme = useTheme();
 
   return (
@@ -17,9 +17,11 @@ export function HomeHeader({ company, person }: { company: string; person: strin
         </View>
         <Text numberOfLines={1} style={[styles.name, { color: theme.foreground }]}>{company}</Text>
       </View>
-      <GlassButton label="Cuenta" onPress={() => { router.push("/account"); }}>
-        <Text style={[styles.person, { color: theme.primary }]}>{initials(person)}</Text>
-      </GlassButton>
+      {person !== null ? (
+        <GlassButton label="Cuenta" onPress={() => { router.push("/account"); }}>
+          <Text style={[styles.person, { color: theme.primary }]}>{initials(person)}</Text>
+        </GlassButton>
+      ) : null}
     </View>
   );
 }

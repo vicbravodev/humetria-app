@@ -60,10 +60,18 @@ beforeEach(() => {
 });
 
 describe("Pendientes", () => {
+  it("names the company at the top, with the account in glass", async () => {
+    await renderPending();
+
+    expect(await screen.findByText("Constructora Acme")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cuenta" })).toBeTruthy();
+  });
+
   it("lists what the app does first, and what opens in the browser apart", async () => {
     await renderPending();
 
-    const rows = await screen.findAllByRole("button");
+    // The account, in glass above the title, is not one of them.
+    const rows = (await screen.findAllByRole("button")).filter((row) => row.props.accessibilityLabel !== "Cuenta");
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveAccessibleName("Mi ingreso, 3");
     expect(rows[1]).toHaveAccessibleName("Confirme su semana, 1");

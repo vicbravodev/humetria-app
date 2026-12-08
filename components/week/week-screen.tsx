@@ -1,12 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
+import { CompanyTop } from "../home/company-top";
 import { useSession } from "../../hooks/use-session";
 import { useWeek } from "../../hooks/use-week";
 import { Badge, type BadgeTone } from "../../lib/components/Badge";
 import { Button } from "../../lib/components/Button";
+import { GlassButton } from "../../lib/components/GlassButton";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
@@ -23,21 +25,21 @@ function Nav({ week, onGo }: { week: Week; onGo: (start: string) => void }) {
   const total = durationLabel(week.summary.ordinaryMinutes + week.summary.overtimeMinutes);
   return (
     <View style={styles.nav}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Semana anterior" style={styles.navButton} onPress={() => {
+      <GlassButton label="Semana anterior" onPress={() => {
         onGo(week.previous);
       }}>
-        <Icon name={ICONS.back} color={theme.primary} />
-      </Pressable>
+        <Icon name={ICONS.back} color={theme.foreground} />
+      </GlassButton>
       <View style={styles.navText}>
         <Text style={[styles.range, { color: theme.foreground }]}>{rangeLabel(week.week)}</Text>
         <Text style={[styles.total, { color: theme.mutedForeground }]}>{total}</Text>
       </View>
       {week.next !== null ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Semana siguiente" style={styles.navButton} onPress={() => {
+        <GlassButton label="Semana siguiente" onPress={() => {
           if (week.next !== null) onGo(week.next);
         }}>
-          <Icon name={ICONS.chevron} color={theme.primary} />
-        </Pressable>
+          <Icon name={ICONS.chevron} color={theme.foreground} />
+        </GlassButton>
       ) : <View style={styles.navButton} />}
     </View>
   );
@@ -61,7 +63,6 @@ function Days({ week }: { week: Week }) {
             trailing={
               <View style={styles.trailing}>
                 {asked.has(day.date) ? <Badge label="Pendiente" tone="warning" /> : <Text style={[styles.hours, { color: theme.mutedForeground }]}>{hours}</Text>}
-                <Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />
               </View>
             }
             onPress={() => {
@@ -123,7 +124,7 @@ function WeekView({ session, week, onGo }: { session: WorkerSession; week: Week;
   }
 
   return (
-    <Screen title="Su semana">
+    <Screen title="Su semana" top={<CompanyTop />}>
       <View style={styles.badge}><Badge label={status.label} tone={status.tone} /></View>
       <Nav week={week} onGo={onGo} />
       {notice !== null ? <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}

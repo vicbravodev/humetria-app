@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { Linking, StyleSheet, Text, View } from "react-native";
 
 import { useHome } from "../../hooks/use-home";
+import { HomeHeader } from "../home/home-header";
 import { useSession } from "../../hooks/use-session";
 import { Badge } from "../../lib/components/Badge";
 import { BodyText } from "../../lib/components/BodyText";
@@ -66,7 +67,7 @@ export default function PendingScreen() {
   const onWeb = items.filter((item) => item.opens.in === "web");
 
   return (
-    <Screen title="Pendientes" subtitle="Lo que espera su respuesta o su confirmación.">
+    <Screen top={<HomeHeader company={data.company.name} person={data.person.fullName} />} title="Pendientes" subtitle="Lo que espera su respuesta o su confirmación.">
       {items.length === 0 ? (
         <View style={styles.empty}>
           <Text style={[styles.emptyTitle, { color: theme.foreground }]}>Nada pendiente</Text>

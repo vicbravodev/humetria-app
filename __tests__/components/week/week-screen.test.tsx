@@ -17,6 +17,11 @@ jest.mock("expo-secure-store", () => ({
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
+jest.mock("../../../lib/home", () => ({
+  fetchHome: jest.fn(() =>
+    Promise.resolve({ now: "2026-12-07T15:00:00Z", company: { name: "Alba del Bajío" }, person: { firstName: "Ximena", fullName: "Ximena Chávez" }, day: null, sections: [] }),
+  ),
+}));
 jest.mock("../../../lib/week", () => ({
   ...jest.requireActual<typeof import("../../../lib/week")>("../../../lib/week"),
   fetchWeek: jest.fn(),
@@ -69,6 +74,13 @@ beforeEach(() => {
 });
 
 describe("Mi semana", () => {
+  it("names the company at the top, with the account in glass", async () => {
+    await renderWeek();
+
+    expect(await screen.findByText("Alba del Bajío")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cuenta" })).toBeTruthy();
+  });
+
   it("shows the last week that ended, its days and its total", async () => {
     await renderWeek();
 
