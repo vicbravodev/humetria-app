@@ -81,18 +81,22 @@ function Today({ data }: { data: HomeData }) {
   );
 
   return (
-    <ScrollView
-      style={{ backgroundColor: Platform.OS === "android" ? theme.surface : theme.card }}
-      contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
-    >
-      <DayBand company={data.company} date={bandDate(now, timezone)} place={day?.center ?? data.company.name} day={day} now={now} waiting={queued.length} />
-      <View style={styles.body}>
-        <FlashBanner />
-        {day === null ? null : punch.data?.agreement ? <AgreementCard /> : <Actions day={day} now={now} />}
-        {day === null ? null : <MarkTimeline rows={dayTimeline(day, phone)} />}
-        <OfflineQueue />
-      </View>
-    </ScrollView>
+    <View style={styles.page}>
+      <ScrollView
+        style={{ backgroundColor: Platform.OS === "android" ? theme.surface : theme.card }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
+      >
+        <DayBand company={data.company} date={bandDate(now, timezone)} place={day?.center ?? data.company.name} day={day} now={now} waiting={queued.length} />
+        <View style={styles.body}>
+          <FlashBanner />
+          {day === null ? null : punch.data?.agreement ? <AgreementCard /> : <Actions day={day} now={now} />}
+          {day === null ? null : <MarkTimeline rows={dayTimeline(day, phone)} />}
+          <OfflineQueue />
+        </View>
+      </ScrollView>
+      {/* Under the clock and the battery, the band's color stays put: what scrolls passes beneath it, not over them. */}
+      <View pointerEvents="none" style={[styles.statusBar, { height: insets.top, backgroundColor: theme.band }]} />
+    </View>
   );
 }
 
@@ -116,6 +120,8 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1 },
+  statusBar: { position: "absolute", top: 0, left: 0, right: 0 },
   body: { paddingHorizontal: 20, paddingTop: 16, gap: 18 },
   actions: { gap: 4 },
 });

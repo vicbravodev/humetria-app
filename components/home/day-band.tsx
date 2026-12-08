@@ -34,8 +34,10 @@ function Hours({ day, now }: { day: Day; now: Date }) {
   if (!visible) {
     return (
       <HoursArc fill={{ worked: 0, pause: null }} label="Sus horas, ocultas" color={theme.onBand}>
-        <Pressable accessibilityRole="button" onPress={() => void reveal()} style={styles.reveal}>
-          <Text style={[styles.revealText, { color: theme.onBand }]}>Ver mis horas</Text>
+        {/* Inside the h, where the hours go: a lock and a short word that fit between its legs. */}
+        <Pressable accessibilityRole="button" accessibilityLabel="Ver mis horas" onPress={() => void reveal()} hitSlop={8} style={styles.reveal}>
+          <Icon name={ICONS.lock} color={theme.onBand} size={24} />
+          <Text style={[styles.revealText, { color: theme.onBand }]}>Ver horas</Text>
         </Pressable>
       </HoursArc>
     );
@@ -98,8 +100,8 @@ const styles = StyleSheet.create({
   date: { fontSize: 14, lineHeight: 18, textAlign: "right", opacity: 0.85, fontFamily: fonts.regular, flexShrink: 1 },
   worked: { fontSize: 43, lineHeight: 48, fontFamily: fonts.semibold, fontVariant: ["tabular-nums"] },
   of: { fontSize: 14, fontFamily: fonts.regular, opacity: 0.85 },
-  reveal: { minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
-  revealText: { fontSize: 17, fontFamily: fonts.semibold, textDecorationLine: "underline" },
+  reveal: { minHeight: 44, width: 96, alignItems: "center", justifyContent: "center", gap: 4 },
+  revealText: { fontSize: 14, fontFamily: fonts.semibold },
   line: { fontSize: 17, fontFamily: fonts.medium, textAlign: "center" },
   lineAlone: { marginTop: 28, marginBottom: 12 },
   offline: { flexDirection: "row", alignSelf: "center", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999 },
