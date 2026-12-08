@@ -16,11 +16,8 @@ describe("the production build", () => {
 });
 
 describe("the upload to Google Play", () => {
+  // The service account's key lives in EAS's credentials, never in the repository.
   it("goes to the closed test as a draft, which is published from Play Console", () => {
-    expect(easConfig.submit.production.android).toEqual({
-      serviceAccountKeyPath: "./google-play-service-account.json",
-      track: "alpha",
-      releaseStatus: "draft",
-    });
+    expect(easConfig.submit.production.android).toEqual({ track: "alpha", releaseStatus: "draft" });
   });
 });

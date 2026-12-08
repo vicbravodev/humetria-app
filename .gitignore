@@ -18,5 +18,5 @@ yarn-error.log*
 /ios/
 /android/
 
-# The key of the Google Play service account EAS uploads with: never in the repository.
+# The key of the Google Play service account goes in EAS credentials, never in the repository.
 google-play-service-account.json
