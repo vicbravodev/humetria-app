@@ -43,9 +43,17 @@ class DayWidgetProvider : AppWidgetProvider() {
       return if (height < 100) row else tall
     }
 
+    private fun badge(state: String): Int = when (state) {
+      "working" -> R.drawable.humetria_widget_working
+      "on_break" -> R.drawable.humetria_widget_break
+      "finished" -> R.drawable.humetria_widget_finished
+      else -> R.drawable.humetria_widget_waiting
+    }
+
     private fun fill(context: Context, layout: Int, glance: Glance, tall: Boolean): RemoteViews {
       val views = RemoteViews(context.packageName, layout)
       views.setTextViewText(R.id.humetria_widget_title, glance.title)
+      views.setImageViewResource(R.id.humetria_widget_badge, badge(glance.state))
       if (tall) {
         views.setTextViewText(R.id.humetria_widget_detail, glance.detail)
         views.setViewVisibility(R.id.humetria_widget_detail, if (glance.detail.isEmpty()) View.GONE else View.VISIBLE)
@@ -57,6 +65,7 @@ class DayWidgetProvider : AppWidgetProvider() {
       }
       views.setTextViewText(R.id.humetria_widget_next, next)
       views.setViewVisibility(R.id.humetria_widget_next, if (next.isEmpty()) View.GONE else View.VISIBLE)
+      if (tall) views.setViewVisibility(R.id.humetria_widget_hint, if (next.isEmpty()) View.VISIBLE else View.GONE)
       views.setOnClickPendingIntent(R.id.humetria_widget_root, OpenLink.pending(context, glance.url, 1))
       return views
     }
