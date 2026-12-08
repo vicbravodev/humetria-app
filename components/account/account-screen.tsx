@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useHome } from "../../hooks/use-home";
+import { AppearanceRow } from "./appearance-row";
 import { ArrivalSwitch } from "./arrival-switch";
 import { useSession } from "../../hooks/use-session";
 import { removePhone, signOut } from "../../lib/account";
@@ -101,6 +102,9 @@ export default function AccountScreen() {
       </ListGroup>
       <ListGroup title="Avisos">
         <ArrivalSwitch session={current} />
+      </ListGroup>
+      <ListGroup>
+        <AppearanceRow first />
       </ListGroup>
       <ListGroup title="Este teléfono">
         <Action first title="Salir" subtitle="Su llave sigue en este teléfono" icon={ICONS.exit} onPress={() => void leave()} />

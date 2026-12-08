@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { keepPortrait } from "../hooks/use-turnable";
 import { useSession } from "../hooks/use-session";
+import { restoreLook } from "../lib/appearance";
 import { defineArrivalReminder } from "../lib/arrival";
 import { defineOfflineDelivery } from "../lib/offline/background";
 
@@ -19,7 +20,8 @@ export default function RootLayout() {
   const loadFromStorage = useSession((state) => state.loadFromStorage);
 
   useEffect(() => {
-    void loadFromStorage().then(() => {
+    // The person's appearance before the first screen, so it never flashes in the other one.
+    void Promise.all([loadFromStorage(), restoreLook()]).then(() => {
       setHydrated(true);
     });
   }, [loadFromStorage]);

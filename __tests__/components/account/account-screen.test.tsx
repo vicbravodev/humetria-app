@@ -6,6 +6,7 @@ import AccountScreen from "../../../components/account/account-screen";
 import { useSession } from "../../../hooks/use-session";
 import { removePhone, signOut } from "../../../lib/account";
 import { ApiError, apiFetch } from "../../../lib/api";
+import { chooseLook } from "../../../lib/appearance";
 import { forgetDevice } from "../../../lib/auth";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -22,6 +23,11 @@ jest.mock("../../../lib/api", () => ({
 }));
 jest.mock("../../../lib/account");
 jest.mock("../../../lib/auth");
+jest.mock("../../../lib/appearance", () => ({
+  ...jest.requireActual<typeof import("../../../lib/appearance")>("../../../lib/appearance"),
+  savedLook: jest.fn(() => Promise.resolve("auto")),
+  chooseLook: jest.fn(() => Promise.resolve()),
+}));
 jest.mock("../../../lib/arrival", () => ({ arrivalOn: jest.fn(() => Promise.resolve(false)), turnArrival: jest.fn() }));
 
 const alert = jest.spyOn(Alert, "alert");
@@ -58,6 +64,20 @@ beforeEach(() => {
 });
 
 describe("Cuenta", () => {
+  it("lets the person choose the appearance: as the phone, light or dark", async () => {
+    await renderAccount();
+
+    const row = await screen.findByRole("button", { name: "Apariencia: Automática" });
+    await fireEvent.press(row);
+    expect(alert).toHaveBeenCalledWith("Apariencia", undefined, expect.arrayContaining([
+      expect.objectContaining({ text: "Automática" }), expect.objectContaining({ text: "Clara" }), expect.objectContaining({ text: "Oscura" }),
+    ]));
+    pressAlertButton("Oscura");
+
+    expect(chooseLook).toHaveBeenCalledWith("dark");
+    expect(await screen.findByRole("button", { name: "Apariencia: Oscura" })).toBeTruthy();
+  });
+
   it("shows who is signed in and at which company", async () => {
     await renderAccount();
 
