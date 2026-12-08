@@ -8,7 +8,8 @@ App de React Native + Expo para la persona trabajadora de Humetría: marcar asis
 - **TypeScript strictest** — `strict: true`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`
 - **TanStack Query** para fetching y cache
 - **Zustand** para estado global (sesión, configuración)
-- **MMKV** para almacenamiento offline rápido
+- **expo-secure-store** para la sesión (`worker_session`)
+- **MMKV (pendiente)** para almacenamiento offline rápido. `react-native-mmkv` v4 y `react-native-nitro-modules` usan código nativo (Nitro/C++) y rompen EAS Build en managed workflow; se desinstalaron. Reinstalarlos (con `--legacy-peer-deps`) cuando se configure un development build.
 - **Jest + jest-expo + Testing Library** para tests
 - **Expo EAS Build** para builds de preview (el dueño recibe QR, no instala herramientas)
 

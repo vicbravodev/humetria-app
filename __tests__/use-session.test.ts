@@ -1,0 +1,170 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+
+import {
+  SESSION_STORAGE_KEY,
+  isWorkerSession,
+  readStoredSession,
+  useSession,
+} from "../hooks/use-session";
+import type { WorkerSession } from "../types/worker";
+
+jest.mock("expo-secure-store", () => {
+  const store = new Map<string, string>();
+  return {
+    getItemAsync: jest.fn((key: string) => Promise.resolve(store.get(key) ?? null)),
+    setItemAsync: jest.fn((key: string, value: string) => {
+      store.set(key, value);
+      return Promise.resolve();
+    }),
+    deleteItemAsync: jest.fn((key: string) => {
+      store.delete(key);
+      return Promise.resolve();
+    }),
+  };
+});
+
+jest.mock("@react-native-async-storage/async-storage", () => {
+  const store = new Map<string, string>();
+  return {
+    __esModule: true,
+    default: {
+      getItem: jest.fn((key: string) => Promise.resolve(store.get(key) ?? null)),
+      setItem: jest.fn((key: string, value: string) => {
+        store.set(key, value);
+        return Promise.resolve();
+      }),
+      removeItem: jest.fn((key: string) => {
+        store.delete(key);
+        return Promise.resolve();
+      }),
+    },
+  };
+});
+
+const session: WorkerSession = {
+  slug: "acme",
+  name: "María López",
+  token: "tok-123",
+};
+
+beforeEach(async () => {
+  await SecureStore.deleteItemAsync(SESSION_STORAGE_KEY);
+  jest.clearAllMocks();
+  useSession.setState({ session: null });
+});
+
+describe("isWorkerSession", () => {
+  it("accepts a complete session", () => {
+    expect(isWorkerSession(session)).toBe(true);
+  });
+
+  it.each([null, undefined, "x", 3, [], {}, { ...session, token: 5 }])(
+    "rejects %p",
+    (value) => {
+      expect(isWorkerSession(value)).toBe(false);
+    },
+  );
+});
+
+describe("readStoredSession", () => {
+  it("uses the worker_session key", () => {
+    expect(SESSION_STORAGE_KEY).toBe("worker_session");
+  });
+
+  it("returns null when nothing is stored", async () => {
+    expect(await readStoredSession()).toBeNull();
+  });
+
+  it("returns null for corrupt JSON", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, "{not json");
+    expect(await readStoredSession()).toBeNull();
+  });
+
+  it("returns null for JSON that is not a session", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify({ foo: "bar" }));
+    expect(await readStoredSession()).toBeNull();
+  });
+
+  it("returns the stored session", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify(session));
+    expect(await readStoredSession()).toEqual(session);
+  });
+});
+
+describe("useSession", () => {
+  it("setSession stores the session in state and SecureStore", async () => {
+    await useSession.getState().setSession(session);
+
+    expect(useSession.getState().session).toEqual(session);
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      "worker_session",
+      JSON.stringify(session),
+    );
+  });
+
+  it("clearSession clears state and SecureStore", async () => {
+    await useSession.getState().setSession(session);
+    await useSession.getState().clearSession();
+
+    expect(useSession.getState().session).toBeNull();
+    expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith("worker_session");
+    expect(await readStoredSession()).toBeNull();
+  });
+
+  it("loadFromStorage hydrates state from SecureStore", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify(session));
+    await useSession.getState().loadFromStorage();
+
+    expect(useSession.getState().session).toEqual(session);
+  });
+
+  it("loadFromStorage leaves null when stored data is invalid", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify({ foo: "bar" }));
+    await useSession.getState().loadFromStorage();
+
+    expect(useSession.getState().session).toBeNull();
+  });
+});
+
+describe("useSession on web", () => {
+  const originalOS = Platform.OS;
+
+  beforeEach(async () => {
+    Platform.OS = "web";
+    await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    Platform.OS = originalOS;
+  });
+
+  it("setSession stores in AsyncStorage and not in SecureStore", async () => {
+    await useSession.getState().setSession(session);
+
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+      "worker_session",
+      JSON.stringify(session),
+    );
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  });
+
+  it("loadFromStorage hydrates from AsyncStorage", async () => {
+    await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    await useSession.getState().loadFromStorage();
+
+    expect(useSession.getState().session).toEqual(session);
+    expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+  });
+
+  it("clearSession removes from AsyncStorage", async () => {
+    await useSession.getState().setSession(session);
+    await useSession.getState().clearSession();
+
+    expect(AsyncStorage.removeItem).toHaveBeenCalledWith("worker_session");
+    expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+    expect(await readStoredSession()).toBeNull();
+  });
+});
