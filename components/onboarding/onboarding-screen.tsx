@@ -92,7 +92,16 @@ export default function OnboardingScreen() {
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useOnboarding(session);
 
-  if (data === undefined) return <LoadState error={error} onRetry={() => void refetch()} />;
+  if (data === undefined) {
+    return (
+      <LoadState
+        error={error}
+        onRetry={() => void refetch()}
+        onBack={() => { router.back(); }}
+        absent={{ title: "No tiene un ingreso en curso", detail: "Cuando Recursos Humanos abra su expediente, lo verá aquí." }}
+      />
+    );
+  }
   const missing = missingData(data);
   const dataState: { label: string; tone: BadgeTone } = missing === 0 ? { label: "Completos", tone: "success" } : { label: `Faltan ${String(missing)}`, tone: "warning" };
 

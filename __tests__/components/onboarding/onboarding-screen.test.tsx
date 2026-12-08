@@ -4,6 +4,7 @@ import { router } from "expo-router";
 
 import OnboardingScreen from "../../../components/onboarding/onboarding-screen";
 import { useSession } from "../../../hooks/use-session";
+import { ApiError } from "../../../lib/api";
 import { fetchOnboarding } from "../../../lib/onboarding";
 import { ONBOARDING } from "../../support/onboarding";
 
@@ -38,6 +39,27 @@ beforeEach(() => {
 });
 
 describe("Mi ingreso", () => {
+  it("says calmly that there is no file in course, with the way back, instead of an error", async () => {
+    jest.mocked(fetchOnboarding).mockRejectedValue(new ApiError("not_found", 404));
+    await renderOnboarding();
+
+    expect(await screen.findByText("No tiene un ingreso en curso")).toBeTruthy();
+    expect(screen.queryByText(/Algo salió mal/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Regresar" }));
+
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it("offers the way back too when it fails for another reason", async () => {
+    jest.mocked(fetchOnboarding).mockRejectedValue(new ApiError("server_error", 500));
+    await renderOnboarding();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Regresar" }));
+
+    expect(router.back).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+  });
+
   it("shows the progress of the file and each document with its state", async () => {
     await renderOnboarding();
 
