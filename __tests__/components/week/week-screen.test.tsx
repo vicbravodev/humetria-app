@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import WeekScreen from "../../../components/week/week-screen";
@@ -123,6 +123,17 @@ describe("Mi semana", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Semana anterior" }));
     expect(fetchWeek).toHaveBeenLastCalledWith("alba", "s-1", "2026-11-23");
     expect(screen.queryByRole("button", { name: "Semana siguiente" })).toBeNull();
+  });
+
+  it("opens on this week when the one that ended has no marks and nothing to answer", async () => {
+    jest.mocked(fetchWeek).mockImplementation((_slug, _token, start) => Promise.resolve(start === null
+      ? { ...WEEK, days: [], mayConfirm: false, mayDispute: false, next: "2026-12-07" }
+      : { ...WEEK, week: { start: "2026-12-07", end: "2026-12-13" }, status: "open", mayConfirm: false, mayDispute: false }));
+    await renderWeek();
+
+    await waitFor(() => {
+      expect(fetchWeek).toHaveBeenLastCalledWith("alba", "s-1", "2026-12-07");
+    });
   });
 
   it("opens a day to correct it", async () => {

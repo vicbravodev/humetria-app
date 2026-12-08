@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { useHome } from "../../hooks/use-home";
@@ -16,7 +16,7 @@ import { Screen } from "../../lib/components/Screen";
 import { durationLabel } from "../../lib/day";
 import { errorMessage } from "../../lib/error-messages";
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
-import { answerWeek, rangeLabel, type Week } from "../../lib/week";
+import { answerWeek, openingWeek, rangeLabel, type Week } from "../../lib/week";
 import { weekPlanned } from "../../lib/week-bars";
 import { WeekBars } from "./week-bars";
 import { answeredLine, BLOCKED, REQUEST_STATUS, requestLine, WEEK_REFUSALS, WEEK_STATUS } from "../../lib/week-words";
@@ -153,6 +153,12 @@ export default function WeekScreen() {
   const session = useSession((state) => state.session);
   const [start, setStart] = useState<string | null>(null);
   const { data, error, refetch } = useWeek(session, start);
+  const skip = start === null && data !== undefined ? openingWeek(data) : null;
+
+  // The week that ended, empty and with nothing to answer: this week instead, where today's marks are.
+  useEffect(() => {
+    if (skip !== null) setStart(skip);
+  }, [skip]);
 
   if (session === null || data === undefined) return <LoadState error={error} onRetry={() => void refetch()} />;
   return <WeekView session={session} week={data} onGo={setStart} />;
