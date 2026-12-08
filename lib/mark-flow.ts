@@ -1,58 +1,68 @@
-import { authenticateAsync } from "expo-local-authentication";
-import { Accuracy, getCurrentPositionAsync, requestForegroundPermissionsAsync } from "expo-location";
+import { Accuracy, requestForegroundPermissionsAsync, watchPositionAsync } from "expo-location";
 
 import type { NextMark } from "../types/worker";
-import { ApiError } from "./api";
-import { readDevice } from "./auth";
-import { signChallenge } from "./crypto";
 import type { AgreementStep, MarkResult, Position } from "./punch";
 import { acceptAgreement, beginAgreement, markChallenge, sendMark } from "./punch";
+import type { Stroke } from "./stroke";
+import { signFresh, signWithPhone } from "./unlock";
 
 export interface MarkAttempt {
   slug: string;
   token: string;
   type: NextMark;
   qr: string | null;
-  position: Position | null;
-}
-
-// Each signature needs the finger or the face first (criterio 5.1): the session alone never marks nor signs.
-async function confirm(promptMessage: string): Promise<string> {
-  const result = await authenticateAsync({ promptMessage });
-  if (!result.success) throw new ApiError("cancelled", 0);
-  const device = await readDevice();
-  if (device === null) throw new ApiError("key_unusable", 401);
-  return device.privateKey;
+  /** Where the phone is, or the search for it: the face is asked meanwhile, and the mark goes once both are done. */
+  position: Position | null | Promise<Position | null>;
 }
 
 /** One mark: the person confirms, the phone signs a fresh challenge (`mark:`) and the server takes it or says why not. */
 export async function takeMark({ slug, token, type, qr, position }: MarkAttempt): Promise<MarkResult> {
-  const privateKey = await confirm("Confirme que es usted para marcar");
-  const challenge = await markChallenge(slug, token);
-  const signature = await signChallenge(privateKey, challenge, "mark:");
-  return sendMark(slug, token, { type, challenge, signature, qr, position });
+  const [{ challenge, signature }, at] = await Promise.all([
+    signFresh("Confirme que es usted para marcar", () => markChallenge(slug, token), "mark:"),
+    position,
+  ]);
+  return sendMark(slug, token, { type, challenge, signature, qr, position: at });
 }
 
-/** Signs the version of the agreement the person read: the phone signs the acta's hash (`sign:`). */
-export async function signAgreement(slug: string, token: string, version: number): Promise<AgreementStep> {
-  const step = await beginAgreement(slug, token, version);
+/** Signs the version of the agreement the person read, with their stroke or without («No puedo trazar»): the phone signs the acta's hash (`sign:`). */
+export async function signAgreement(slug: string, token: string, version: number, stroke: Stroke | null): Promise<AgreementStep> {
+  const step = await beginAgreement(slug, token, version, stroke);
   if (step.kind !== "sign") return step;
-  const privateKey = await confirm("Confirme que es usted para firmar el acuerdo");
-  const signature = await signChallenge(privateKey, step.challenge, "sign:");
+  const signature = await signWithPhone("Confirme que es usted para firmar el acuerdo", step.challenge, "sign:");
   return acceptAgreement(slug, token, step.pending, signature);
 }
 
+/** A reading this close says on which side of a zone's edge the person is. */
+const GOOD_ENOUGH = 50;
+/** iPhone's most precise fix can take ten seconds: past this, the best reading so far goes. */
+const PATIENCE = 3_000;
+
 /**
- * The position now, only when marking (criterio 3.4): never in the background nor kept by the app. Null without permission or
- * when the phone cannot tell how accurate it is; the server then says whether the mark needs it.
+ * The position now, only when marking (criterio 3.4): never in the background nor kept by the app. It listens only while
+ * marking, takes the first reading good enough for the zone or, after three seconds, the best one it has. Null without
+ * permission, without any reading with its accuracy in time, or when the phone fails.
  */
 export async function currentPosition(): Promise<Position | null> {
   const permission = await requestForegroundPermissionsAsync();
   if (!permission.granted) return null;
+  let best: Position | null = null;
+  let stop: () => void = () => undefined;
+  const settled = new Promise<void>((resolve) => {
+    stop = resolve;
+  });
+  const timer = setTimeout(stop, PATIENCE);
   try {
-    const { coords } = await getCurrentPositionAsync({ accuracy: Accuracy.High });
-    return coords.accuracy === null ? null : { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+    const subscription = await watchPositionAsync({ accuracy: Accuracy.High, timeInterval: 250, distanceInterval: 0 }, ({ coords }) => {
+      if (coords.accuracy === null) return;
+      if (best === null || coords.accuracy < best.accuracy) best = { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+      if (coords.accuracy <= GOOD_ENOUGH) stop();
+    });
+    await settled;
+    subscription.remove();
+    return best;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

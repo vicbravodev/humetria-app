@@ -28,6 +28,9 @@ export async function readStoredSession(): Promise<WorkerSession | null> {
 
 interface SessionState {
   session: WorkerSession | null;
+  /** When the person last confirmed with the finger or the face; kept only in memory, so a relaunch asks again. */
+  verifiedAt: number | null;
+  markVerified: () => void;
   setSession: (session: WorkerSession) => Promise<void>;
   clearSession: () => Promise<void>;
   loadFromStorage: () => Promise<void>;
@@ -35,15 +38,22 @@ interface SessionState {
 
 export const useSession = create<SessionState>((set) => ({
   session: null,
+  verifiedAt: null,
+  markVerified: () => {
+    set({ verifiedAt: Date.now() });
+  },
+  // A session only opens by signing after the finger or the face: setting one is a verification.
   setSession: async (session) => {
     await setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-    set({ session });
+    set({ session, verifiedAt: Date.now() });
   },
   clearSession: async () => {
     await removeItem(SESSION_STORAGE_KEY);
-    set({ session: null });
+    set({ session: null, verifiedAt: null });
   },
+  // A keychain that cannot be read opens the app without a session (the person enters again), never a blank screen.
   loadFromStorage: async () => {
-    set({ session: await readStoredSession() });
+    const session = await readStoredSession().catch(() => null);
+    set({ session, verifiedAt: null });
   },
 }));

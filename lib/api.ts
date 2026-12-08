@@ -13,7 +13,7 @@ export function apiUrl(path: string, baseUrl: string = API_BASE_URL): string {
 }
 
 export const API_BASE = apiUrl("/api/worker/v1");
-export const APP_VERSION = "1.0.0";
+export const APP_VERSION = "1.1.0";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -31,7 +31,7 @@ export class ApiError extends Error {
 }
 
 export interface ApiRequestOptions {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: Record<string, unknown>;
   sessionToken?: string;
 }

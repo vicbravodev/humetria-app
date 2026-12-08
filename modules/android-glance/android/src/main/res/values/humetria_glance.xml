@@ -1,0 +1,13 @@
+<resources>
+  <string name="humetria_day_widget">Mi día</string>
+  <string name="humetria_day_widget_description">Su jornada y el siguiente paso.</string>
+  <string name="humetria_tile">Marcar</string>
+  <string name="humetria_open">Abra Humetría para ver su día</string>
+  <color name="humetria_widget_background">#FFFFFF</color>
+  <color name="humetria_widget_foreground">#14211F</color>
+  <color name="humetria_widget_muted">#56635F</color>
+  <color name="humetria_widget_primary">#0B7A6F</color>
+  <color name="humetria_widget_on_primary">#FFFFFF</color>
+  <color name="humetria_widget_soft">#E1F2EF</color>
+  <string name="humetria_widget_hint">Toque para abrir Humetría</string>
+</resources>

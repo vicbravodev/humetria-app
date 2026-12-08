@@ -1,0 +1,38 @@
+import { SymbolView, type SymbolViewProps } from "expo-symbols";
+
+export type IconName = Exclude<SymbolViewProps["name"], string>;
+
+interface IconProps {
+  name: IconName;
+  color: string;
+  size?: number;
+}
+
+/** SF Symbols on iOS and Material Symbols on Android: the platform's own icons. */
+export function Icon({ name, color, size = 20 }: IconProps) {
+  return <SymbolView name={name} tintColor={color} size={size} />;
+}
+
+export const ICONS = {
+  chevron: { ios: "chevron.right", android: "chevron_right" },
+  back: { ios: "chevron.left", android: "chevron_left" },
+  external: { ios: "arrow.up.right.square", android: "open_in_new" },
+  person: { ios: "person.text.rectangle", android: "badge" },
+  calendar: { ios: "calendar", android: "calendar_month" },
+  sun: { ios: "sun.max", android: "beach_access" },
+  document: { ios: "doc.text", android: "description" },
+  enter: { ios: "rectangle.portrait.and.arrow.right", android: "login" },
+  clock: { ios: "clock", android: "schedule" },
+  cup: { ios: "cup.and.saucer", android: "restaurant" },
+  check: { ios: "checkmark.circle", android: "check_circle" },
+  pin: { ios: "mappin.and.ellipse", android: "location_on" },
+  key: { ios: "key", android: "key" },
+  qr: { ios: "qrcode.viewfinder", android: "qr_code_scanner" },
+  shield: { ios: "checkmark.shield", android: "verified_user" },
+  close: { ios: "xmark", android: "close" },
+  exit: { ios: "rectangle.portrait.and.arrow.right", android: "logout" },
+  flashlight: { ios: "bolt.fill", android: "flash_on" },
+  signature: { ios: "signature", android: "draw" },
+  camera: { ios: "camera.fill", android: "photo_camera" },
+  appearance: { ios: "circle.lefthalf.filled", android: "contrast" },
+} as const satisfies Record<string, IconName>;

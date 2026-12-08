@@ -1,0 +1,40 @@
+import { NativeTabs } from "expo-router/native-tabs";
+
+import { useHome } from "../../../hooks/use-home";
+import { useOfflineSync } from "../../../hooks/use-offline";
+import { useNotificationLinks } from "../../../hooks/use-notification-links";
+import { useSession } from "../../../hooks/use-session";
+import { pendingTotal } from "../../../lib/pending";
+import { useTheme } from "../../../lib/tokens";
+
+/** Liquid Glass on iOS and Material 3 on Android: the system draws the bar. */
+export default function TabsLayout() {
+  const theme = useTheme();
+  const session = useSession((state) => state.session);
+  const { data } = useHome(session);
+  useOfflineSync(session);
+  useNotificationLinks();
+  const pending = data === undefined ? 0 : pendingTotal(data.sections);
+
+  return (
+    <NativeTabs tintColor={theme.primary}>
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>Inicio</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="week">
+        <NativeTabs.Trigger.Label>Mi semana</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="pending">
+        <NativeTabs.Trigger.Label>Pendientes</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "bell", selected: "bell.fill" }} md="notifications" />
+        {pending > 0 ? <NativeTabs.Trigger.Badge>{String(pending)}</NativeTabs.Trigger.Badge> : null}
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="account">
+        <NativeTabs.Trigger.Label>Cuenta</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="account_circle" />
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}

@@ -120,6 +120,15 @@ describe("useSession", () => {
     expect(useSession.getState().session).toEqual(session);
   });
 
+  it("loadFromStorage opens without a session when the keychain cannot be read, instead of a blank screen forever", async () => {
+    jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error("keychain locked"));
+    useSession.setState({ session });
+
+    await useSession.getState().loadFromStorage();
+
+    expect(useSession.getState().session).toBeNull();
+  });
+
   it("loadFromStorage leaves null when stored data is invalid", async () => {
     await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify({ foo: "bar" }));
     await useSession.getState().loadFromStorage();
@@ -166,5 +175,30 @@ describe("useSession on web", () => {
     expect(AsyncStorage.removeItem).toHaveBeenCalledWith("worker_session");
     expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
     expect(await readStoredSession()).toBeNull();
+  });
+
+  it("remembers when the person last proved it is them, only in memory", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(1_000);
+    await useSession.getState().setSession(session);
+
+    expect(useSession.getState().verifiedAt).toBe(1_000);
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith("worker_session", JSON.stringify(session));
+  });
+
+  it("starts unverified when the session comes back from storage", async () => {
+    await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    useSession.setState({ verifiedAt: 5 });
+    await useSession.getState().loadFromStorage();
+
+    expect(useSession.getState().verifiedAt).toBeNull();
+  });
+
+  it("can be verified again without a new session, and forgets it on leaving", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(2_000);
+    useSession.getState().markVerified();
+    expect(useSession.getState().verifiedAt).toBe(2_000);
+
+    await useSession.getState().clearSession();
+    expect(useSession.getState().verifiedAt).toBeNull();
   });
 });

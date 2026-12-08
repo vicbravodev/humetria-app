@@ -32,6 +32,13 @@ beforeEach(() => {
 });
 
 describe("PasskeyLogin", () => {
+  it("asks to enter with the key of this phone", async () => {
+    await render(<PasskeyLogin />);
+
+    expect(await screen.findByRole("header", { name: "Entre con su llave" })).toBeTruthy();
+    expect(screen.getByText("El teléfono le pedirá su rostro, su huella o su código.")).toBeTruthy();
+  });
+
   it("sends the person to their invitation when this phone is not registered", async () => {
     mockedRead.mockResolvedValue(null);
     await render(<PasskeyLogin />);
@@ -59,6 +66,23 @@ describe("PasskeyLogin", () => {
       name: "María López",
       token: "s-2",
     });
+  });
+
+  it("lets a key in the hardware ask for the face or the finger itself, once", async () => {
+    mockedRead.mockResolvedValue({ slug: "acme", deviceKeyId: "id-1", publicKey: "pub", privateKey: "", hardware: true });
+    mockedSignIn.mockResolvedValue({
+      person: { firstName: "María", fullName: "María López" },
+      session: { token: "s-2", idleMinutes: 30, expiresAt: "2026-12-07T20:00:00Z" },
+    });
+    await render(<PasskeyLogin />);
+
+    await fireEvent.press(await screen.findByText(BUTTON));
+
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/(worker)");
+    });
+    expect(authenticateAsync).not.toHaveBeenCalled();
+    expect(mockedSignIn).toHaveBeenCalledWith("acme", "id-1", "Confirme que es usted");
   });
 
   it("does not sign anything when identity is not confirmed", async () => {

@@ -43,7 +43,7 @@ portal web, que son Inertia). El contrato manda y vive en el backend: `docs/api/
 de la API se hace primero allá, con su contrato, y la app lo sigue; nunca se inventa un campo aquí.
 
 - Registro: la persona abre la invitación de RH (el enlace o, cuando exista, su código corto), la app crea una llave P-256 del
-  teléfono y la registra firmando el reto. La llave privada vive solo en `expo-secure-store`.
+  teléfono y la registra firmando el reto. La llave privada vive en el Secure Enclave o el Android Keystore (`modules/hardware-key`, módulo propio) y nunca sale de ahí; solo donde el teléfono no puede guardarla (Android < 11, simulador) va en `expo-secure-store`.
 - Entrada: Face ID o huella desbloquea la llave, la app firma un reto y recibe un token de sesión (Sanctum, `Bearer`).
 - Base configurable con `EXPO_PUBLIC_API_URL` (siempre en la forma `process.env.EXPO_PUBLIC_API_URL`, que es la que Expo
   sustituye al compilar).

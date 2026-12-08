@@ -1,3 +1,4 @@
+import type { Stroke } from "../../lib/stroke";
 import { ApiError } from "../../lib/api";
 import {
   acceptAgreement,
@@ -16,6 +17,7 @@ const SCREEN = {
   marks: [{ type: "start", time: "09:00", date: "2026-11-09", clock: null }],
   next: ["break_start", "end"],
   qrTypes: ["start", "end"],
+  zones: [{ latitude: 19.4326, longitude: -99.1332, radius: 50 }],
   agreement: null,
 };
 
@@ -58,6 +60,12 @@ describe("punch", () => {
     await expect(fetchPunch("acme", "s-1")).rejects.toMatchObject({
       code: "invalid_response",
     });
+  });
+
+  it("refuses zones that are not circles", async () => {
+    respond(200, { ...SCREEN, zones: [{ latitude: "19.4", longitude: -99.1, radius: 50 }] });
+
+    await expect(fetchPunch("acme", "s-1")).rejects.toMatchObject({ code: "invalid_response" });
   });
 
   it("asks for the challenge of a mark", async () => {
@@ -150,15 +158,15 @@ describe("punch", () => {
       challenge: "h",
       challengeExpiresAt: "2026-11-09T15:01:00Z",
     });
-    await expect(beginAgreement("acme", "s-1", 4)).resolves.toEqual({
+    await expect(beginAgreement("acme", "s-1", 4, null)).resolves.toEqual({
       kind: "sign",
       pending: "p-1",
       challenge: "h",
     });
-    expect(lastCall().body).toEqual({ version: 4 });
+    expect(lastCall().body).toEqual({ version: 4, stroke: null });
 
     respond(200, { accepted: true });
-    await expect(beginAgreement("acme", "s-1", 4)).resolves.toEqual({
+    await expect(beginAgreement("acme", "s-1", 4, null)).resolves.toEqual({
       kind: "accepted",
     });
 
@@ -166,10 +174,19 @@ describe("punch", () => {
       code: "agreement_outdated",
       agreement: { version: 5, body: "Nuevo." },
     });
-    await expect(beginAgreement("acme", "s-1", 4)).resolves.toEqual({
+    await expect(beginAgreement("acme", "s-1", 4, null)).resolves.toEqual({
       kind: "outdated",
       agreement: { version: 5, body: "Nuevo." },
     });
+  });
+
+  it("sends the stroke the person drew with the version read", async () => {
+    respond(200, { pending: "p-1", challenge: "h", challengeExpiresAt: "2026-11-09T15:01:00Z" });
+    const stroke: Stroke = { w: 1000, h: 400, strokes: [[[0, 0], [10, 10]]] };
+
+    await beginAgreement("acme", "s-1", 4, stroke);
+
+    expect(lastCall().body).toEqual({ version: 4, stroke });
   });
 
   it("accepts the agreement with the phone's signature", async () => {

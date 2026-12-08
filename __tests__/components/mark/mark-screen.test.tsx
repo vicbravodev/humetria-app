@@ -1,0 +1,386 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { notificationAsync } from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import type { ReactNode } from "react";
+
+import MarkScreen from "../../../components/mark/mark-screen";
+import { useSession } from "../../../hooks/use-session";
+import { ApiError, apiFetch } from "../../../lib/api";
+import { refreshArrival } from "../../../lib/arrival";
+import { useFlash } from "../../../lib/flash";
+import { currentPosition, takeMark } from "../../../lib/mark-flow";
+import type { MarkResult, PunchScreen } from "../../../lib/punch";
+
+jest.mock("@react-native-async-storage/async-storage", () =>
+  jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: jest.fn(() => Promise.resolve(null)),
+  setItemAsync: jest.fn(() => Promise.resolve()),
+  deleteItemAsync: jest.fn(() => Promise.resolve()),
+}));
+jest.mock("expo-haptics", () => ({
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
+}));
+jest.mock("expo-router", () => ({
+  router: { back: jest.fn(), replace: jest.fn(), push: jest.fn(), canGoBack: jest.fn(() => true) },
+  useLocalSearchParams: jest.fn(),
+}));
+jest.mock("expo-maps", () => {
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return { AppleMaps: { View: (): ReactNode => <View /> } };
+});
+// The camera reads whatever the test says the screen of the center shows.
+let mockScanned = "https://humetria.com.mx/me/alba/punch?q=CODE1";
+jest.mock("expo-camera", () => {
+  const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    useCameraPermissions: () => [{ granted: true }, jest.fn()],
+    CameraView: ({ onBarcodeScanned }: { onBarcodeScanned: (result: { data: string }) => void }): ReactNode => (
+      <Pressable accessibilityRole="button" onPress={() => {
+          onBarcodeScanned({ data: mockScanned });
+        }}>
+        <Text>Cámara</Text>
+      </Pressable>
+    ),
+  };
+});
+jest.mock("../../../lib/api", () => ({
+  ...jest.requireActual<typeof import("../../../lib/api")>("../../../lib/api"),
+  apiFetch: jest.fn(),
+}));
+jest.mock("../../../lib/mark-flow");
+jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
+
+const POSITION = { latitude: 20.59, longitude: -100.39, accuracy: 12 };
+const start = { type: "start", time: "09:02", at: "2026-12-07T15:02:00Z" };
+const PUNCH: PunchScreen = {
+  now: "2026-12-07T18:12:00Z",
+  center: "Oficinas Querétaro",
+  timezone: "America/Mexico_City",
+  mode: "onsite",
+  marks: [],
+  next: ["start"],
+  qrTypes: ["start", "end"],
+  zones: [],
+  agreement: null,
+};
+
+function home(marks: unknown[], next: string[]) {
+  return {
+    now: "2026-12-07T18:12:00Z",
+    company: { slug: "alba", name: "Alba del Bajío" },
+    person: { firstName: "Ximena", fullName: "Ximena Chávez" },
+    day: { center: "Oficinas Querétaro", timezone: "America/Mexico_City", schedule: { start: "09:00", minutes: 480 }, marks, next },
+    sections: [],
+  };
+}
+
+function serve(punch: PunchScreen, homeBody: unknown) {
+  jest.mocked(apiFetch).mockImplementation((path: string) => Promise.resolve(path.endsWith("/punch") ? punch : homeBody));
+}
+
+const taken: MarkResult = {
+  ok: true,
+  marks: [{ type: "start", time: "09:02", date: "2026-12-07", clock: null }],
+  next: ["break_start", "end"],
+  flag: null,
+  evidence: "strong",
+};
+
+let client: QueryClient;
+
+async function renderMark(type: string) {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ type });
+  client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+  await render(
+    <QueryClientProvider client={client}>
+      <MarkScreen />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(router.canGoBack).mockReturnValue(true);
+  mockScanned = "https://humetria.com.mx/me/alba/punch?q=CODE1";
+  useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
+  useFlash.setState({ message: null });
+  serve(PUNCH, home([], ["start"]));
+  jest.mocked(currentPosition).mockResolvedValue(POSITION);
+  jest.mocked(takeMark).mockResolvedValue(taken);
+});
+
+/** The mark went with this code and, once found, this position (the search runs while the face is asked). */
+async function expectMarked(qr: string | null, position: typeof POSITION | null) {
+  const attempt = jest.mocked(takeMark).mock.calls[0]?.[0];
+  expect(attempt).toEqual(expect.objectContaining({ slug: "alba", token: "s-1", type: "start", qr }));
+  expect(await attempt?.position).toEqual(position);
+}
+
+describe("Marcar", () => {
+  it("asks for the face without waiting for the position", async () => {
+    jest.mocked(currentPosition).mockReturnValue(new Promise(() => undefined));
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    await waitFor(() => {
+      expect(takeMark).toHaveBeenCalled();
+    });
+  });
+
+  it("reads the center's code where the mark asks for it, then marks with the code and the position", async () => {
+    await renderMark("start");
+
+    expect(await screen.findByText("Apunte al código QR de su centro")).toBeTruthy();
+    expect(screen.getByText("Está en Oficinas Querétaro")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Cámara"));
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    await expectMarked("CODE1", POSITION);
+    expect(screen.getByText("9:02")).toBeTruthy();
+    expect(screen.getByText("Lunes 7 de diciembre")).toBeTruthy();
+    expect(screen.getByText("Con QR y ubicación")).toBeTruthy();
+    expect(screen.getByText("Siguiente: salir a comer o marcar su salida")).toBeTruthy();
+    expect(notificationAsync).toHaveBeenCalledWith("success");
+  });
+
+  it("closes the camera without marking, and turns the flashlight on to read in the dark", async () => {
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada")).toBeTruthy();
+    const light = screen.getByRole("switch", { name: "Linterna" });
+    expect(light).not.toBeChecked();
+    await fireEvent.press(light);
+    expect(screen.getByRole("switch", { name: "Linterna" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("button", { name: "Cerrar" }));
+
+    expect(router.back).toHaveBeenCalled();
+    expect(takeMark).not.toHaveBeenCalled();
+  });
+
+  it("keeps the reminder on arrival watching the zones as the center has them now", async () => {
+    serve({ ...PUNCH, zones: [{ latitude: 19.4, longitude: -99.1, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    await waitFor(() => {
+      expect(refreshArrival).toHaveBeenCalledWith("alba", [{ latitude: 19.4, longitude: -99.1, radius: 80 }]);
+    });
+  });
+
+  it("does not send a code of another company, and lets the person read again", async () => {
+    mockScanned = "https://humetria.com.mx/me/otra/punch?q=CODE1";
+    await renderMark("start");
+
+    await fireEvent.press(await screen.findByText("Cámara"));
+
+    expect(await screen.findByText("Este código es de otra empresa. Escanee el de la pantalla de su centro.")).toBeTruthy();
+    expect(takeMark).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Leer de nuevo" }));
+    expect(await screen.findByText("Apunte al código QR de su centro")).toBeTruthy();
+  });
+
+  it("marks with no camera where the mark does not ask for the code", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    await expectMarked(null, POSITION);
+  });
+
+  it("asks a remote person for neither the code nor the position", async () => {
+    serve({ ...PUNCH, mode: "remote" }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(currentPosition).not.toHaveBeenCalled();
+    await expectMarked(null, null);
+  });
+
+  it("refreshes Inicio and goes back to it when the person is done", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Listo" }));
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["home"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["punch"] });
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it("goes to Inicio when the mark was opened from outside the app and there is nothing to go back to", async () => {
+    jest.mocked(router.canGoBack).mockReturnValue(false);
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Listo" }));
+
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith("/");
+  });
+
+  it("leaves at once, without waiting for Inicio to reload", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+    jest.spyOn(client, "invalidateQueries").mockReturnValue(new Promise<void>(() => undefined));
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Listo" }));
+
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it("shows on the map of the zone where the mark was taken, and how far from its center", async () => {
+    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByRole("image", { name: "Mapa: marcó dentro de la zona de Oficinas Querétaro" })).toBeTruthy();
+    expect(screen.getByText("Dentro de la zona")).toBeTruthy();
+    expect(screen.getByText("A 18 m del centro de la zona")).toBeTruthy();
+  });
+
+  it("says on the map when the mark was taken outside the zone", async () => {
+    jest.mocked(takeMark).mockResolvedValue({ ...taken, flag: "outside_zone" });
+    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.595, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByRole("image", { name: "Mapa: marcó fuera de la zona de Oficinas Querétaro" })).toBeTruthy();
+    expect(screen.getByText("Fuera de la zona")).toBeTruthy();
+    // As a trip: the line from where it was taken to the zone, and how far.
+    expect(screen.getByText("A 556 m de la zona")).toBeTruthy();
+    expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
+  });
+
+  it("shows where the mark was taken even when the zone is far away, and how far it is", async () => {
+    jest.mocked(takeMark).mockResolvedValue({ ...taken, flag: "outside_zone" });
+    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 25.79, longitude: -100.39, radius: 120 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByRole("image", { name: "Mapa: marcó a 578 km de la zona de Oficinas Querétaro" })).toBeTruthy();
+    expect(screen.getByText("Fuera de la zona")).toBeTruthy();
+    expect(screen.getByText("Fuera de la zona: Recursos Humanos la verá señalada")).toBeTruthy();
+    expect(screen.getByText("A 578 km de la zona")).toBeTruthy();
+  });
+
+  it("shows where the mark was taken when the center has no zone", async () => {
+    serve({ ...PUNCH, qrTypes: [], zones: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByRole("image", { name: "Mapa: donde marcó" })).toBeTruthy();
+    expect(screen.queryByText("Dentro de la zona")).toBeNull();
+  });
+
+  it("draws no map without a position or zones", async () => {
+    serve({ ...PUNCH, qrTypes: [], mode: "remote", zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(screen.queryByRole("image")).toBeNull();
+  });
+
+  it("asks for a correction of the day just marked", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    await fireEvent.press(await screen.findByRole("link", { name: "pida una corrección" }));
+
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/correction", params: { start: "2026-12-07", date: "2026-12-07" } });
+  });
+
+  it("opens the week from the mark just taken", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Ver mi semana" }));
+
+    expect(router.replace).toHaveBeenCalledWith("/week");
+  });
+
+  it("keeps the mark in the phone when the connection fails while marking, with the code already read", async () => {
+    jest.mocked(takeMark).mockRejectedValue(new ApiError("network_error", 0));
+    await renderMark("start");
+    await fireEvent.press(await screen.findByText("Cámara"));
+
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith({ pathname: "/mark-offline", params: { type: "start", qr: "CODE1" } });
+    });
+  });
+
+  // Inicio's own retries (1 s, then 2 s) go first.
+  it("goes to marking without a connection when the screen cannot load", async () => {
+    jest.mocked(apiFetch).mockRejectedValue(new ApiError("network_error", 0));
+    await renderMark("end");
+
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith({ pathname: "/mark-offline", params: { type: "end" } });
+    }, { timeout: 5000 });
+  });
+
+  it("says why a mark was refused", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    jest.mocked(takeMark).mockResolvedValue({ ok: false, reason: "outside_zone", next: ["start"], agreement: null, center: null });
+    await renderMark("start");
+
+    expect(await screen.findByText(/Está fuera de la zona de su centro de trabajo/)).toBeTruthy();
+    expect(notificationAsync).toHaveBeenCalledWith("error");
+    await fireEvent.press(screen.getByRole("button", { name: "Volver" }));
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it("goes back to Inicio saying nothing was marked when the person cancels the confirmation", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    jest.mocked(takeMark).mockRejectedValue(new ApiError("cancelled", 0));
+    await renderMark("start");
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+    expect(useFlash.getState().message).toEqual({ title: "Canceló la verificación.", body: "No se registró ninguna marca." });
+    expect(notificationAsync).toHaveBeenCalledWith("warning");
+  });
+
+  it("asks to sign the agreement before the first mark", async () => {
+    serve({ ...PUNCH, agreement: { version: 2, body: "Texto" } }, home([], ["start"]));
+    await renderMark("start");
+
+    await waitFor(() => {
+      expect(router.replace).toHaveBeenCalledWith("/agreement");
+    });
+    expect(takeMark).not.toHaveBeenCalled();
+  });
+
+  it("asks before ending the day with hours to go, and marks once confirmed", async () => {
+    serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"] }, home([start], ["break_start", "end"]));
+    await renderMark("end");
+
+    expect(await screen.findByText("¿Terminar su jornada?")).toBeTruthy();
+    expect(screen.getByText("3 h 10 min")).toBeTruthy();
+    expect(screen.getByText("4 h 50 min")).toBeTruthy();
+    expect(screen.getByText("Si vuelve a entrar hoy, Recursos Humanos lo revisará.")).toBeTruthy();
+    expect(takeMark).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Sí, marcar salida" }));
+
+    await waitFor(() => {
+      expect(takeMark).toHaveBeenCalledWith(expect.objectContaining({ type: "end" }));
+    });
+  });
+
+  it("marks nothing when the person goes back from the question", async () => {
+    serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"] }, home([start], ["break_start", "end"]));
+    await renderMark("end");
+
+    await fireEvent.press(await screen.findByRole("button", { name: "No, volver" }));
+
+    expect(router.back).toHaveBeenCalled();
+    expect(takeMark).not.toHaveBeenCalled();
+  });
+
+  it("goes back when the mark is not one the app knows", async () => {
+    await renderMark("lunch");
+
+    expect(router.back).toHaveBeenCalled();
+  });
+});

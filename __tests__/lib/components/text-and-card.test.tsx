@@ -13,7 +13,7 @@ describe("Label", () => {
     expect(screen.getByText("Asistencia")).toHaveStyle({
       fontSize: 14,
       color: colors.light.foreground,
-      fontFamily: "Figtree_500Medium",
+      fontFamily: "Figtree-Medium",
     });
   });
 });
@@ -25,7 +25,7 @@ describe("BodyText", () => {
     expect(screen.getByText("Hola")).toHaveStyle({
       fontSize: 16,
       color: colors.light.foreground,
-      fontFamily: "Figtree_400Regular",
+      fontFamily: "Figtree-Regular",
     });
   });
 

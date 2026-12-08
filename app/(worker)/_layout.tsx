@@ -1,37 +1,22 @@
-import { Tabs } from 'expo-router';
-import { Calendar, Clock, FileText, Home } from 'lucide-react-native';
+import { Stack } from "expo-router";
 
+/** The tabs, and what opens over them: marking is a step of Inicio, not a tab. */
 export default function WorkerLayout() {
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Inicio',
-          tabBarIcon: ({ color, size }) => <Home color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="mark"
-        options={{
-          title: 'Marcar',
-          tabBarIcon: ({ color, size }) => <Clock color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="week"
-        options={{
-          title: 'Mi semana',
-          tabBarIcon: ({ color, size }) => <Calendar color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="portal"
-        options={{
-          title: 'Portal',
-          tabBarIcon: ({ color, size }) => <FileText color={color} size={size} />,
-        }}
-      />
-    </Tabs>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="mark" options={{ presentation: "transparentModal", animation: "fade" }} />
+      <Stack.Screen name="mark-offline" options={{ presentation: "fullScreenModal" }} />
+      <Stack.Screen name="agreement" options={{ presentation: "fullScreenModal" }} />
+      <Stack.Screen name="correction" options={{ presentation: "modal" }} />
+      <Stack.Screen name="dispute" options={{ presentation: "modal" }} />
+      <Stack.Screen name="vacations/index" />
+      <Stack.Screen name="vacations/[id]" />
+      <Stack.Screen name="vacations/request" options={{ presentation: "modal" }} />
+      <Stack.Screen name="onboarding/index" />
+      <Stack.Screen name="onboarding/document" options={{ presentation: "modal" }} />
+      <Stack.Screen name="onboarding/data" options={{ presentation: "modal" }} />
+      <Stack.Screen name="onboarding/contract" />
+    </Stack>
   );
 }

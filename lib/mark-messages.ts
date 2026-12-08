@@ -1,4 +1,4 @@
-import type { PunchMark } from "./punch";
+import type { Evidence, PunchMark } from "./punch";
 
 // The same words as Marcar on the web (resources/js/lib/attendance/punch.ts of the backend), in «usted».
 
@@ -49,4 +49,50 @@ export function doneMessage(marks: readonly PunchMark[], flag: string | null): s
   const done = `Listo: se registró su ${NAMES[last.type]} a las ${last.time}.`;
   const flagged = FLAGGED[flag ?? ""];
   return flagged === undefined ? done : `${done} ${flagged} y Recursos Humanos la verá señalada.`;
+}
+
+const DONE: Record<PunchMark["type"], string> = {
+  start: "Entrada registrada",
+  break_start: "Salida a comer registrada",
+  break_end: "Regreso de comer registrado",
+  end: "Salida registrada",
+};
+
+/** «Entrada registrada». */
+export function doneTitle(type: PunchMark["type"]): string {
+  return DONE[type];
+}
+
+const HOW: Record<Evidence, string> = {
+  strong: "Con QR y ubicación",
+  medium: "Con QR o ubicación",
+  basic: "Con su llave",
+};
+
+/** In a field center there is no QR nor zone to prove: the position does. */
+const FIELD_HOW: Partial<Record<Evidence, string>> = {
+  strong: "En campo, con su ubicación",
+  medium: "En campo, sin ubicación precisa",
+};
+
+/** How the mark was taken, in words and without a measure, as the web's markHow. */
+export function markHow(level: Evidence, flag: string | null): string | null {
+  if (flag === "field") return FIELD_HOW[level] ?? null;
+  return HOW[level];
+}
+
+/** What can come after, in the order Inicio offers it; a second entry is never suggested. */
+const NEXT_WORDS: Partial<Record<PunchMark["type"], string>> = {
+  break_start: "salir a comer",
+  break_end: "regresar de comer",
+};
+
+export function nextLine(next: readonly PunchMark["type"][]): string | null {
+  const onBreak = next.includes("break_end");
+  const words = next.flatMap((type) => {
+    if (type === "end") return [onBreak ? "terminar su jornada" : "marcar su salida"];
+    const word = NEXT_WORDS[type];
+    return word === undefined ? [] : [word];
+  });
+  return words.length === 0 ? null : `Siguiente: ${words.join(" o ")}`;
 }

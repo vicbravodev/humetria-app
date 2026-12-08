@@ -51,7 +51,7 @@ describe("apiFetch", () => {
 
     expect(fetchSpy).toHaveBeenCalledWith("http://localhost/api/worker/v1/ping", {
       method: "GET",
-      headers: { Accept: "application/json", "X-App-Version": "1.0.0" },
+      headers: { Accept: "application/json", "X-App-Version": "1.1.0" },
       credentials: "omit",
     });
   });
@@ -65,7 +65,7 @@ describe("apiFetch", () => {
       method: "POST",
       headers: {
         Accept: "application/json",
-        "X-App-Version": "1.0.0",
+        "X-App-Version": "1.1.0",
         "Content-Type": "application/json",
         Authorization: "Bearer s-1",
       },

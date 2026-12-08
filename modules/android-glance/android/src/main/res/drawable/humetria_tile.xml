@@ -1,0 +1,5 @@
+<!-- The arch of Humetría's symbol, as the hours arch of Inicio. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="24dp" android:height="24dp" android:viewportWidth="64" android:viewportHeight="56">
+  <path android:pathData="M10,49V33A22,22 0,0 1,54 33V49" android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:fillColor="#00000000" />
+</vector>

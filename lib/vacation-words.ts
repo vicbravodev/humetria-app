@@ -1,0 +1,84 @@
+import type { BadgeTone } from "./components/Badge";
+import type { DateRange } from "./calendar";
+import type { LeavePreview, LeaveRequest, Vacations } from "./vacations";
+
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+function split(date: string): [number, number, number] {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return [year, month, day];
+}
+
+function dayMonth(date: string): string {
+  const [, month, day] = split(date);
+  return `${String(day)} de ${MONTHS[month - 1] ?? ""}`;
+}
+
+function whole(date: string): string {
+  return `${dayMonth(date)} de ${String(split(date)[0])}`;
+}
+
+function count(days: number, one: string, many: string): string {
+  return `${String(days)} ${days === 1 ? one : many}`;
+}
+
+/** «22 al 24 de diciembre de 2026»: the month and the year said once when the days share them, as the portal says it. */
+export function dateSpan(startsOn: string, endsOn: string): string {
+  if (startsOn === endsOn) return whole(startsOn);
+  const [startYear, startMonth, startDay] = split(startsOn);
+  const [endYear, endMonth] = split(endsOn);
+  if (startYear !== endYear) return `${whole(startsOn)} al ${whole(endsOn)}`;
+  return `${startMonth === endMonth ? String(startDay) : dayMonth(startsOn)} al ${whole(endsOn)}`;
+}
+
+export function availableDays(vacations: Vacations): number {
+  return vacations.periods.reduce((days, period) => days + period.available, 0);
+}
+
+/** The line under the total: the period when there is one, the order of use when there are several, and the days waiting. */
+export function balanceNote(vacations: Vacations): string {
+  const [only] = vacations.periods;
+  const period = vacations.periods.length === 1 && only !== undefined
+    ? `Periodo ${String(only.year)}, de ${count(only.granted, "día otorgado", "días otorgados")}. Disfrútelos antes del ${whole(only.enjoyBy)}.`
+    : "Se usan primero los del periodo más antiguo.";
+  return vacations.waiting > 0 ? `${period} ${count(vacations.waiting, "día", "días")} en espera de respuesta: todavía no se descuentan.` : period;
+}
+
+export function requestSubtitle(request: LeaveRequest): string {
+  return `${request.type ?? "Vacaciones"} · ${count(request.workingDays, "día", "días")}`;
+}
+
+export const LEAVE_STATUS_TONE: Partial<Record<string, BadgeTone>> = { requested: "warning", approved: "success", rejected: "danger", cancelled: "muted", taken: "muted" };
+
+export function holidaysIn(holidays: readonly string[], start: string, end: string): string[] {
+  return holidays.filter((holiday) => holiday >= start && holiday <= end);
+}
+
+const CONTINUOUS = "La ley le da derecho a 12 días seguidos de vacaciones. Dividirlos es decisión suya.";
+
+/** What the picked days would be: the working days, the holidays that do not count and what would be left. */
+export function previewWords(preview: LeavePreview, range: DateRange, vacations: Vacations, leaveTypeId: string | null = null): { title: string; body: string } {
+  const title = preview.workingDays === 1 ? "Es 1 día laborable" : `Son ${String(preview.workingDays)} días laborables`;
+  const lines: string[] = [];
+  const holidays = range.start === null ? [] : holidaysIn(vacations.holidays, range.start, range.end ?? range.start);
+  if (holidays.length === 1 && holidays[0] !== undefined) lines.push(`El ${dayMonth(holidays[0])} es festivo y no cuenta.`);
+  if (holidays.length > 1) lines.push(`${String(holidays.length)} días festivos no cuentan.`);
+  if (leaveTypeId !== null) return { title, body: lines.join(" ") };
+  lines.push(
+    preview.hadBalance
+      ? `Le quedarían ${String(Math.max(0, availableDays(vacations) - preview.workingDays))}.`
+      : "No tiene días disponibles para estas fechas. Puede enviar la solicitud; quien la apruebe lo verá.",
+  );
+  if (preview.continuousNotice) lines.push(CONTINUOUS);
+  return { title, body: lines.join(" ") };
+}
+
+/** The portal's words for each refusal (`PortalLeaveRequest`). */
+export const LEAVE_REFUSALS: Partial<Record<string, string>> = {
+  in_the_past: "La fecha de inicio ya pasó. Elija una fecha de hoy en adelante.",
+  before_hire: "Esas fechas son anteriores a su ingreso. Elija una fecha desde el día en que empezó.",
+  overlaps: "Ya tiene una solicitud en esas fechas. Cancélela o elija otras fechas.",
+  no_working_days: "Esas fechas no incluyen ningún día laborable.",
+  too_long: "Una solicitud no puede durar más de un año. Divídala en varias.",
+  type_unavailable: "Ese tipo de permiso ya no está disponible. Elija otro.",
+};

@@ -1,3 +1,4 @@
+import type { Stroke } from "./stroke";
 import type { NextMark } from "../types/worker";
 import { ApiError, apiFetch } from "./api";
 import { isRecord } from "./guards";
@@ -25,7 +26,19 @@ export interface PunchScreen {
   marks: PunchMark[];
   next: NextMark[];
   qrTypes: NextMark[];
+  /** The circles of the person's center (radius in meters), for the reminder on arrival; empty for remote work. */
+  zones: Zone[];
   agreement: Agreement | null;
+}
+
+export interface Zone {
+  latitude: number;
+  longitude: number;
+  radius: number;
+}
+
+function isZone(value: unknown): value is Zone {
+  return isRecord(value) && typeof value["latitude"] === "number" && typeof value["longitude"] === "number" && typeof value["radius"] === "number";
 }
 
 export interface Position {
@@ -117,6 +130,8 @@ function isPunchScreen(value: unknown): value is PunchScreen {
     isPunchMarks(value["marks"]) &&
     marksList(value["next"]) &&
     marksList(value["qrTypes"]) &&
+    Array.isArray(value["zones"]) &&
+    value["zones"].every(isZone) &&
     (value["agreement"] === null || isAgreement(value["agreement"]))
   );
 }
@@ -259,8 +274,9 @@ export function beginAgreement(
   slug: string,
   sessionToken: string,
   version: number,
+  stroke: Stroke | null,
 ): Promise<AgreementStep> {
-  return agreementStep(slug, "agreement/challenge", sessionToken, { version });
+  return agreementStep(slug, "agreement/challenge", sessionToken, { version, stroke });
 }
 
 /** Sends the phone's signature (`sign:` and the hash) of the agreement begun. */

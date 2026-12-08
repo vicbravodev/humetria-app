@@ -1,0 +1,153 @@
+import { dismissNotificationAsync, scheduleNotificationAsync } from "expo-notifications";
+import { Platform } from "react-native";
+
+import type { Day, DayMark } from "../../lib/day";
+import { DAY_ONGOING_ID, dayGlance, extensionsOn, syncGlances } from "../../lib/glance";
+import { syncQuickActions } from "../../lib/quick-actions";
+import DayActivity from "../../widgets/day-activity";
+import DayWidget from "../../widgets/day-widget";
+
+jest.mock("expo-notifications", () => ({
+  AndroidImportance: { LOW: 2 },
+  scheduleNotificationAsync: jest.fn(() => Promise.resolve("day-ongoing")),
+  dismissNotificationAsync: jest.fn(() => Promise.resolve()),
+  setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
+}));
+jest.mock("../../lib/quick-actions", () => ({ syncQuickActions: jest.fn(() => Promise.resolve()) }));
+jest.mock("../../widgets/day-widget", () => ({ __esModule: true, default: { show: jest.fn() } }));
+jest.mock("../../widgets/day-activity", () => ({ __esModule: true, default: { start: jest.fn(), getInstances: jest.fn(() => []) } }));
+
+const START: DayMark = { type: "start", time: "09:02", at: "2026-12-08T15:02:00Z" };
+const NOW = new Date("2026-12-08T17:00:00Z");
+
+function day(marks: DayMark[], next: Day["next"]): Day {
+  return { center: "CEDIS", timezone: "America/Mexico_City", schedule: { start: "09:00", minutes: 480 }, marks, next };
+}
+
+describe("dayGlance", () => {
+  it("says the state, when it began and the probable next step, which it opens", () => {
+    expect(dayGlance(day([START], ["break_start", "end"]), NOW)).toEqual({
+      state: "working",
+      title: "Está trabajando",
+      detail: "Entró a las 9:02",
+      next: "Salir a comer",
+      url: "humetria://mark?type=break_start",
+    });
+  });
+
+  it("opens Inicio when there is no step, and says nothing of a day without marks", () => {
+    expect(dayGlance(null, NOW)).toEqual({ state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: "humetria://" });
+  });
+
+  it("never carries a null, which iOS cannot keep for the widget and closes the app", () => {
+    const finished = day([START, { type: "end", time: "18:00", at: "2026-12-09T00:00:00Z" }], []);
+    for (const glance of [dayGlance(null, NOW), dayGlance(finished, NOW), dayGlance(day([START], ["break_start", "end"]), NOW)]) {
+      expect(Object.values(glance)).not.toContain(null);
+    }
+  });
+});
+
+describe("syncGlances", () => {
+  const original = Platform.OS;
+
+  afterEach(() => {
+    Platform.OS = original;
+    jest.clearAllMocks();
+  });
+
+  it("puts the day on the widget and its next step on the icon", async () => {
+    const glance = dayGlance(day([START], ["break_start", "end"]), NOW);
+
+    await syncGlances(glance);
+
+    expect(DayWidget.show).toHaveBeenCalledWith(glance);
+    expect(syncQuickActions).toHaveBeenCalledWith(glance);
+  });
+
+  it("starts the Live Activity when the day opens, and updates it after", async () => {
+    Platform.OS = "ios";
+    const working = dayGlance(day([START], ["break_start", "end"]), NOW);
+    await syncGlances(working);
+    expect(DayActivity.start).toHaveBeenCalledWith(working, working.url);
+
+    const update = jest.fn(() => Promise.resolve());
+    jest.mocked(DayActivity.getInstances).mockReturnValue([{ update, end: jest.fn() }]);
+    const lunch = dayGlance(day([START, { type: "break_start", time: "14:00", at: "2026-12-08T20:00:00Z" }], ["break_end", "end"]), NOW);
+    await syncGlances(lunch);
+    expect(update).toHaveBeenCalledWith(lunch);
+  });
+
+  it("keeps a single Live Activity, ending one left over", async () => {
+    Platform.OS = "ios";
+    const update = jest.fn(() => Promise.resolve());
+    const end = jest.fn(() => Promise.resolve());
+    jest.mocked(DayActivity.getInstances).mockReturnValue([{ update, end: jest.fn() }, { update: jest.fn(), end }]);
+
+    await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW));
+
+    expect(update).toHaveBeenCalled();
+    expect(end).toHaveBeenCalledWith("immediate");
+  });
+
+  it("shows no widget nor Live Activity where the build cannot share them, and ends any left (a free signature)", async () => {
+    Platform.OS = "ios";
+    const end = jest.fn(() => Promise.resolve());
+    jest.mocked(DayActivity.getInstances).mockReturnValue([{ update: jest.fn(), end }]);
+
+    await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW), false);
+
+    expect(end).toHaveBeenCalledWith("immediate");
+    expect(DayActivity.start).not.toHaveBeenCalled();
+    expect(DayWidget.show).not.toHaveBeenCalled();
+    expect(syncQuickActions).toHaveBeenCalled();
+  });
+
+  it("keeps the Android widget on even where the iOS extensions are off: that switch is of the iPhone's signature", async () => {
+    Platform.OS = "android";
+
+    await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW), false);
+
+    expect(DayWidget.show).toHaveBeenCalled();
+  });
+
+  it("ends the Live Activity when the day closes", async () => {
+    Platform.OS = "ios";
+    const end = jest.fn(() => Promise.resolve());
+    jest.mocked(DayActivity.getInstances).mockReturnValue([{ update: jest.fn(), end }]);
+
+    await syncGlances(dayGlance(day([START, { type: "end", time: "18:00", at: "2026-12-09T00:00:00Z" }], ["start"]), NOW));
+
+    expect(end).toHaveBeenCalledWith("default");
+    expect(DayActivity.start).not.toHaveBeenCalled();
+  });
+
+  it("keeps an ongoing notification on Android while the day is open, and takes it away after", async () => {
+    Platform.OS = "android";
+    await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW));
+
+    expect(scheduleNotificationAsync).toHaveBeenCalledWith({
+      identifier: DAY_ONGOING_ID,
+      content: { title: "Está trabajando", body: "Entró a las 9:02 · Siguiente: Salir a comer", sticky: true, autoDismiss: false, data: { url: "humetria://mark?type=break_start" } },
+      trigger: { channelId: "day" },
+    });
+
+    await syncGlances(dayGlance(null, NOW));
+    expect(dismissNotificationAsync).toHaveBeenCalledWith(DAY_ONGOING_ID);
+  });
+
+  it("never fails the screen when a glance is not available", async () => {
+    jest.mocked(DayWidget.show).mockImplementationOnce(() => {
+      throw new Error("Cannot find native module 'ExpoWidgets'");
+    });
+
+    await expect(syncGlances(dayGlance(null, NOW))).resolves.toBeUndefined();
+  });
+});
+
+describe("extensionsOn", () => {
+  it("is on unless the build says off", () => {
+    expect(extensionsOn(undefined)).toBe(true);
+    expect(extensionsOn("")).toBe(true);
+    expect(extensionsOn("off")).toBe(false);
+  });
+});

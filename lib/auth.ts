@@ -9,7 +9,8 @@ import type {
   SignInResult,
 } from "../types/worker";
 import { ApiError, apiFetch } from "./api";
-import { type DeviceKey, generateDeviceKey, signChallenge } from "./crypto";
+import { HardwareKey } from "../modules/hardware-key";
+import { newDeviceKey, type PhoneKey, signAsPhone } from "./device-key";
 import { isRecord } from "./guards";
 import type { InvitationInput } from "./invitation-token";
 import { getItem, removeItem, setItem } from "./storage";
@@ -17,11 +18,11 @@ import { getItem, removeItem, setItem } from "./storage";
 const DEVICE_KEY = "worker_device";
 const PENDING_KEY = "worker_pending_registration";
 
-export interface StoredDevice extends DeviceKey {
+export interface StoredDevice extends PhoneKey {
   slug: string;
 }
 
-interface PendingRegistration extends DeviceKey {
+interface PendingRegistration extends PhoneKey {
   token: string;
 }
 
@@ -59,8 +60,18 @@ function isChallenge(value: unknown): value is Challenge {
   );
 }
 
+function isGreeted(value: unknown): value is InvitationPreview["person"] {
+  return isRecord(value) && typeof value["firstName"] === "string";
+}
+
 function isPreview(value: unknown): value is InvitationPreview {
-  return isRecord(value) && isCompany(value["company"]) && isChallenge(value);
+  return (
+    isRecord(value) &&
+    isCompany(value["company"]) &&
+    isGreeted(value["person"]) &&
+    (value["center"] === null || typeof value["center"] === "string") &&
+    isChallenge(value)
+  );
 }
 
 function isRegistration(value: unknown): value is Registration {
@@ -77,12 +88,13 @@ function isSignInResult(value: unknown): value is SignInResult {
   return isRecord(value) && isApiSession(value["session"]) && isPerson(value["person"]);
 }
 
-function isDeviceKey(value: unknown): value is DeviceKey {
+function isDeviceKey(value: unknown): value is PhoneKey {
   return (
     isRecord(value) &&
     typeof value["deviceKeyId"] === "string" &&
     typeof value["publicKey"] === "string" &&
-    typeof value["privateKey"] === "string"
+    typeof value["privateKey"] === "string" &&
+    (value["hardware"] === undefined || typeof value["hardware"] === "boolean")
   );
 }
 
@@ -117,8 +129,11 @@ export function readDevice(): Promise<StoredDevice | null> {
   return readJson(DEVICE_KEY, isStoredDevice);
 }
 
-export function forgetDevice(): Promise<void> {
-  return removeItem(DEVICE_KEY);
+/** Forgets the phone's key: the stored record and, when it lives in the hardware, the key itself. */
+export async function forgetDevice(): Promise<void> {
+  const device = await readDevice();
+  if (device?.hardware === true) await HardwareKey?.deleteKey(device.deviceKeyId).catch(() => undefined);
+  await removeItem(DEVICE_KEY);
 }
 
 /** The invitation as the app goes on with it: always by its token, even when the person typed its code. */
@@ -133,8 +148,8 @@ function isPreviewWithToken(value: unknown): value is InvitationPreview & { toke
 export async function previewInvitation(invitation: InvitationInput): Promise<OpenedInvitation> {
   const response = await apiFetch("/invitations/preview", { method: "POST", body: invitation });
   if ("code" in invitation) return expectShape(response, isPreviewWithToken);
-  const { company, challenge, challengeExpiresAt } = expectShape(response, isPreview);
-  return { company, challenge, challengeExpiresAt, token: invitation.token };
+  const { company, person, center, challenge, challengeExpiresAt } = expectShape(response, isPreview);
+  return { company, person, center, challenge, challengeExpiresAt, token: invitation.token };
 }
 
 // The key is persisted before sending so that a retry after a lost response
@@ -143,7 +158,7 @@ async function pendingRegistration(token: string): Promise<PendingRegistration> 
   const pending = await readJson(PENDING_KEY, isPendingRegistration);
   if (pending?.token === token) return pending;
 
-  const created = { token, ...(await generateDeviceKey()) };
+  const created = { token, ...(await newDeviceKey()) };
   await setItem(PENDING_KEY, JSON.stringify(created));
   return created;
 }
@@ -155,8 +170,9 @@ function deviceDescription(): { platform: "ios" | "android"; label: string } {
 }
 
 export async function registerDevice(token: string, challenge: string): Promise<Registration> {
-  const { deviceKeyId, publicKey, privateKey } = await pendingRegistration(token);
-  const signature = await signChallenge(privateKey, challenge, "register:");
+  const pending = await pendingRegistration(token);
+  const { deviceKeyId, publicKey, privateKey } = pending;
+  const signature = await signAsPhone(pending, challenge, "register:", null);
   const response = await apiFetch("/registrations", {
     method: "POST",
     body: { token, challenge, deviceKeyId, publicKey, signature, device: deviceDescription() },
@@ -167,6 +183,7 @@ export async function registerDevice(token: string, challenge: string): Promise<
     deviceKeyId,
     publicKey,
     privateKey,
+    ...(pending.hardware === undefined ? {} : { hardware: pending.hardware }),
     slug: registration.company.slug,
   };
   await setItem(DEVICE_KEY, JSON.stringify(device));
@@ -174,7 +191,8 @@ export async function registerDevice(token: string, challenge: string): Promise<
   return registration;
 }
 
-export async function signIn(slug: string, deviceKeyId: string): Promise<SignInResult> {
+/** Opens a session by signing; `prompt` asks for the face or the finger, null where the step already asked. */
+export async function signIn(slug: string, deviceKeyId: string, prompt: string | null = null): Promise<SignInResult> {
   const device = await readDevice();
   if (device?.deviceKeyId !== deviceKeyId) throw new ApiError("key_unusable", 401);
 
@@ -183,7 +201,7 @@ export async function signIn(slug: string, deviceKeyId: string): Promise<SignInR
     await apiFetch(`${path}/challenge`, { method: "POST", body: { deviceKeyId } }),
     isChallenge,
   );
-  const signature = await signChallenge(device.privateKey, challenge, "session:");
+  const signature = await signAsPhone(device, challenge, "session:", prompt);
   const response = await apiFetch(path, {
     method: "POST",
     body: { deviceKeyId, challenge, signature },

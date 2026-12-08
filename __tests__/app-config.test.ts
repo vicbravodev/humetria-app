@@ -9,21 +9,28 @@ describe("app.json", () => {
   });
 });
 
+describe("the orientation", () => {
+  it("lets the code decide: upright everywhere, sideways only to trace a signature", () => {
+    expect(appConfig.expo.orientation).toBe("default");
+  });
+});
+
 describe("the location", () => {
-  it("is asked only while marking, in «usted», and never in the background", () => {
+  // Victor, 2026-12-08: «siempre» only for the reminder on arrival, and only when the person turns it on in Cuenta.
+  it("is asked while marking, and always only for the reminder on arrival the person turns on, in «usted»", () => {
     expect(appConfig.expo.plugins).toContainEqual([
       "expo-location",
       {
-        locationWhenInUsePermission:
-          "Permite que Humetría tome su ubicación solo en el momento en que usted marca su asistencia.",
+        locationWhenInUsePermission: "Permite que Humetría tome su ubicación en el momento en que usted marca su asistencia.",
+        locationAlwaysAndWhenInUsePermission:
+          "Solo si usted activa «Recordarme marcar al llegar»: Humetría le avisa al llegar a su centro. Su ubicación no sale del teléfono por esto.",
         isIosBackgroundLocationEnabled: false,
-        isAndroidBackgroundLocationEnabled: false,
+        isAndroidBackgroundLocationEnabled: true,
       },
     ]);
     expect(appConfig.expo.android.permissions).toEqual(
       expect.arrayContaining(["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"]),
     );
-    expect(appConfig.expo.android.permissions).not.toContain("android.permission.ACCESS_BACKGROUND_LOCATION");
   });
 
   it("asks for no microphone: the camera only reads the center's code", () => {
@@ -35,6 +42,16 @@ describe("the location", () => {
         microphonePermission: false,
         recordAudioAndroid: false,
       },
+    ]);
+  });
+
+  it("never lets the photo picker block the camera: with `false` it strips CAMERA from Android and the text from iOS", () => {
+    const picker = appConfig.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-image-picker");
+    expect(picker).toEqual([
+      "expo-image-picker",
+      expect.objectContaining({
+        cameraPermission: "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo.",
+      }),
     ]);
   });
 });
@@ -54,6 +71,39 @@ describe("the invitation's links", () => {
           { scheme: "https", host: "humetria.com.mx", pathPattern: "/me/.*/link/.*" },
         ],
         category: ["BROWSABLE", "DEFAULT"],
+      },
+    ]);
+  });
+});
+
+describe("the typeface", () => {
+  it("embeds Figtree in the build, so the first frame already uses it", () => {
+    expect(appConfig.expo.plugins).toContainEqual([
+      "expo-font",
+      { fonts: ["./assets/fonts/Figtree-Regular.ttf", "./assets/fonts/Figtree-Medium.ttf", "./assets/fonts/Figtree-SemiBold.ttf"] },
+    ]);
+  });
+
+  it("shows Humetría's own symbol in Android's notifications, in the accent, not the system's generic one", () => {
+    expect(appConfig.expo.plugins).toContainEqual(["expo-notifications", { icon: "./assets/android-icon-monochrome.png", color: "#0B7A6F" }]);
+  });
+
+  it("draws Android's adaptive icon on the canvas's near-white, behind Humetría's symbol", () => {
+    expect(appConfig.expo.android.adaptiveIcon.backgroundColor).toBe("#FBFDFC");
+  });
+});
+
+describe("the splash screen", () => {
+  // Without the plugin the iPhone opened on a blank storyboard: the symbol on the app's own background, light and dark.
+  it("shows the Humetría symbol on the app's background, light and dark", () => {
+    expect(appConfig.expo.plugins).toContainEqual([
+      "expo-splash-screen",
+      {
+        image: "./assets/splash-icon.png",
+        imageWidth: 120,
+        resizeMode: "contain",
+        backgroundColor: "#F2F6F5",
+        dark: { image: "./assets/splash-icon.png", backgroundColor: "#0B1211" },
       },
     ]);
   });

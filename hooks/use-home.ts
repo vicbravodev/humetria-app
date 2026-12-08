@@ -17,6 +17,8 @@ export function useHome(session: WorkerSession | null) {
       return fetchHome(session.slug, session.token);
     },
     enabled: session !== null,
+    // The hours move on: the server's clock is read again each minute.
+    refetchInterval: 60_000,
     retry: (failures, error) => failures < 2 && !isClientError(error),
   });
 }

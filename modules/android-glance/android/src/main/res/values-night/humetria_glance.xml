@@ -1,0 +1,8 @@
+<resources>
+  <color name="humetria_widget_background">#1B2523</color>
+  <color name="humetria_widget_foreground">#F1FAF8</color>
+  <color name="humetria_widget_muted">#A9B8B4</color>
+  <color name="humetria_widget_primary">#3CCFBD</color>
+  <color name="humetria_widget_on_primary">#0B1F1C</color>
+  <color name="humetria_widget_soft">#22403B</color>
+</resources>
