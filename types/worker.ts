@@ -62,7 +62,7 @@ export interface HomeSection {
 // Only the fields the app reads from GET /companies/{slug}/home.
 export interface HomeData {
   company: { name: string };
-  person: { firstName: string };
+  person: Person;
   day: { marks: unknown[]; next: NextMark[] } | null;
   sections: HomeSection[];
 }

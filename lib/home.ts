@@ -34,6 +34,7 @@ function isHomeData(value: unknown): value is HomeData {
     typeof company["name"] === "string" &&
     isRecord(person) &&
     typeof person["firstName"] === "string" &&
+    typeof person["fullName"] === "string" &&
     (day === null || isDay(day)) &&
     Array.isArray(sections) &&
     sections.every(isSection)
