@@ -19,6 +19,9 @@ interface TileMapProps {
   height: number;
 }
 
+/** The phone's own «you are here» blue: the person, not the company. */
+export const HERE = "#2A6FDB";
+
 /** Android's map under a mark: OpenStreetMap's streets, the zone's circle, the pin and, outside, the line between them. */
 export function TileMap({ at, zone, view, height }: TileMapProps) {
   const theme = useTheme();
@@ -47,10 +50,10 @@ export function TileMap({ at, zone, view, height }: TileMapProps) {
           {goal === null ? null : (
             <View style={[styles.zone, {
               left: goal.x - radius, top: goal.y - radius, width: radius * 2, height: radius * 2,
-              borderColor: theme.primary, backgroundColor: "rgba(11,122,111,0.14)",
+              borderColor: theme.primary, backgroundColor: `${theme.primary}1F`,
             }]} />
           )}
-          <View style={[styles.pin, { left: pin.x - PIN / 2, top: pin.y - PIN / 2, backgroundColor: theme.primary, borderColor: "#FFFFFF" }]} />
+          <View style={[styles.pin, { left: pin.x - PIN / 2, top: pin.y - PIN / 2, backgroundColor: HERE, borderColor: "#FFFFFF" }]} />
         </>
       )}
       <Text style={styles.credit}>© OpenStreetMap</Text>

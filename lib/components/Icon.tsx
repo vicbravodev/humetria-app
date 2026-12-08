@@ -25,6 +25,7 @@ export const ICONS = {
   clock: { ios: "clock", android: "schedule" },
   cup: { ios: "cup.and.saucer", android: "restaurant" },
   check: { ios: "checkmark.circle", android: "check_circle" },
+  done: { ios: "checkmark", android: "check" },
   pin: { ios: "mappin.and.ellipse", android: "location_on" },
   key: { ios: "key", android: "key" },
   qr: { ios: "qrcode.viewfinder", android: "qr_code_scanner" },
