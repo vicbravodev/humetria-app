@@ -1,6 +1,7 @@
 import { ApiError, apiFetch } from "../../lib/api";
 import {
   actaHow,
+  actaTitle,
   actaLine,
   correctionTitle,
   documentSections,
@@ -66,6 +67,14 @@ describe("the lists of Mis firmas", () => {
 describe("the words of Mis firmas", () => {
   it("names an acta by its folio and its day", () => {
     expect(actaLine(ACTA)).toBe("ACT-2026-7F3K92QD · 7 dic");
+  });
+
+  it("names the week of a week's answer as a person reads it, not as a date of the database", () => {
+    const week = { ...ACTA, kind: "attendance.week" };
+
+    expect(actaTitle({ ...week, title: "Confirmación de la semana del 2026-11-30" })).toBe("Confirmación de la semana del 30 nov al 6 dic");
+    expect(actaTitle({ ...week, title: "Objeción de la semana del 2026-11-02" })).toBe("Objeción de la semana del 2 al 8 nov");
+    expect(actaTitle(ACTA)).toBe("Acuerdo para marcar");
   });
 
   it("says how an acta was signed", () => {

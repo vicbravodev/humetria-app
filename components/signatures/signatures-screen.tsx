@@ -14,6 +14,7 @@ import { Screen } from "../../lib/components/Screen";
 import { Segmented } from "../../lib/components/Segmented";
 import {
   actaLine,
+  actaTitle,
   correctionTitle,
   CORRECTION_STATUS,
   documentSections,
@@ -61,7 +62,7 @@ function usePages<T>(session: WorkerSession | null, name: string, fetch: (sessio
 function openActaDetail(acta: Acta) {
   router.push({
     pathname: "/signatures/[id]",
-    params: { id: acta.id, title: acta.title, folio: acta.folio, signedAt: acta.signedAt, method: acta.method, traced: acta.traced ? "1" : "0", verificationCode: acta.verificationCode },
+    params: { id: acta.id, title: actaTitle(acta), folio: acta.folio, signedAt: acta.signedAt, method: acta.method, traced: acta.traced ? "1" : "0", verificationCode: acta.verificationCode },
   });
 }
 
@@ -69,12 +70,13 @@ function DocumentRow({ item, first }: { item: DocumentItem; first: boolean }) {
   const theme = useTheme();
   if (item.kind === "acta") {
     const { acta } = item;
+    const title = actaTitle(acta);
     return (
       <ListRow
         first={first}
-        title={acta.title}
+        title={title}
         subtitle={actaLine(acta)}
-        accessibilityLabel={`${acta.title}, ${actaLine(acta)}`}
+        accessibilityLabel={`${title}, ${actaLine(acta)}`}
         trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
         onPress={() => {
           openActaDetail(acta);

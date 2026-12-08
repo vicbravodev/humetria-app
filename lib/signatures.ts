@@ -109,6 +109,24 @@ export function actaLine(acta: Acta): string {
   return `${acta.folio} · ${shortDate(acta.signedAt)}`;
 }
 
+function shortDay(date: string): { day: number; month: string } {
+  const { month, day } = dateParts(date);
+  return { day, month: (MONTHS[month - 1] ?? "").slice(0, 3) };
+}
+
+/** A week's answer keeps its Monday in its title («… de la semana del 2026-11-30»): the person reads «del 30 nov al 6 dic». */
+export function actaTitle(acta: Pick<Acta, "kind" | "title">): string {
+  const match = /^(.*semana del )(\d{4})-(\d{2})-(\d{2})$/.exec(acta.title);
+  if (acta.kind !== "attendance.week" || match === null) return acta.title;
+  const [, words = "", year = "0", month = "1", day = "1"] = match;
+  const sunday = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day) + 6)).toISOString().slice(0, 10);
+  const from = shortDay(`${year}-${month}-${day}`);
+  const to = shortDay(sunday);
+  return from.month === to.month
+    ? `${words}${String(from.day)} al ${String(to.day)} ${to.month}`
+    : `${words}${String(from.day)} ${from.month} al ${String(to.day)} ${to.month}`;
+}
+
 /** «Trazo y su llave»: how the acta was signed, as the printed acta says it. */
 export function actaHow(acta: Pick<Acta, "method" | "traced">): string {
   const how: Partial<Record<string, string>> = { app_key: "Su llave", worker_key: "Su llave de acceso", account_key: "Su llave de acceso", badge: "Su gafete" };

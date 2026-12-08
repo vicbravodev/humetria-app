@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { Platform } from "react-native";
 
 import ActaScreen from "../../../components/signatures/acta-screen";
 import { useSession } from "../../../hooks/use-session";
@@ -44,6 +45,17 @@ describe("Acta", () => {
     expect(screen.getByText("Trazo y su llave")).toBeTruthy();
     expect(screen.getByText("K7Q2-M9XD")).toBeTruthy();
     expect(screen.getByText("Cualquiera puede comprobar el acta con el código QR que trae impreso.")).toBeTruthy();
+  });
+
+  it("says where the PDF is kept as each phone calls it", async () => {
+    jest.replaceProperty(Platform, "OS", "ios");
+    const ios = await render(<ActaScreen />);
+    expect(screen.getByText("PDF: guárdelo en Archivos o compártalo.")).toBeTruthy();
+    await ios.unmount();
+
+    jest.replaceProperty(Platform, "OS", "android");
+    await render(<ActaScreen />);
+    expect(screen.getByText("PDF: guárdelo en su teléfono o compártalo.")).toBeTruthy();
   });
 
   it("opens the acta as a PDF to save or share", async () => {

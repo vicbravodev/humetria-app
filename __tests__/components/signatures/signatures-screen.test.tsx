@@ -72,6 +72,16 @@ describe("Mis firmas", () => {
     } });
   });
 
+  it("names a week's answer by its days", async () => {
+    jest.mocked(fetchActas).mockResolvedValue({ items: [{ ...ACTA, kind: "attendance.week", title: "Confirmación de la semana del 2026-11-30" }], nextPage: null });
+    await renderSignatures();
+
+    await fireEvent.press(await screen.findByRole("button", { name: /Confirmación de la semana del 30 nov al 6 dic/ }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/signatures/[id]", params: {
+      id: "a-1", title: "Confirmación de la semana del 30 nov al 6 dic", folio: "ACT-2026-7F3K92QD", signedAt: "2026-12-07T15:01:00Z", method: "app_key", traced: "1", verificationCode: "K7Q2-M9XD",
+    } });
+  });
+
   it("lists the signed marks by day in their tab", async () => {
     await renderSignatures();
 
