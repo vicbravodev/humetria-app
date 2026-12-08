@@ -1,8 +1,14 @@
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
+import Animated from "react-native-reanimated";
+
+import { tapFeel } from "../feel";
 
 import { fonts, MIN_TOUCH_TARGET, useTheme } from "../tokens";
 import { Glass } from "./Glass";
 import { Icon, type IconName } from "./Icon";
+import { usePressScale } from "./Motion";
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export type ButtonKind = "prominent" | "secondary" | "plain";
 
@@ -26,6 +32,15 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
   const background = { prominent: theme.primary, secondary: android ? theme.secondaryContainer : theme.accent, plain: "transparent" }[kind];
   const foreground = danger ? theme.danger : { prominent: theme.primaryForeground, secondary: android ? theme.onSecondaryContainer : theme.foreground, plain: theme.primary }[kind];
   const height = kind === "prominent" ? (android ? 60 : 56) : kind === "secondary" ? 52 : MIN_TOUCH_TARGET;
+  const press = usePressScale();
+  // The main step sinks and taps the hand; the small text steps only dim, as the system's.
+  const feel = {
+    onPressIn: () => {
+      press.onPressIn();
+      if (kind === "prominent") tapFeel();
+    },
+    onPressOut: press.onPressOut,
+  };
 
   const content = (
     <>
@@ -34,26 +49,42 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
     </>
   );
 
-  // On iOS the step beside the main one is glass, as the system's own.
-  if (kind === "secondary" && !android) {
+  if (kind === "plain") {
     return (
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => (pressed || disabled ? styles.dim : null)}>
-        <Glass style={[styles.button, { minHeight: height }]}>{content}</Glass>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        android_ripple={{ color: theme.separator, borderless: false }}
+        style={({ pressed }) => [styles.button, { minHeight: height }, (pressed || disabled) && styles.dim]}
+      >
+        {content}
       </Pressable>
     );
   }
 
+  // On iOS the step beside the main one is glass, as the system's own.
+  if (kind === "secondary" && !android) {
+    return (
+      <AnimatedPressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} {...feel} style={[disabled ? styles.dim : null, press.style]}>
+        <Glass style={[styles.button, { minHeight: height }]}>{content}</Glass>
+      </AnimatedPressable>
+    );
+  }
+
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      {...feel}
       android_ripple={{ color: theme.separator, borderless: false }}
-      style={({ pressed }) => [styles.button, { minHeight: height, backgroundColor: background }, (pressed || disabled) && styles.dim]}
+      style={[styles.button, { minHeight: height, backgroundColor: background }, disabled && styles.dim, press.style]}
     >
       {content}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

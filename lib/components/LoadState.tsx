@@ -7,6 +7,7 @@ import { forgetDevice } from "../auth";
 import { errorMessage } from "../error-messages";
 import { fonts, useTheme } from "../tokens";
 import { Button } from "./Button";
+import { Pulse } from "./Motion";
 
 interface LoadStateProps {
   error: unknown;
@@ -17,19 +18,21 @@ interface LoadStateProps {
   absent?: { title: string; detail: string };
 }
 
-/** The shapes of a page while it loads, as the canvas draws them: no words, no spinner. */
+/** The shapes of a page while it loads, as the canvas draws them, breathing softly: no words, no spinner. */
 function Skeleton() {
   const theme = useTheme();
   const block = { backgroundColor: theme.separator };
   return (
-    <View accessible accessibilityLabel="Cargando…" style={styles.skeleton}>
-      <View style={[styles.line, block, { width: "65%", height: 30 }]} />
-      <View style={[styles.line, block, { width: "80%", height: 16 }]} />
-      <View style={[styles.card, { backgroundColor: theme.card }]}>
-        <View style={[styles.line, block, { width: "60%", height: 18 }]} />
-        <View style={[styles.line, block, { width: "100%", height: 56, borderRadius: 999 }]} />
+    <Pulse>
+      <View accessible accessibilityLabel="Cargando…" style={styles.skeleton}>
+        <View style={[styles.line, block, { width: "65%", height: 30 }]} />
+        <View style={[styles.line, block, { width: "80%", height: 16 }]} />
+        <View style={[styles.card, { backgroundColor: theme.card }]}>
+          <View style={[styles.line, block, { width: "60%", height: 18 }]} />
+          <View style={[styles.line, block, { width: "100%", height: 56, borderRadius: 999 }]} />
+        </View>
       </View>
-    </View>
+    </Pulse>
   );
 }
 

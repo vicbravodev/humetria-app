@@ -1,13 +1,16 @@
 import { router } from "expo-router";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useBiometricName } from "../../hooks/use-biometric-name";
 import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
+import { Enter } from "../../lib/components/Motion";
 import { mondayOf } from "../../lib/calendar";
 import { longDate } from "../../lib/day";
 import { distanceLabel, drawable, nearestZone } from "../../lib/geo";
 import { doneTitle, nextLine } from "../../lib/mark-messages";
+import { enterPop } from "../../lib/motion";
 import type { MarkResult, Position, Zone } from "../../lib/punch";
 import { fonts, useTheme } from "../../lib/tokens";
 import { MarkMap } from "./mark-map";
@@ -83,25 +86,27 @@ export function DoneStep({ result, qrRead, center, position, zones, onDone }: Do
         )}
         <View style={styles.body}>
           <View style={styles.title}>
-            <View style={[styles.badge, { backgroundColor: theme.primary }]}>
+            <Animated.View entering={enterPop()} style={[styles.badge, { backgroundColor: theme.primary }]}>
               <Icon name={ICONS.done} color={theme.primaryForeground} size={13} />
-            </View>
+            </Animated.View>
             <Text accessibilityRole="header" style={[styles.titleText, { color: theme.primary }]}>{doneTitle(last.type)}</Text>
           </View>
-          <Text style={[styles.time, { color: theme.foreground }]}>{last.time.replace(/^0(\d)/, "$1")}</Text>
-          <Text style={[styles.date, { color: theme.mutedForeground }]}>{longDate(new Date(`${last.date}T12:00:00Z`), "UTC")}</Text>
-          {place.line !== null ? <Text style={[styles.where, { color: theme.foreground }]}>{place.line}</Text> : null}
+          <Enter index={1}>
+            <Text style={[styles.time, { color: theme.foreground }]}>{last.time.replace(/^0(\d)/, "$1")}</Text>
+            <Text style={[styles.date, { color: theme.mutedForeground }]}>{longDate(new Date(`${last.date}T12:00:00Z`), "UTC")}</Text>
+          </Enter>
+          {place.line !== null ? <Enter index={2}><Text style={[styles.where, { color: theme.foreground }]}>{place.line}</Text></Enter> : null}
           {place.notice !== null ? (
             <View accessible accessibilityRole="alert" style={[styles.notice, { backgroundColor: theme.warning }]}>
               <Icon name={ICONS.pin} color={theme.warningForeground} size={16} />
               <Text style={[styles.noticeText, { color: theme.warningForeground }]}>{place.notice}</Text>
             </View>
           ) : null}
-          <View style={styles.chips}>
+          <Enter index={3} style={styles.chips}>
             {qrRead ? <Chip icon={ICONS.qr} label="QR del centro" /> : null}
             <Chip icon={ICONS.faceid} label={biometric} />
             {located ? <Chip icon={ICONS.pin} label="Ubicación" /> : null}
-          </View>
+          </Enter>
           <Text style={[styles.note, { color: theme.mutedForeground }]}>
             {next === null ? "" : `${next}. `}Si hay un error,{" "}
             <Text accessibilityRole="link" style={[styles.link, { color: theme.primary }]} onPress={() => {

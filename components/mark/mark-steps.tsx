@@ -5,6 +5,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
+import { Shake } from "../../lib/components/Motion";
 import type { Confirmation } from "../../lib/mark-confirm";
 import { fonts, useTheme } from "../../lib/tokens";
 
@@ -95,8 +96,10 @@ export function RefusedStep({ message, onBack }: { message: string; onBack: () =
   const theme = useTheme();
   return (
     <Sheet>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>No se registró la marca</Text>
-      <Text style={[styles.body, { color: theme.foreground }]}>{message}</Text>
+      <Shake style={styles.words}>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>No se registró la marca</Text>
+        <Text style={[styles.body, { color: theme.foreground }]}>{message}</Text>
+      </Shake>
       <Button title="Volver" onPress={onBack} />
     </Sheet>
   );
@@ -106,6 +109,7 @@ const styles = StyleSheet.create({
   sheet: { paddingTop: 10, paddingHorizontal: 20, paddingBottom: 24, gap: 12, marginHorizontal: 8 },
   grabber: { alignSelf: "center", width: 36, height: 5, borderRadius: 3 },
   title: { fontSize: 22, fontFamily: fonts.semibold, marginTop: 6 },
+  words: { gap: 12 },
   body: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular },
   hours: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 22 },
   hoursText: { flex: 1 },
