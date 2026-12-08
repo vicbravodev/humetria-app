@@ -1,4 +1,6 @@
-import { doneMessage, refusalMessage } from "../../lib/mark-messages";
+import { doneMessage, doneTitle, markHow, nextLine, refusalMessage } from "../../lib/mark-messages";
+import type { Evidence } from "../../lib/punch";
+import type { NextMark } from "../../types/worker";
 
 describe("mark messages", () => {
   it("says why a mark was refused, in words, with what to do", () => {
@@ -19,5 +21,40 @@ describe("mark messages", () => {
     expect(doneMessage(marks, "outside_zone")).toBe("Listo: se registró su entrada a las 09:00. Quedó fuera de zona y Recursos Humanos la verá señalada.");
     expect(doneMessage(marks, "field")).toBe("Listo: se registró su entrada a las 09:00.");
     expect(doneMessage([], null)).toBe("Listo.");
+  });
+});
+
+describe("the mark just taken, as the web says it", () => {
+  it.each([
+    ["start", "Entrada registrada"],
+    ["break_start", "Salida a comer registrada"],
+    ["break_end", "Regreso de comer registrado"],
+    ["end", "Salida registrada"],
+  ] satisfies [NextMark, string][])("%s reads «%s»", (type, title) => {
+    expect(doneTitle(type)).toBe(title);
+  });
+
+  it.each([
+    ["strong", null, "Con QR y ubicación"],
+    ["medium", null, "Con QR o ubicación"],
+    ["basic", null, "Con su llave"],
+    ["strong", "field", "En campo, con su ubicación"],
+    ["medium", "field", "En campo, sin ubicación precisa"],
+  ] satisfies [Evidence, string | null, string][])("evidence %s with flag %s reads «%s»", (level, flag, how) => {
+    expect(markHow(level, flag)).toBe(how);
+  });
+
+  it("says nothing for a level the field does not name", () => {
+    expect(markHow("basic", "field")).toBeNull();
+  });
+
+  it.each([
+    [["break_start", "end"], "Siguiente: salir a comer o marcar su salida"],
+    [["break_end", "end"], "Siguiente: regresar de comer o terminar su jornada"],
+    [["end"], "Siguiente: marcar su salida"],
+    [["start"], null],
+    [[], null],
+  ] satisfies [NextMark[], string | null][])("after it, next %j reads «%s»", (next, line) => {
+    expect(nextLine(next)).toBe(line);
   });
 });
