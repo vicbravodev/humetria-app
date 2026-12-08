@@ -23,12 +23,16 @@ describe("daySegments", () => {
 });
 
 describe("weekAxis", () => {
-  it("spans the whole hours the week was worked, with the lunch in between as a mark", () => {
-    expect(weekAxis([FULL, day([mark("start", "08:40"), mark("end", "17:10")], { workedMinutes: 510 })])).toEqual({ from: 480, to: 1140, ticks: [480, 840, 1140] });
+  it("is the same every week, 8 to 20, with a number every four hours: the scale does not move from one week to the next", () => {
+    const fixed = { from: 480, to: 1200, ticks: [480, 720, 960, 1200] };
+    expect(weekAxis([FULL, day([mark("start", "08:40"), mark("end", "17:10")], { workedMinutes: 510 })])).toEqual(fixed);
+    expect(weekAxis([day([])])).toEqual(fixed);
+    expect(weekAxis([day([mark("start", "11:49")])])).toEqual(fixed);
   });
 
-  it("is a working day from 9 to 18 when nothing was marked", () => {
-    expect(weekAxis([day([])])).toEqual({ from: 540, to: 1080, ticks: [540, 840, 1080] });
+  it("widens to whole hours only when a mark falls outside it, early or late", () => {
+    expect(weekAxis([day([mark("start", "07:01"), mark("end", "15:01")], { workedMinutes: 480 })])).toEqual({ from: 420, to: 1200, ticks: [480, 720, 960, 1200] });
+    expect(weekAxis([day([mark("start", "14:00"), mark("end", "22:30")], { workedMinutes: 510 })])).toEqual({ from: 480, to: 1380, ticks: [480, 720, 960, 1200] });
   });
 });
 
@@ -77,15 +81,7 @@ describe("dayDetail", () => {
 
 describe("weekAxis with what is missing", () => {
   it("reaches the end of the missing time after the last exit", () => {
-    const short = day([mark("start", "09:00"), mark("end", "16:00")], { workedMinutes: 420, scheduledMinutes: 540 });
-    expect(weekAxis([short]).to).toBe(1080);
-  });
-});
-
-describe("weekAxis on a short week", () => {
-  it("spans at least eight hours, so the hours do not crowd on a small screen", () => {
-    const axis = weekAxis([day([mark("start", "11:49")])]);
-    expect(axis.to - axis.from).toBeGreaterThanOrEqual(480);
-    expect(axis.from).toBe(660);
+    const short = day([mark("start", "12:00"), mark("end", "19:00")], { workedMinutes: 420, scheduledMinutes: 540 });
+    expect(weekAxis([short]).to).toBe(1260);
   });
 });

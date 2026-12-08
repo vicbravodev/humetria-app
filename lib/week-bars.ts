@@ -73,10 +73,12 @@ export function dayDetail(day: WeekDay): string {
   return parts.join(" · ");
 }
 
-/** Hours of the narrowest axis: fewer would crowd its numbers on a phone. */
-const MIN_SPAN = 480;
+/** The day the scale shows every week, 8 to 20: it only widens when a mark falls outside it. */
+const DAY_FROM = 480;
+const DAY_TO = 1200;
+const TICK_EVERY = 240;
 
-/** One axis for every day of the week, on whole hours: the days line up and read at a glance. */
+/** One axis for every day of every week, on whole hours: the days line up and the scale does not move between weeks. */
 export function weekAxis(days: readonly WeekDay[]): Axis {
   const ends = days.flatMap((day) => {
     const segments = daySegments(day);
@@ -85,10 +87,11 @@ export function weekAxis(days: readonly WeekDay[]): Axis {
     const tail = last !== null && short > 0 ? [last + short] : [];
     return [...segments.flatMap((segment) => (segment.to === null ? [segment.from] : [segment.from, segment.to])), ...tail];
   });
-  const from = ends.length === 0 ? 540 : Math.floor(Math.min(...ends) / 60) * 60;
-  const reach = ends.length === 0 ? 1080 : Math.ceil(Math.max(...ends) / 60) * 60;
-  const to = Math.max(reach, from + MIN_SPAN);
-  return { from, to, ticks: [from, Math.round((from + to) / 120) * 60, to] };
+  const from = Math.min(DAY_FROM, ...ends.map((end) => Math.floor(end / 60) * 60));
+  const to = Math.max(DAY_TO, ...ends.map((end) => Math.ceil(end / 60) * 60));
+  const ticks: number[] = [];
+  for (let tick = Math.ceil(from / TICK_EVERY) * TICK_EVERY; tick <= to; tick += TICK_EVERY) ticks.push(tick);
+  return { from, to, ticks };
 }
 
 /** The minutes agreed for the week. */

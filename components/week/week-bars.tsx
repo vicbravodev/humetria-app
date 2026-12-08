@@ -51,12 +51,12 @@ function Bar({ day, axis }: { day: WeekDay; axis: Axis }) {
   );
 }
 
-function Legend({ missing }: { missing: boolean }) {
+function Legend() {
   const theme = useTheme();
   const items = [
     { label: "Trabajo", style: { backgroundColor: theme.primary } },
     { label: "Comida", style: { backgroundColor: `${theme.primary}40` } },
-    ...(missing ? [{ label: "Faltante", style: [styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }] }] : []),
+    { label: "Faltante", style: [styles.missing, { borderColor: theme.warningForeground, backgroundColor: theme.warning }] },
   ];
   return (
     <View style={styles.legend}>
@@ -78,10 +78,23 @@ export function WeekBars({ week, asked }: { week: Week; asked: ReadonlySet<strin
   const theme = useTheme();
   const axis = weekAxis(week.days);
   const span = axis.to - axis.from;
-  const missing = week.days.some((day) => dayShortfall(day) > 0);
 
   return (
     <View>
+      {/* The key and the scale first, where the first bar is read: not after Sunday, out of sight on a small phone. */}
+      <Legend />
+      <View style={styles.axis}>
+        {axis.ticks.map((tick) => {
+          const at = ((tick - axis.from) / span) * 100;
+          // The numbers at the ends sit inside the bar, not cut by the edge.
+          const edge = at <= 2 ? styles.tickStart : at >= 98 ? styles.tickEnd : null;
+          return (
+            <Text key={tick} style={[styles.tick, edge, { color: theme.mutedForeground, left: `${String(at)}%` }]}>
+              {String(Math.floor(tick / 60) % 24)}
+            </Text>
+          );
+        })}
+      </View>
       {week.days.map((day, index) => {
         const marked = daySegments(day).length > 0;
         const detail = marked ? dayDetail(day) : dayLine(day);
@@ -108,14 +121,7 @@ export function WeekBars({ week, asked }: { week: Week; asked: ReadonlySet<strin
           </Pressable>
         );
       })}
-      <View style={styles.axis}>
-        {axis.ticks.map((tick) => (
-          <Text key={tick} style={[styles.tick, { color: theme.mutedForeground, left: `${String(((tick - axis.from) / span) * 100)}%` }]}>
-            {String(Math.floor(tick / 60) % 24)}
-          </Text>
-        ))}
-      </View>
-      <Legend missing={missing} />
+
     </View>
   );
 }
@@ -131,8 +137,10 @@ const styles = StyleSheet.create({
   missing: { borderWidth: 1.5, borderStyle: "dashed" },
   hour: { position: "absolute", top: 0, bottom: 0, width: 1 },
   axis: { height: 22 },
-  tick: { position: "absolute", top: 4, fontSize: 13, fontFamily: fonts.regular, transform: [{ translateX: -6 }] },
-  legend: { flexDirection: "row", flexWrap: "wrap", gap: 16, marginTop: 4 },
+  tick: { position: "absolute", top: 2, width: 24, marginLeft: -12, textAlign: "center", fontSize: 13, fontFamily: fonts.regular },
+  tickStart: { marginLeft: 0, textAlign: "left" },
+  tickEnd: { marginLeft: -24, textAlign: "right" },
+  legend: { flexDirection: "row", flexWrap: "wrap", gap: 16, marginBottom: 8 },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   swatch: { width: 16, height: 10, borderRadius: 3 },
   legendText: { fontSize: 13, fontFamily: fonts.regular },

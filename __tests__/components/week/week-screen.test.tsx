@@ -105,8 +105,11 @@ describe("Mi semana", () => {
     expect(screen.getByText("7:46")).toBeTruthy();
     expect(screen.getByLabelText("mar 1, 9:14 a 18:00 · faltan 0:14, 7:46 trabajadas")).toBeTruthy();
     expect(screen.getByLabelText("sáb 5, Descanso")).toBeTruthy();
-    expect(screen.getByText("9")).toBeTruthy();
-    expect(screen.getByText("19")).toBeTruthy();
+    // The scale and its key go on top of the days, where the first bar is read, not after Sunday.
+    expect(screen.getByText("8")).toBeTruthy();
+    expect(screen.getByText("20")).toBeTruthy();
+    expect(screen.getByText("Faltante")).toBeTruthy();
+    expect(screen.getAllByText(/^(Trabajo|lun 30)$/)[0]).toHaveTextContent("Trabajo");
   });
 
   it("says under each day its entry and exit, its lunch and what it lacks, and tells work, lunch and missing apart", async () => {
