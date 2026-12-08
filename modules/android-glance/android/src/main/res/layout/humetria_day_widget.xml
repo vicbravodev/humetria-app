@@ -1,44 +1,60 @@
+<!-- Compact «Mi día»: the arch, the state and its detail, and the next step as a pill, centered in one row. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:id="@+id/humetria_widget_root"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
   android:background="@drawable/humetria_widget_background"
-  android:orientation="vertical"
-  android:padding="16dp">
-  <TextView
-    android:id="@+id/humetria_widget_brand"
-    android:layout_width="wrap_content"
+  android:gravity="center_vertical"
+  android:orientation="horizontal"
+  android:paddingStart="12dp"
+  android:paddingEnd="10dp"
+  android:paddingTop="8dp"
+  android:paddingBottom="8dp">
+  <ImageView
+    android:layout_width="32dp"
+    android:layout_height="32dp"
+    android:background="@drawable/humetria_widget_badge"
+    android:importantForAccessibility="no"
+    android:padding="7dp"
+    android:src="@drawable/humetria_widget_arch" />
+  <LinearLayout
+    android:layout_width="0dp"
     android:layout_height="wrap_content"
-    android:text="Humetría"
-    android:textColor="@color/humetria_widget_primary"
-    android:textSize="13sp"
-    android:textStyle="bold" />
-  <TextView
-    android:id="@+id/humetria_widget_title"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="6dp"
-    android:maxLines="2"
-    android:ellipsize="end"
-    android:textColor="@color/humetria_widget_foreground"
-    android:textSize="17sp"
-    android:textStyle="bold" />
-  <TextView
-    android:id="@+id/humetria_widget_detail"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:maxLines="1"
-    android:ellipsize="end"
-    android:textColor="@color/humetria_widget_muted"
-    android:textSize="14sp" />
+    android:layout_marginStart="10dp"
+    android:layout_weight="1"
+    android:orientation="vertical">
+    <TextView
+      android:id="@+id/humetria_widget_title"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textColor="@color/humetria_widget_foreground"
+      android:textSize="15sp"
+      android:textStyle="bold" />
+    <TextView
+      android:id="@+id/humetria_widget_detail"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:ellipsize="end"
+      android:maxLines="1"
+      android:textColor="@color/humetria_widget_muted"
+      android:textSize="13sp" />
+  </LinearLayout>
   <TextView
     android:id="@+id/humetria_widget_next"
-    android:layout_width="match_parent"
+    android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_marginTop="6dp"
-    android:maxLines="1"
+    android:layout_marginStart="8dp"
+    android:background="@drawable/humetria_widget_pill"
     android:ellipsize="end"
-    android:textColor="@color/humetria_widget_primary"
-    android:textSize="14sp"
+    android:maxLines="1"
+    android:maxWidth="120dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp"
+    android:textColor="@color/humetria_widget_on_primary"
+    android:textSize="13sp"
     android:textStyle="bold" />
 </LinearLayout>

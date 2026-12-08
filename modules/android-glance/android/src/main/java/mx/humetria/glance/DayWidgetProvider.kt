@@ -26,7 +26,7 @@ class DayWidgetProvider : AppWidgetProvider() {
       views.setTextViewText(R.id.humetria_widget_title, glance.title)
       views.setTextViewText(R.id.humetria_widget_detail, glance.detail)
       views.setViewVisibility(R.id.humetria_widget_detail, if (glance.detail.isEmpty()) View.GONE else View.VISIBLE)
-      views.setTextViewText(R.id.humetria_widget_next, if (glance.next.isEmpty()) "" else "Siguiente: ${glance.next}")
+      views.setTextViewText(R.id.humetria_widget_next, if (glance.next.isEmpty()) "" else glance.next)
       views.setViewVisibility(R.id.humetria_widget_next, if (glance.next.isEmpty()) View.GONE else View.VISIBLE)
       views.setOnClickPendingIntent(R.id.humetria_widget_root, OpenLink.pending(context, glance.url, 1))
       manager.updateAppWidget(ids, views)

@@ -1,10 +1,15 @@
+<!-- One row by default (3x1): the state, its detail and the next step, with no empty space. Resizable down to 2x1. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
   android:minWidth="180dp"
-  android:minHeight="110dp"
+  android:minHeight="40dp"
+  android:minResizeWidth="110dp"
+  android:minResizeHeight="40dp"
+  android:maxResizeHeight="110dp"
   android:targetCellWidth="3"
-  android:targetCellHeight="2"
+  android:targetCellHeight="1"
   android:resizeMode="horizontal|vertical"
   android:updatePeriodMillis="0"
   android:initialLayout="@layout/humetria_day_widget"
+  android:previewLayout="@layout/humetria_day_widget"
   android:description="@string/humetria_day_widget_description"
   android:widgetCategory="home_screen" />
