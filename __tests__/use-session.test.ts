@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
+import { AppState, type AppStateStatus, Platform } from "react-native";
 
 import {
   SESSION_STORAGE_KEY,
@@ -14,6 +14,7 @@ import type { WorkerSession } from "../types/worker";
 jest.mock("expo-secure-store", () => {
   const store = new Map<string, string>();
   return {
+    AFTER_FIRST_UNLOCK: 0,
     getItemAsync: jest.fn((key: string) => Promise.resolve(store.get(key) ?? null)),
     setItemAsync: jest.fn((key: string, value: string) => {
       store.set(key, value);
@@ -99,10 +100,11 @@ describe("useSession", () => {
     await useSession.getState().setSession(session);
 
     expect(useSession.getState().session).toEqual(session);
-    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
-      "worker_session",
-      JSON.stringify(session),
-    );
+    // Readable with the phone locked once it was unlocked after starting (Victor, 2026-12-08: the app opened locked from a
+    // notification or the Live Activity could not read it and asked for the invitation again).
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith("worker_session", JSON.stringify(session), {
+      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
+    });
   });
 
   it("clearSession clears state and SecureStore", async () => {
@@ -136,6 +138,28 @@ describe("useSession", () => {
     await useSession.getState().loadFromStorage();
 
     expect(useSession.getState().session).toBeNull();
+  });
+
+  it("loadFromStorage reads the keychain again when the phone is unlocked, and gets the session back", async () => {
+    await SecureStore.setItemAsync(SESSION_STORAGE_KEY, JSON.stringify(session));
+    const listeners: ((state: AppStateStatus) => void)[] = [];
+    const remove = jest.fn();
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+      listeners.push(listener);
+      return { remove };
+    });
+    jest.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error("keychain locked"));
+
+    await useSession.getState().loadFromStorage();
+    expect(useSession.getState().session).toBeNull();
+
+    listeners.forEach((listener) => {
+      listener("active");
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(useSession.getState().session).toEqual(session);
+    expect(remove).toHaveBeenCalled();
   });
 
   it("loadFromStorage leaves null when stored data is invalid", async () => {
