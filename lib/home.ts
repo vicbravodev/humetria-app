@@ -1,6 +1,7 @@
-import type { HomeData, HomeSection, NextMark } from "../types/worker";
+import type { HomeCompany, HomeData, HomeSection, Logo, NextMark } from "../types/worker";
+import { companyColors } from "./brand";
 import { ApiError, apiFetch } from "./api";
-import type { Day, DayMark } from "./day";
+import type { Day, DayMark, MarkEvidence } from "./day";
 import { isRecord } from "./guards";
 
 const NEXT_MARKS: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
@@ -9,15 +10,42 @@ function isNextMark(value: unknown): value is NextMark {
   return NEXT_MARKS.some((mark) => mark === value);
 }
 
-function isDayMark(value: unknown): value is DayMark {
+type RawMark = Omit<DayMark, "evidence"> & { evidence?: unknown };
+
+function isDayMark(value: unknown): value is RawMark {
   return isRecord(value) && isNextMark(value["type"]) && typeof value["time"] === "string" && typeof value["at"] === "string";
+}
+
+function evidenceOf(value: unknown): MarkEvidence | null {
+  if (!isRecord(value)) return null;
+  const { qr, zone, key } = value;
+  return typeof qr === "boolean" && typeof zone === "boolean" && typeof key === "boolean" ? { qr, zone, key } : null;
+}
+
+function logoOf(value: unknown): Logo | null {
+  if (!isRecord(value)) return null;
+  const { url, width, height } = value;
+  return typeof url === "string" && typeof width === "number" && typeof height === "number" ? { url, width, height } : null;
+}
+
+function companyOf(value: Record<string, unknown>, name: string): HomeCompany {
+  const initials = value["initials"];
+  return {
+    name,
+    initials: typeof initials === "string" ? initials : "",
+    logo: logoOf(value["logo"]),
+    logoDark: logoOf(value["logoDark"]),
+    colors: companyColors(value["colors"]),
+  };
 }
 
 function isSchedule(value: unknown): value is Day["schedule"] {
   return value === null || (isRecord(value) && (value["start"] === null || typeof value["start"] === "string") && typeof value["minutes"] === "number");
 }
 
-function isDay(value: unknown): value is Day {
+type RawDay = Omit<Day, "marks"> & { marks: RawMark[] };
+
+function isDay(value: unknown): value is RawDay {
   return (
     isRecord(value) &&
     (value["center"] === null || typeof value["center"] === "string") &&
@@ -39,7 +67,9 @@ function isSection(value: unknown): value is HomeSection {
   );
 }
 
-function isHomeData(value: unknown): value is HomeData {
+type RawHome = Omit<HomeData, "company" | "day"> & { company: Record<string, unknown> & { name: string }; day: RawDay | null };
+
+function isHomeData(value: unknown): value is RawHome {
   if (!isRecord(value)) return false;
   const { now, company, person, day, sections } = value;
   return (
@@ -58,5 +88,10 @@ function isHomeData(value: unknown): value is HomeData {
 export async function fetchHome(slug: string, sessionToken: string): Promise<HomeData> {
   const response = await apiFetch(`/companies/${encodeURIComponent(slug)}/home`, { sessionToken });
   if (!isHomeData(response)) throw new ApiError("invalid_response", 200);
-  return response;
+  const { day } = response;
+  return {
+    ...response,
+    company: companyOf(response.company, response.company.name),
+    day: day === null ? null : { ...day, marks: day.marks.map((mark) => ({ ...mark, evidence: evidenceOf(mark.evidence) })) },
+  };
 }

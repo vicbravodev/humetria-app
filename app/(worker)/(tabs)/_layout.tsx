@@ -1,5 +1,7 @@
 import { NativeTabs } from "expo-router/native-tabs";
+import { useEffect } from "react";
 
+import { useBrand } from "../../../hooks/use-brand";
 import { useHome } from "../../../hooks/use-home";
 import { useOfflineSync } from "../../../hooks/use-offline";
 import { useNotificationLinks } from "../../../hooks/use-notification-links";
@@ -15,6 +17,12 @@ export default function TabsLayout() {
   useOfflineSync(session);
   useNotificationLinks();
   const pending = data === undefined ? 0 : pendingTotal(data.sections);
+  const company = data?.company;
+
+  // Every answer of the server says the company's look: a change in the panel reaches the app at the next one.
+  useEffect(() => {
+    if (company !== undefined) void useBrand.getState().remember(company);
+  }, [company]);
 
   return (
     <NativeTabs tintColor={theme.primary}>

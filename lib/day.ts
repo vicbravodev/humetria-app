@@ -1,10 +1,19 @@
 import type { NextMark } from "../types/worker";
 
+/** With what a mark was proved: the center's QR, its zone, a key that asked for the face or the fingerprint. */
+export interface MarkEvidence {
+  qr: boolean;
+  zone: boolean;
+  key: boolean;
+}
+
 export interface DayMark {
   type: NextMark;
   /** Local time where the mark was taken, as the server wrote it. */
   time: string;
   at: string;
+  /** Null from a server that does not say it. */
+  evidence?: MarkEvidence | null;
 }
 
 export interface Day {

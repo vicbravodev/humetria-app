@@ -1,3 +1,4 @@
+import type { CompanyColors } from "../lib/brand";
 import type { Day } from "../lib/day";
 
 export interface WorkerSession {
@@ -53,11 +54,26 @@ export interface HomeSection {
   externalUrl?: unknown;
 }
 
+export interface Logo {
+  url: string;
+  width: number;
+  height: number;
+}
+
+/** The company as Hoy dresses itself in it; null where the company set nothing (then the app looks like Humetría). */
+export interface HomeCompany {
+  name: string;
+  initials: string;
+  logo: Logo | null;
+  logoDark: Logo | null;
+  colors: CompanyColors | null;
+}
+
 // Only the fields the app reads from GET /companies/{slug}/home.
 export interface HomeData {
   /** The server's clock when it answered: the app counts hours from it, never from the phone's. */
   now: string;
-  company: { name: string };
+  company: HomeCompany;
   person: Person;
   day: Day | null;
   sections: HomeSection[];

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { isRecord } from "../lib/guards";
+import { useBrand } from "./use-brand";
 import { getItem, removeItem, setItem } from "../lib/storage";
 import type { WorkerSession } from "../types/worker";
 
@@ -50,6 +51,7 @@ export const useSession = create<SessionState>((set) => ({
   clearSession: async () => {
     await removeItem(SESSION_STORAGE_KEY);
     set({ session: null, verifiedAt: null });
+    await useBrand.getState().forget();
   },
   // A keychain that cannot be read opens the app without a session (the person enters again), never a blank screen.
   loadFromStorage: async () => {

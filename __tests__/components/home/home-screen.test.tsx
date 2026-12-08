@@ -107,7 +107,7 @@ describe("Inicio", () => {
     await renderHome();
 
     await screen.findByText("Está trabajando");
-    expect(syncExitReminder).toHaveBeenCalledWith(day([start], ["break_start", "end"]), new Date("2026-12-07T18:12:00Z"));
+    expect(syncExitReminder).toHaveBeenCalledWith(day([{ ...start, evidence: null }], ["break_start", "end"]), new Date("2026-12-07T18:12:00Z"));
   });
 
   it("puts the day on the widget and the locked screen", async () => {
