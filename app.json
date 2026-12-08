@@ -7,6 +7,13 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "humetria",
+    "locales": {
+      "es": {
+        "ios": {
+          "CFBundleDisplayName": "Humetría"
+        }
+      }
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "mx.humetria.app",
@@ -15,7 +22,13 @@
         "applinks:humetria.com.mx"
       ],
       "infoPlist": {
-        "NSSupportsLiveActivities": true
+        "NSSupportsLiveActivities": true,
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "es"
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": []
       }
     },
     "android": {
@@ -92,6 +105,9 @@
       [
         "expo-location",
         {
+          "locationAlwaysPermission": "Solo si usted activa «Recordarme marcar al llegar»: Humetría le avisa al llegar a su centro. Su ubicación no sale del teléfono por esto.",
+          "locationFullAccuracyPermission": "Humetría necesita su ubicación precisa para saber si usted marca dentro de su centro de trabajo.",
+          "motionUsagePermission": false,
           "locationWhenInUsePermission": "Permite que Humetría tome su ubicación en el momento en que usted marca su asistencia.",
           "locationAlwaysAndWhenInUsePermission": "Solo si usted activa «Recordarme marcar al llegar»: Humetría le avisa al llegar a su centro. Su ubicación no sale del teléfono por esto.",
           "isIosBackgroundLocationEnabled": false,

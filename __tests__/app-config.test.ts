@@ -21,6 +21,10 @@ describe("the location", () => {
     expect(appConfig.expo.plugins).toContainEqual([
       "expo-location",
       {
+        locationAlwaysPermission:
+          "Solo si usted activa «Recordarme marcar al llegar»: Humetría le avisa al llegar a su centro. Su ubicación no sale del teléfono por esto.",
+        locationFullAccuracyPermission: "Humetría necesita su ubicación precisa para saber si usted marca dentro de su centro de trabajo.",
+        motionUsagePermission: false,
         locationWhenInUsePermission: "Permite que Humetría tome su ubicación en el momento en que usted marca su asistencia.",
         locationAlwaysAndWhenInUsePermission:
           "Solo si usted activa «Recordarme marcar al llegar»: Humetría le avisa al llegar a su centro. Su ubicación no sale del teléfono por esto.",
@@ -63,6 +67,35 @@ describe("the iOS signature", () => {
   it("is the team of the paid account, with the definitive bundle id", () => {
     expect(appConfig.expo.ios.appleTeamId).toBe("2U3D87N9YL");
     expect(appConfig.expo.ios.bundleIdentifier).toBe("mx.humetria.app");
+  });
+});
+
+describe("the App Store submission", () => {
+  // Without it, App Store Connect asks about encryption on every build. The app only uses HTTPS and signs with the phone's
+  // key (authentication), which is exempt.
+  it("declares that the app uses no non-exempt encryption", () => {
+    expect(appConfig.expo.ios.infoPlist.ITSAppUsesNonExemptEncryption).toBe(false);
+  });
+
+  // App Review reads every purpose text: Expo's defaults are in English («Allow $(PRODUCT_NAME)…»), and the motion one
+  // asked for something the app never uses.
+  it("leaves no location or motion text in English for the reviewer to find", () => {
+    const location = JSON.stringify(appConfig.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === "expo-location"));
+    expect(location).toContain('"locationAlwaysPermission":"Solo si usted activa');
+    expect(location).toContain('"locationFullAccuracyPermission":"Humetría necesita su ubicación precisa');
+    expect(location).toContain('"motionUsagePermission":false');
+  });
+
+  // With only Expo's English region, the App Store listed the app as English and iOS drew the permission buttons in English.
+  it("is a Spanish app: its region and its language folder are Spanish", () => {
+    expect(appConfig.expo.ios.infoPlist.CFBundleDevelopmentRegion).toBe("es");
+    expect(appConfig.expo.locales).toEqual({ es: { ios: { CFBundleDisplayName: "Humetría" } } });
+  });
+
+  it("tells Apple the app does not track: no ads, no analytics", () => {
+    expect(appConfig.expo.ios.privacyManifests).toEqual(
+      expect.objectContaining({ NSPrivacyTracking: false, NSPrivacyTrackingDomains: [] }),
+    );
   });
 });
 
