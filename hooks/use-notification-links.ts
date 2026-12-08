@@ -27,6 +27,11 @@ function follow(response: NotificationResponse | null): void {
   if (link !== null) router.push(link);
 }
 
+/** expo-quick-actions types `initial` as `Action | undefined`, but iOS gives null when no action opened the app. */
+function isAction(value: unknown): value is Action {
+  return typeof value === "object" && value !== null && "id" in value;
+}
+
 function followAction(action: Action): void {
   const link = linkOf(action.params?.["url"]);
   if (link !== null) router.push(link);
@@ -39,7 +44,8 @@ function followAction(action: Action): void {
 export function useNotificationLinks(): void {
   useEffect(() => {
     follow(getLastNotificationResponse());
-    if (initial !== undefined) followAction(initial);
+    const launched: unknown = initial;
+    if (isAction(launched)) followAction(launched);
     const notifications = addNotificationResponseReceivedListener(follow);
     const actions = addListener(followAction);
     return () => {

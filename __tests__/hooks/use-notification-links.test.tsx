@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { linkOf, useNotificationLinks } from "../../hooks/use-notification-links";
 
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
-let mockInitial: { id: string; title: string; params: { url: string } } | undefined;
+let mockInitial: { id: string; title: string; params: { url: string } } | null | undefined;
 jest.mock("expo-quick-actions", () => ({
   get initial() {
     return mockInitial;
@@ -50,6 +50,17 @@ describe("linkOf", () => {
 describe("useNotificationLinks", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it("opens nothing when iOS says no action of the icon opened the app (it says null, not undefined)", async () => {
+    mockInitial = null;
+
+    await renderHook(() => {
+      useNotificationLinks();
+    });
+
+    expect(router.push).not.toHaveBeenCalled();
+    mockInitial = undefined;
   });
 
   it("follows the notification that opened the app", async () => {
