@@ -168,6 +168,7 @@ describe("punch", () => {
     respond(200, { accepted: true });
     await expect(beginAgreement("acme", "s-1", 4, null)).resolves.toEqual({
       kind: "accepted",
+      acta: null,
     });
 
     respond(409, {
@@ -180,6 +181,14 @@ describe("punch", () => {
     });
   });
 
+  it("says there is no acta of its own when another signature accepted it first, or the acta is not the contract's", async () => {
+    respond(201, { accepted: true, acta: null });
+    await expect(acceptAgreement("acme", "s-1", "p-1", "sig")).resolves.toEqual({ kind: "accepted", acta: null });
+
+    respond(201, { accepted: true, acta: { id: "a-1" } });
+    await expect(acceptAgreement("acme", "s-1", "p-1", "sig")).resolves.toEqual({ kind: "accepted", acta: null });
+  });
+
   it("sends the stroke the person drew with the version read", async () => {
     respond(200, { pending: "p-1", challenge: "h", challengeExpiresAt: "2026-11-09T15:01:00Z" });
     const stroke: Stroke = { w: 1000, h: 400, strokes: [[[0, 0], [10, 10]]] };
@@ -189,11 +198,11 @@ describe("punch", () => {
     expect(lastCall().body).toEqual({ version: 4, stroke });
   });
 
-  it("accepts the agreement with the phone's signature", async () => {
-    respond(201, { accepted: true });
+  it("accepts the agreement with the phone's signature, and keeps the acta's folio", async () => {
+    respond(201, { accepted: true, acta: { id: "a-1", folio: "ACT-2026-7F3K92QD" } });
 
     await expect(acceptAgreement("acme", "s-1", "p-1", "sig")).resolves.toEqual(
-      { kind: "accepted" },
+      { kind: "accepted", acta: { id: "a-1", folio: "ACT-2026-7F3K92QD" } },
     );
     expect(lastCall().url).toBe(
       "http://localhost/api/worker/v1/companies/acme/agreement",

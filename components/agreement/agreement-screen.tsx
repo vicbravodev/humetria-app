@@ -12,7 +12,8 @@ import { agreementSections } from "../../lib/agreement-sections";
 import { LoadState } from "../../lib/components/LoadState";
 import { errorMessage } from "../../lib/error-messages";
 import { signAgreement } from "../../lib/mark-flow";
-import type { Agreement } from "../../lib/punch";
+import { openActa } from "../../lib/actas";
+import type { Agreement, SignedActa } from "../../lib/punch";
 import { toStroke } from "../../lib/stroke";
 import { fullDate, shortStamp } from "../../lib/day";
 import type { WorkerSession } from "../../types/worker";
@@ -32,7 +33,7 @@ function useSigning(session: WorkerSession, initial: Agreement) {
   const [step, setStep] = useState<Step>("read");
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [signed, setSigned] = useState<{ at: Date; traced: boolean } | null>(null);
+  const [signed, setSigned] = useState<{ at: Date; traced: boolean; acta: SignedActa | null } | null>(null);
 
   async function sign(drawing: PadDrawing | null) {
     setBusy(true);
@@ -47,7 +48,7 @@ function useSigning(session: WorkerSession, initial: Agreement) {
         return;
       }
       void notificationAsync(NotificationFeedbackType.Success);
-      setSigned({ at: new Date(), traced: stroke !== null });
+      setSigned({ at: new Date(), traced: stroke !== null, acta: result.kind === "accepted" ? result.acta : null });
       await queryClient.invalidateQueries({ queryKey: ["punch"] });
       setStep("signed");
     } catch (error) {
@@ -70,15 +71,31 @@ interface SigningProps {
 
 function Signing({ session, initial, company, now, timezone }: SigningProps) {
   const { agreement, step, setStep, notice, busy, sign, signed } = useSigning(session, initial);
+  const setSession = useSession((state) => state.setSession);
+  const [actaFailure, setActaFailure] = useState<string | null>(null);
   const [drawing, setDrawing] = useState<PadDrawing>(EMPTY);
   const drawn = toStroke(drawing.lines, drawing.width, drawing.height) !== null;
   useTurnable(step === "trace");
 
   if (step === "signed" && signed !== null) {
     return (
-      <AgreementSigned signedAt={shortStamp(signed.at, timezone)} traced={signed.traced} onMark={() => {
-        router.back();
-      }} />
+      <AgreementSigned
+        signedAt={shortStamp(signed.at, timezone)}
+        traced={signed.traced}
+        folio={signed.acta?.folio ?? null}
+        failure={actaFailure}
+        onMark={() => {
+          router.back();
+        }}
+        onActa={() => {
+          const { acta } = signed;
+          if (acta === null) return;
+          setActaFailure(null);
+          openActa(session, acta.id, setSession).catch((error: unknown) => {
+            setActaFailure(errorMessage(error));
+          });
+        }}
+      />
     );
   }
   if (step === "no_trace") {

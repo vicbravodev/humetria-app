@@ -70,3 +70,27 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
   if (!response.ok) throw new ApiError(errorCode(payload), response.status, payload);
   return payload;
 }
+
+/** A page the server renders (the printed acta, firmas.md §2), as text: an error still comes as the contract's JSON. */
+export async function apiFetchText(path: string, sessionToken: string): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "GET",
+      headers: { Accept: "text/html", "X-App-Version": APP_VERSION, Authorization: `Bearer ${sessionToken}` },
+      credentials: "omit",
+    });
+  } catch {
+    throw new ApiError("network_error", 0);
+  }
+
+  const text = await response.text();
+  if (response.ok) return text;
+  let payload: unknown = null;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    // A page, not the contract's error.
+  }
+  throw new ApiError(errorCode(payload), response.status, payload);
+}

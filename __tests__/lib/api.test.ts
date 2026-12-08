@@ -1,7 +1,9 @@
 import {
   API_BASE,
+  APP_VERSION,
   ApiError,
   apiFetch,
+  apiFetchText,
   apiUrl,
   DEFAULT_API_BASE_URL,
   resolveApiBaseUrl,
@@ -102,5 +104,37 @@ describe("apiFetch", () => {
     fetchSpy.mockRejectedValue(new TypeError("Network request failed"));
 
     await expect(apiFetch("/x")).rejects.toMatchObject({ code: "network_error", status: 0 });
+  });
+});
+
+describe("apiFetchText", () => {
+  let fetchSpy: jest.SpiedFunction<typeof fetch>;
+
+  beforeEach(() => {
+    fetchSpy = jest.spyOn(globalThis, "fetch");
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  it("reads a page the server renders, with the session", async () => {
+    fetchSpy.mockResolvedValue(new Response("<html>Acta</html>", { status: 200 }));
+
+    await expect(apiFetchText("/companies/acme/signatures/a-1/print", "s-1")).resolves.toBe("<html>Acta</html>");
+    const call = fetchSpy.mock.calls.at(-1);
+    expect(call?.[0]).toBe(`${API_BASE}/companies/acme/signatures/a-1/print`);
+    expect(call?.[1]).toMatchObject({ method: "GET", credentials: "omit", headers: { Accept: "text/html", Authorization: "Bearer s-1", "X-App-Version": APP_VERSION } });
+  });
+
+  it("throws the contract's error, or network_error", async () => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code: "proof_required" }), { status: 403 }));
+    await expect(apiFetchText("/x", "s-1")).rejects.toMatchObject({ code: "proof_required", status: 403 });
+
+    fetchSpy.mockResolvedValue(new Response("<html>404</html>", { status: 404 }));
+    await expect(apiFetchText("/x", "s-1")).rejects.toMatchObject({ code: "unknown", status: 404 });
+
+    fetchSpy.mockRejectedValue(new TypeError("offline"));
+    await expect(apiFetchText("/x", "s-1")).rejects.toMatchObject({ code: "network_error", status: 0 });
   });
 });
