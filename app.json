@@ -7,6 +7,13 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "scheme": "humetria",
+    "locales": {
+      "es": {
+        "ios": {
+          "CFBundleDisplayName": "Humetría"
+        }
+      }
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "mx.humetria.app",
@@ -16,7 +23,8 @@
       ],
       "infoPlist": {
         "NSSupportsLiveActivities": true,
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "es"
       },
       "privacyManifests": {
         "NSPrivacyTracking": false,

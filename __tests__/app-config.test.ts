@@ -85,6 +85,12 @@ describe("the App Store submission", () => {
     expect(location).toContain('"motionUsagePermission":false');
   });
 
+  // With only Expo's English region, the App Store listed the app as English and iOS drew the permission buttons in English.
+  it("is a Spanish app: its region and its language folder are Spanish", () => {
+    expect(appConfig.expo.ios.infoPlist.CFBundleDevelopmentRegion).toBe("es");
+    expect(appConfig.expo.locales).toEqual({ es: { ios: { CFBundleDisplayName: "Humetría" } } });
+  });
+
   it("tells Apple the app does not track: no ads, no analytics", () => {
     expect(appConfig.expo.ios.privacyManifests).toEqual(
       expect.objectContaining({ NSPrivacyTracking: false, NSPrivacyTrackingDomains: [] }),
