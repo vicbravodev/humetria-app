@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { chooseLook, type Look, LOOK_NAMES, savedLook } from "../../lib/appearance";
-import { ICONS } from "../../lib/components/Icon";
+import { Icon, ICONS } from "../../lib/components/Icon";
 import { ListRow } from "../../lib/components/ListGroup";
 import { Tile } from "../../lib/components/Tile";
 import { fonts, useTheme } from "../../lib/tokens";
@@ -37,12 +37,18 @@ export function AppearanceRow({ first = false }: { first?: boolean }) {
       title="Apariencia"
       accessibilityLabel={`Apariencia: ${LOOK_NAMES[look]}`}
       leading={<Tile icon={ICONS.appearance} />}
-      trailing={<Text style={[styles.value, { color: theme.mutedForeground }]}>{LOOK_NAMES[look]}</Text>}
+      trailing={
+        <View style={styles.trailing}>
+          <Text style={[styles.value, { color: theme.mutedForeground }]}>{LOOK_NAMES[look]}</Text>
+          <Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />
+        </View>
+      }
       onPress={ask}
     />
   );
 }
 
 const styles = StyleSheet.create({
+  trailing: { flexDirection: "row", alignItems: "center", gap: 6 },
   value: { fontSize: 17, fontFamily: fonts.regular },
 });
