@@ -5,13 +5,13 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../lib/components/Button";
+import { CameraAsk } from "../../components/camera/camera-ask";
 import { readInvitation } from "../../lib/invitation-token";
-import { fonts, useTheme } from "../../lib/tokens";
+import { fonts } from "../../lib/tokens";
 
 /** The camera on the invitation's QR, from the letter or the screen of RH: one reading opens it. */
 export default function ScanInvitation() {
   const router = useRouter();
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   // The camera reports the same code many times a second: the first reading is the one.
@@ -19,11 +19,12 @@ export default function ScanInvitation() {
 
   if (permission?.granted !== true) {
     return (
-      <View style={[styles.page, { backgroundColor: theme.background, paddingTop: insets.top + 24 }]}>
-        <Text style={[styles.ask, { color: theme.foreground }]}>Para leer el código QR de su invitación, permita el acceso a la cámara.</Text>
-        <Button title="Permitir la cámara" onPress={() => void requestPermission()} />
-        <Button title="Cancelar" kind="plain" onPress={() => { router.back(); }} />
-      </View>
+      <CameraAsk
+        reason="Para leer el código QR de su invitación. Solo usa la cámara mientras lo lee."
+        canAsk={permission?.canAskAgain !== false}
+        onAllow={() => void requestPermission()}
+        onCancel={() => { router.back(); }}
+      />
     );
   }
 
@@ -48,8 +49,6 @@ export default function ScanInvitation() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: 24, gap: 16 },
-  ask: { fontSize: 17, lineHeight: 24, fontFamily: fonts.regular },
   camera: { flex: 1, backgroundColor: "#000000", justifyContent: "space-between" },
   aim: { color: "#FFFFFF", fontSize: 22, fontFamily: fonts.semibold, textAlign: "center", paddingHorizontal: 24 },
   bottom: { paddingHorizontal: 24 },

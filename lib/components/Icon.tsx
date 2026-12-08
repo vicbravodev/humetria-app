@@ -33,4 +33,5 @@ export const ICONS = {
   exit: { ios: "rectangle.portrait.and.arrow.right", android: "logout" },
   flashlight: { ios: "bolt.fill", android: "flash_on" },
   signature: { ios: "signature", android: "draw" },
+  camera: { ios: "camera.fill", android: "photo_camera" },
 } as const satisfies Record<string, IconName>;

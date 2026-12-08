@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../lib/components/Button";
+import { CameraAsk } from "../camera/camera-ask";
 import { Glass } from "../../lib/components/Glass";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { fonts, MIN_TOUCH_TARGET, spacing, useTheme } from "../../lib/tokens";
@@ -41,6 +42,21 @@ function Message({ text, children }: { text: string; children: ReactNode }) {
   );
 }
 
+function Torch({ on, onToggle, plain }: { on: boolean; onToggle: () => void; plain: boolean }) {
+  const icon = <Icon name={ICONS.flashlight} color={on ? SCAN_TINT : "#FFFFFF"} size={plain ? 24 : 20} />;
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel="Linterna" accessibilityState={{ checked: on }} onPress={onToggle} style={plain ? styles.plainRound : null}>
+      {plain ? icon : <Glass dark style={styles.round}>{icon}</Glass>}
+    </Pressable>
+  );
+}
+
+/** Glass on iPhone; on Android a solid dark card, as Material's. */
+function CardShell({ children }: { children: ReactNode }) {
+  if (Platform.OS === "android") return <View style={[styles.card, styles.cardAndroid]}>{children}</View>;
+  return <Glass dark style={styles.card}>{children}</Glass>;
+}
+
 /** The camera, only while the person reads the code of their center's screen: one reading, then it closes. */
 export function ScanStep({ markName, center, problem, onScanned, onRetry, onCancel }: ScanStepProps) {
   const insets = useSafeAreaInsets();
@@ -63,10 +79,12 @@ export function ScanStep({ markName, center, problem, onScanned, onRetry, onCanc
 
   if (permission?.granted !== true) {
     return (
-      <Message text="Para leer el código QR de su centro, permita el acceso a la cámara.">
-        <Button title="Permitir la cámara" onPress={() => void requestPermission()} />
-        <Button title="Cancelar" kind="plain" onPress={onCancel} />
-      </Message>
+      <CameraAsk
+        reason="Para marcar, la app lee el código QR de la pantalla de su centro. Solo usa la cámara mientras lo lee."
+        canAsk={permission?.canAskAgain !== false}
+        onAllow={() => void requestPermission()}
+        onCancel={onCancel}
+      />
     );
   }
 
@@ -83,29 +101,35 @@ export function ScanStep({ markName, center, problem, onScanned, onRetry, onCanc
           onScanned(data);
         }}
       />
-      <View style={[styles.top, { paddingTop: insets.top + 18 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onCancel}>
-          <Glass dark style={styles.round}><Icon name={ICONS.close} color="#FFFFFF" /></Glass>
-        </Pressable>
-        <Glass dark style={styles.pill}><Text style={styles.markName}>{markName}</Text></Glass>
-        <Pressable accessibilityRole="switch" accessibilityLabel="Linterna" accessibilityState={{ checked: torch }} onPress={() => {
-          setTorch((on) => !on);
-        }}>
-          <Glass dark style={styles.round}><Icon name={ICONS.flashlight} color={torch ? SCAN_TINT : "#FFFFFF"} /></Glass>
-        </Pressable>
-      </View>
-      <View style={styles.middle}>
+      {Platform.OS === "android" ? (
+        <View style={[styles.top, styles.topAndroid, { paddingTop: insets.top + 8 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onCancel} style={styles.plainRound}>
+            <Icon name={ICONS.close} color="#F1FAF8" size={24} />
+          </Pressable>
+          <Text style={styles.titleAndroid}>{markName}</Text>
+          <Torch on={torch} onToggle={() => { setTorch((on) => !on); }} plain />
+        </View>
+      ) : (
+        <View style={[styles.top, { paddingTop: insets.top + 18 }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onCancel}>
+            <Glass dark style={styles.round}><Icon name={ICONS.close} color="#FFFFFF" /></Glass>
+          </Pressable>
+          <Glass dark style={styles.pill}><Text style={styles.markName}>{markName}</Text></Glass>
+          <Torch on={torch} onToggle={() => { setTorch((on) => !on); }} plain={false} />
+        </View>
+      )}
+      <View pointerEvents="none" style={styles.middle}>
         <Corners />
         <Text style={styles.aim}>Apunte al código QR de su centro</Text>
       </View>
       <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, 16) + 16 }]}>
-        <Glass dark style={styles.card}>
+        <CardShell>
           <Icon name={ICONS.pin} color={SCAN_TINT} size={24} />
           <View style={styles.cardText}>
             {center !== null ? <Text style={styles.where}>Está en {center}</Text> : null}
             <Text style={styles.hint}>Su ubicación se toma solo al marcar</Text>
           </View>
-        </Glass>
+        </CardShell>
       </View>
     </View>
   );
@@ -119,9 +143,14 @@ const styles = StyleSheet.create({
   camera: { flex: 1, backgroundColor: "#0B0F0E", justifyContent: "space-between" },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20 },
   round: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, borderRadius: 999, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  topAndroid: { justifyContent: "flex-start", gap: 4, paddingHorizontal: 8 },
+  plainRound: { width: 48, height: 48, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  titleAndroid: { flex: 1, color: "#F1FAF8", fontSize: 20, fontFamily: fonts.medium },
+  cardAndroid: { borderRadius: 16, backgroundColor: "#22302C" },
   pill: { paddingHorizontal: 18, paddingVertical: 12, borderRadius: 999, overflow: "hidden" },
   markName: { color: "#FFFFFF", fontSize: 15, fontFamily: fonts.semibold },
-  middle: { alignItems: "center", gap: 30 },
+  // Centered on the whole screen, a little above the middle as the camera's own, whatever the bars above and below.
+  middle: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center", gap: 30, paddingBottom: 60 },
   frame: { width: 240, height: 240 },
   corner: CORNER,
   topLeft: { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 22 },
