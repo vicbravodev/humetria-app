@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import type { ReactNode } from "react";
 
 import AgreementScreen from "../../../components/agreement/agreement-screen";
-import type { PadDrawing } from "../../../components/agreement/signature-pad";
+import type { PadDrawing } from "../../../lib/components/SignaturePad";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { signAgreement } from "../../../lib/mark-flow";
@@ -25,7 +25,7 @@ jest.mock("expo-haptics", () => ({
 }));
 jest.mock("expo-router", () => ({ router: { back: jest.fn(), replace: jest.fn() } }));
 // The pad draws one line across when the test presses it.
-jest.mock("../../../components/agreement/signature-pad", () => {
+jest.mock("../../../lib/components/SignaturePad", () => {
   const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
     SignaturePad: ({ onChange }: { onChange: (drawing: PadDrawing) => void }): ReactNode => (

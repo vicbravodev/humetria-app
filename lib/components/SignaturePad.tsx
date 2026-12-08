@@ -3,8 +3,8 @@ import { useMemo, useRef, useState } from "react";
 import { type LayoutChangeEvent, PanResponder, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-import type { PadPoint } from "../../lib/stroke";
-import { useTheme } from "../../lib/tokens";
+import type { PadPoint } from "../stroke";
+import { useTheme } from "../tokens";
 
 export interface PadDrawing {
   lines: PadPoint[][];

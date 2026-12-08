@@ -16,7 +16,7 @@ import type { Agreement } from "../../lib/punch";
 import { toStroke } from "../../lib/stroke";
 import { fonts, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
-import { type PadDrawing, SignaturePad } from "./signature-pad";
+import { type PadDrawing, SignaturePad } from "../../lib/components/SignaturePad";
 
 type Step = "read" | "trace" | "no_trace" | "signed";
 
