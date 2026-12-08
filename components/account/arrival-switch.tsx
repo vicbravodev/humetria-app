@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 
 import { type ArrivalTurn, arrivalOn, turnArrival } from "../../lib/arrival";
 import { Toggle } from "../../lib/components/Toggle";
@@ -15,6 +15,25 @@ const NOTES: Record<ArrivalTurn, string | null> = {
   no_zones: "Su centro aún no tiene zonas en el mapa: no hay dónde avisarle.",
 };
 
+/*
+ * Google Play asks, before the system's prompt for the location always, a notice in the normal use of the app that says the
+ * location is used with the app closed and for what. Declined, nothing is asked of the system.
+ */
+const DISCLOSURE =
+  "Humetría usa su ubicación aunque la app esté cerrada o no la esté usando, solo para avisarle cuando llega a su centro de trabajo y recordarle marcar su entrada. Esa ubicación no sale del teléfono ni la recibe su empresa. En el siguiente paso, permita la ubicación todo el tiempo.";
+
+function disclosed(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const answer = (accepted: boolean) => () => {
+      resolve(accepted);
+    };
+    Alert.alert("Recordarme marcar al llegar", DISCLOSURE, [
+      { text: "Ahora no", style: "cancel", onPress: answer(false) },
+      { text: "Continuar", onPress: answer(true) },
+    ]);
+  });
+}
+
 /** «Recordarme marcar al llegar»: off until the person turns it on, since it needs the location always. */
 export function ArrivalSwitch({ session }: { session: WorkerSession }) {
   const theme = useTheme();
@@ -28,6 +47,7 @@ export function ArrivalSwitch({ session }: { session: WorkerSession }) {
   }, [session.slug]);
 
   async function change(value: boolean) {
+    if (value && !(await disclosed())) return;
     setBusy(true);
     setFailure(null);
     try {
