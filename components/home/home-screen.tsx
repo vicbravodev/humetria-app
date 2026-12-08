@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { router } from "expo-router";
 
 import { useHome } from "../../hooks/use-home";
+import { syncExitReminder } from "../../lib/exit-reminder";
 import { useSession } from "../../hooks/use-session";
 import { FlashBanner } from "../../lib/components/FlashBanner";
 import { ICONS, Icon, type IconName } from "../../lib/components/Icon";
@@ -53,6 +55,10 @@ function Waiting({ sections }: { sections: readonly HomeSection[] }) {
 export default function HomeScreen() {
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useHome(session);
+
+  useEffect(() => {
+    if (data !== undefined) void syncExitReminder(data.day, new Date(data.now));
+  }, [data]);
 
   if (data === undefined) {
     if (error instanceof ApiError && error.code === "network_error") return <OfflineHome />;

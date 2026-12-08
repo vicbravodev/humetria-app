@@ -7,6 +7,7 @@ import HomeScreen from "../../../components/home/home-screen";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { forgetDevice } from "../../../lib/auth";
+import { syncExitReminder } from "../../../lib/exit-reminder";
 import { useFlash } from "../../../lib/flash";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -24,6 +25,7 @@ jest.mock("../../../lib/api", () => ({
   apiFetch: jest.fn(),
 }));
 jest.mock("../../../lib/auth");
+jest.mock("../../../lib/exit-reminder", () => ({ syncExitReminder: jest.fn(() => Promise.resolve()) }));
 
 const mockedFetch = jest.mocked(apiFetch);
 const NOW = Date.parse("2026-12-07T18:12:00Z");
@@ -81,6 +83,13 @@ describe("Inicio", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Salir a comer" }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "break_start" } });
+  });
+
+  it("puts the reminder of a forgotten exit at the time of the day as it stands", async () => {
+    await renderHome();
+
+    await screen.findByText("Está trabajando");
+    expect(syncExitReminder).toHaveBeenCalledWith(day([start], ["break_start", "end"]), new Date("2026-12-07T18:12:00Z"));
   });
 
   it("keeps the other step small and just as reachable", async () => {
