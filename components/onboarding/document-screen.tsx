@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { launchImageLibraryAsync } from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
@@ -62,6 +63,14 @@ function DocumentForm({ session, document }: { session: WorkerSession; document:
     );
   }
 
+  async function choose() {
+    const picked = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
+    const uri = picked.canceled ? undefined : picked.assets[0]?.uri;
+    if (uri === undefined) return;
+    setPhoto(uri);
+    setNotice(null);
+  }
+
   async function send(uri: string) {
     setBusy(true);
     setNotice(null);
@@ -89,10 +98,11 @@ function DocumentForm({ session, document }: { session: WorkerSession; document:
       <Rejection document={document} />
       {photo === null ? (
         <>
-          <Text style={[styles.body, { color: theme.mutedForeground }]}>Tome una foto de la hoja completa, sin reflejos y con buena luz. Solo se envía cuando usted lo decide.</Text>
+          <Text style={[styles.body, { color: theme.mutedForeground }]}>Tome una foto de la hoja completa, sin reflejos y con buena luz, o elija una que ya tenga. Solo se envía cuando usted lo decide.</Text>
           <Button title="Tomar foto" onPress={() => {
             setCamera(true);
           }} />
+          <Button title="Elegir de Fotos" kind="secondary" onPress={() => void choose()} />
         </>
       ) : (
         <>

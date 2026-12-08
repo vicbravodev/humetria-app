@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { launchImageLibraryAsync } from "expo-image-picker";
 import { router } from "expo-router";
 
 import DocumentScreen from "../../../components/onboarding/document-screen";
@@ -17,6 +18,7 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
+jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { back: jest.fn() }, useLocalSearchParams: () => ({ id: "d-2" }) }));
 jest.mock("../../../lib/onboarding", () => ({
   ...jest.requireActual<typeof import("../../../lib/onboarding")>("../../../lib/onboarding"),
@@ -82,6 +84,26 @@ describe("Entregar un documento", () => {
     );
     expect(useFlash.getState().message).toEqual({ title: "Documento enviado", body: "Recursos Humanos lo revisa; le avisamos." });
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it("takes a photo the person already has in Fotos", async () => {
+    jest.mocked(launchImageLibraryAsync).mockResolvedValue({ canceled: false, assets: [{ uri: "file:///photos/recibo.jpg", width: 900, height: 1200 }] });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir de Fotos" }));
+
+    expect(launchImageLibraryAsync).toHaveBeenCalledWith({ mediaTypes: ["images"], quality: 0.7 });
+    expect(screen.getByLabelText("La foto que tomó")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
+    expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), "d-2", { uri: "file:///photos/recibo.jpg", name: "comprobante-de-domicilio.jpg" }, expect.any(Function));
+  });
+
+  it("stays as it was when the person closes Fotos without choosing", async () => {
+    jest.mocked(launchImageLibraryAsync).mockResolvedValue({ canceled: true, assets: null });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir de Fotos" }));
+
+    expect(screen.queryByLabelText("La foto que tomó")).toBeNull();
+    expect(screen.getByRole("button", { name: "Tomar foto" })).toBeTruthy();
   });
 
   it("lets the person take another photo before sending", async () => {
