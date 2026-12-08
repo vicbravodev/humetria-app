@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- «Mi día» on the home screen: the state and the next step, never the hours worked. -->
+    <receiver android:name="mx.humetria.glance.DayWidgetProvider" android:exported="false" android:label="@string/humetria_day_widget">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/humetria_day_widget_info" />
+    </receiver>
+    <!-- «Marcar» in quick settings: opens the next step. -->
+    <service
+      android:name="mx.humetria.glance.DayTileService"
+      android:exported="true"
+      android:icon="@drawable/humetria_tile"
+      android:label="@string/humetria_tile"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+      <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="false" />
+    </service>
+  </application>
+</manifest>

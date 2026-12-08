@@ -88,7 +88,7 @@ async function attempt(step: () => Promise<void>): Promise<void> {
 
 /** Puts the day on every glance of this phone; one that is not available never fails the screen. */
 export async function syncGlances(glance: DayGlance, extensions: boolean = EXTENSIONS): Promise<void> {
-  if (extensions) {
+  if (extensions || Platform.OS === "android") {
     await attempt(() => {
       DayWidget.show(glance);
       return Promise.resolve();

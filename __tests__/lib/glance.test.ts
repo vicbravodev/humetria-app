@@ -102,6 +102,14 @@ describe("syncGlances", () => {
     expect(syncQuickActions).toHaveBeenCalled();
   });
 
+  it("keeps the Android widget on even where the iOS extensions are off: that switch is of the iPhone's signature", async () => {
+    Platform.OS = "android";
+
+    await syncGlances(dayGlance(day([START], ["break_start", "end"]), NOW), false);
+
+    expect(DayWidget.show).toHaveBeenCalled();
+  });
+
   it("ends the Live Activity when the day closes", async () => {
     Platform.OS = "ios";
     const end = jest.fn(() => Promise.resolve());

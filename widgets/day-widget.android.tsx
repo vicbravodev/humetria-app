@@ -1,6 +1,14 @@
-/** The «Mi día» widget is of iOS only (expo-widgets); on Android nothing is created, so the app never closes for it. */
+import type { DayGlance } from "../lib/glance";
+import { AndroidGlance } from "../modules/android-glance";
+
+/**
+ * On Android «Mi día» is the app's own widget and the quick settings tile «Marcar» (modules/android-glance), never the iOS one
+ * of expo-widgets, which does not exist there and closed the app.
+ */
 const DayWidget = {
-  show: (): void => undefined,
+  show: (props: DayGlance): void => {
+    AndroidGlance?.show(props);
+  },
 };
 
 export default DayWidget;
