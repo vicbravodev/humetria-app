@@ -1,4 +1,4 @@
-import type { HomeCompany, HomeData, HomeSection, Logo, NextMark } from "../types/worker";
+import type { Company, HomeCompany, HomeData, HomeSection, Logo, NextMark } from "../types/worker";
 import { companyColors } from "./brand";
 import { ApiError, apiFetch } from "./api";
 import type { Day, DayMark, LunchRule, MarkEvidence } from "./day";
@@ -37,6 +37,11 @@ function companyOf(value: Record<string, unknown>, name: string): HomeCompany {
     logoDark: logoOf(value["logoDark"]),
     colors: companyColors(value["colors"]),
   };
+}
+
+/** The company's look as an invitation or the API brings it: Humetría's where it brings none. */
+export function lookOf(company: Company): HomeCompany {
+  return isRecord(company) ? companyOf(company, company.name) : { name: company.name, initials: "", logo: null, logoDark: null, colors: null };
 }
 
 function isSchedule(value: unknown): value is Day["schedule"] {

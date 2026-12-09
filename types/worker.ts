@@ -14,6 +14,10 @@ export interface Company {
   name: string;
   /** The company's logo with its size, or null: then the app looks like Humetría (contract §1, `company`). */
   logo?: { url: string; width: number; height: number } | null;
+  /** The rest of its look, as the server sends it: read with `lookOf`, which checks it. */
+  initials?: string;
+  logoDark?: unknown;
+  colors?: unknown;
 }
 
 export interface Person {

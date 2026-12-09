@@ -8,7 +8,10 @@ import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../../lib/api";
 import { type OpenedInvitation, previewInvitation, registerDevice } from "../../lib/auth";
 import { errorMessage } from "../../lib/error-messages";
+import { isCompleteInvitation } from "../../lib/invitation-code";
 import { type InvitationInput, readInvitation } from "../../lib/invitation-token";
+import { lookOf } from "../../lib/home";
+import { useBrand } from "../../hooks/use-brand";
 
 type Stage = { name: "code" } | { name: "steps"; invitation: OpenedInvitation } | { name: "key"; invitation: OpenedInvitation };
 
@@ -29,6 +32,8 @@ export default function LinkEntry() {
   const [stage, setStage] = useState<Stage>({ name: "code" });
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // The invitation the eight letters open, checked as soon as they are in.
+  const [checked, setChecked] = useState<OpenedInvitation | null>(null);
 
   async function run(action: () => Promise<void>) {
     setLoading(true);
@@ -38,7 +43,10 @@ export default function LinkEntry() {
     } catch (caught) {
       setProblem(errorMessage(caught));
       // A 422 means the challenge is no longer good: preview again.
-      if (caught instanceof ApiError && caught.status === 422) setStage({ name: "code" });
+      if (caught instanceof ApiError && caught.status === 422) {
+        setChecked(null);
+        setStage({ name: "code" });
+      }
     } finally {
       setLoading(false);
     }
@@ -68,13 +76,43 @@ export default function LinkEntry() {
     };
   }, [linked, scanned]);
 
+  // The code complete (or a link pasted): checked at once, to say whose invitation it is before going on.
+  useEffect(() => {
+    setChecked(null);
+    if (!isCompleteInvitation(input)) return undefined;
+    let current = true;
+    setLoading(true);
+    setProblem(null);
+    previewInvitation(readInvitation(input))
+      .then(
+        (found) => {
+          if (current) setChecked(found);
+        },
+        (caught: unknown) => {
+          if (current) setProblem(errorMessage(caught));
+        },
+      )
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [input]);
+
+  // The key's page is the company's: the app takes its look there, as the badge does.
+  function toKey(invitation: OpenedInvitation) {
+    void useBrand.getState().remember(lookOf(invitation.company));
+    setStage({ name: "key", invitation });
+  }
+
   async function register({ token, challenge }: OpenedInvitation) {
     const { company, person, session } = await registerDevice(token, challenge);
     await setSession({ slug: company.slug, name: person.fullName, token: session.token });
     router.replace("/(worker)");
   }
 
-  if (stage.name === "steps") return <StepsIntro invitation={stage.invitation} onStart={() => { setStage({ name: "key", invitation: stage.invitation }); }} />;
+  if (stage.name === "steps") return <StepsIntro invitation={stage.invitation} onStart={() => { toKey(stage.invitation); }} />;
   if (stage.name === "key") {
     const { invitation } = stage;
     return <ActivateKey invitation={invitation} loading={loading} problem={problem} onActivate={() => void run(() => register(invitation))} />;
@@ -84,11 +122,15 @@ export default function LinkEntry() {
       value={input}
       loading={loading}
       problem={problem}
+      valid={checked === null ? null : checked.company.name}
       onChange={setInput}
       onBack={() => { router.back(); }}
-      onContinue={() => void run(async () => {
-        setStage({ name: "steps", invitation: await previewInvitation(readInvitation(input)) });
-      })}
+      onContinue={() => {
+        if (checked !== null) setStage({ name: "steps", invitation: checked });
+        else void run(async () => {
+          setStage({ name: "steps", invitation: await previewInvitation(readInvitation(input)) });
+        });
+      }}
     />
   );
 }

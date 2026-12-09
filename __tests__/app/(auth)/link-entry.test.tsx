@@ -17,6 +17,13 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
 jest.mock("../../../lib/auth");
+jest.mock("expo-local-authentication", () => ({
+  supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
+  isEnrolledAsync: jest.fn(() => Promise.resolve(true)),
+  getEnrolledLevelAsync: jest.fn(() => Promise.resolve(3)),
+  AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2, IRIS: 3 },
+  SecurityLevel: { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 },
+}));
 
 const mockedPreview = jest.mocked(previewInvitation);
 const mockedRegister = jest.mocked(registerDevice);
@@ -30,14 +37,16 @@ const registration = {
   session: { token: "s-1", idleMinutes: 30, expiresAt: "2026-12-07T20:00:00Z" },
 };
 
+/** The eight letters complete: the app checks them at once, says whose invitation it is, and goes on. */
 async function typeCode(value: string) {
   await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), value);
+  await screen.findByText(/Código válido/);
   await fireEvent.press(screen.getByRole("button", { name: "Continuar" }));
 }
 
 async function activate() {
   await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
-  await fireEvent.press(screen.getByRole("button", { name: "Activar mi llave" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Activar mi llave con Face ID" }));
 }
 
 beforeEach(() => {
@@ -51,8 +60,7 @@ describe("LinkEntry: the code", () => {
     await render(<LinkEntry />);
 
     expect(screen.getByRole("header", { name: "Su código" })).toBeTruthy();
-    expect(screen.getByText("Se lo dio Recursos Humanos. Son 8 letras y números.")).toBeTruthy();
-    expect(screen.getByText("Sirve una sola vez.")).toBeTruthy();
+    expect(screen.getByText("Se lo dio Recursos Humanos. Son 8 letras y números; sirve una sola vez.")).toBeTruthy();
   });
 
   it("puts each letter in its box, in capitals, and waits for the eight", async () => {
@@ -90,11 +98,21 @@ describe("LinkEntry: the code", () => {
     expect(mockedPreview).toHaveBeenCalledWith({ token: "abc123" });
   });
 
+  it("says the code is good and whose invitation it is, as soon as the eight are in", async () => {
+    mockedPreview.mockResolvedValue(preview);
+    await render(<LinkEntry />);
+
+    await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "K7Q4MP2X");
+
+    expect(await screen.findByText("Código válido: es la invitación de Constructora Acme.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
+  });
+
   it("shows a loading state while previewing", async () => {
     mockedPreview.mockReturnValue(new Promise(() => undefined));
     await render(<LinkEntry />);
 
-    await typeCode("K7Q4MP2X");
+    await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "K7Q4MP2X");
 
     expect(screen.getByRole("button", { name: "Un momento…" })).toBeDisabled();
   });
@@ -103,7 +121,7 @@ describe("LinkEntry: the code", () => {
     mockedPreview.mockRejectedValue(new ApiError("invitation_unusable", 410));
     await render(<LinkEntry />);
 
-    await typeCode("K7Q4MP2X");
+    await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "K7Q4MP2X");
 
     expect(await screen.findByText("Esta invitación ya no sirve.")).toBeTruthy();
   });
@@ -154,28 +172,27 @@ describe("LinkEntry: the three steps", () => {
 });
 
 describe("LinkEntry: the key", () => {
-  it("names only the company where the person has no center in use", async () => {
-    mockedPreview.mockResolvedValue({ ...preview, center: null });
-    await render(<LinkEntry />);
-
-    await typeCode("K7Q4MP2X");
-    await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
-
-    expect(screen.getByText("Constructora Acme")).toBeTruthy();
-  });
-
-  it("says the phone will be the key, and that only one phone is active", async () => {
+  it("fills the badge with the company, the name and the center: the app is the company's now", async () => {
     mockedPreview.mockResolvedValue(preview);
     await render(<LinkEntry />);
 
     await typeCode("K7Q4MP2X");
     await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
 
-    expect(screen.getByRole("header", { name: "Hola, Ximena" })).toBeTruthy();
-    expect(screen.getByText("Constructora Acme · Oficinas Querétaro")).toBeTruthy();
-    expect(screen.getByText("Este teléfono será su llave")).toBeTruthy();
-    expect(screen.getByText(/Humetría no ve ni guarda esos datos/)).toBeTruthy();
-    expect(screen.getByText(/Solo puede haber un teléfono activo/)).toBeTruthy();
+    expect(screen.getByRole("image", { name: "Gafete de Constructora Acme, Ximena" })).toBeTruthy();
+    expect(screen.getByText("Oficinas Querétaro")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Le damos la bienvenida, Ximena" })).toBeTruthy();
+  });
+
+  it("says the phone makes the key, unlocked with Face ID, and that only one phone is active", async () => {
+    mockedPreview.mockResolvedValue(preview);
+    await render(<LinkEntry />);
+
+    await typeCode("K7Q4MP2X");
+    await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
+
+    expect(await screen.findByText("Ahora su teléfono crea su llave: queda en el chip seguro y nunca sale de ahí. Con ella marca y firma; la desbloquea Face ID.")).toBeTruthy();
+    expect(screen.getByText("Humetría no ve ni guarda su rostro ni su huella. Solo puede haber un teléfono activo por persona.")).toBeTruthy();
   });
 
   it("registers the phone with the token the code brought, saves the session and goes to the portal", async () => {
@@ -202,7 +219,7 @@ describe("LinkEntry: the key", () => {
     await activate();
 
     expect(await screen.findByText("Revise su conexión e intente de nuevo.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Activar mi llave" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Activar mi llave con Face ID" })).toBeTruthy();
   });
 
   it("starts over after a 422 so a fresh challenge is requested", async () => {

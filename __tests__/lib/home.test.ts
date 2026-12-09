@@ -1,5 +1,5 @@
 import { apiFetch } from "../../lib/api";
-import { fetchHome } from "../../lib/home";
+import { fetchHome, lookOf } from "../../lib/home";
 
 jest.mock("../../lib/api", () => ({ ...jest.requireActual<typeof import("../../lib/api")>("../../lib/api"), apiFetch: jest.fn() }));
 
@@ -58,5 +58,17 @@ describe("fetchHome", () => {
     expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: null, lunchCountedMinutes: null, lunchRule: null });
     // Never more than the lunch itself; a rule the app does not know counts nothing.
     expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 60, lunchRule: null });
+  });
+});
+
+describe("lookOf: the company's look from an invitation, before there is a session", () => {
+  it("reads the initials, logos and colors the invitation brings", () => {
+    expect(lookOf({ slug: "alba", name: "Alba del Bajío", initials: "AB", logo: LOGO, logoDark: null, colors: COLORS })).toEqual({
+      name: "Alba del Bajío", initials: "AB", logo: LOGO, logoDark: null, colors: COLORS,
+    });
+  });
+
+  it("looks like Humetría when the invitation brings nothing", () => {
+    expect(lookOf({ slug: "acme", name: "Constructora Acme" })).toEqual({ name: "Constructora Acme", initials: "", logo: null, logoDark: null, colors: null });
   });
 });
