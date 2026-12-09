@@ -49,6 +49,7 @@ jest.mock("react-native-reanimated", () => {
     FadeInUp: layout(),
     FadeInLeft: layout(),
     FadeInRight: layout(),
+    SlideInDown: layout(),
     SlideInLeft: layout(),
     SlideInRight: layout(),
     ZoomIn: layout(),

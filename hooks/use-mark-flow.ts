@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { NotificationFeedbackType, notificationAsync } from "expo-haptics";
+import { NotificationFeedbackType, notificationAsync, selectionAsync } from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 
@@ -18,7 +18,8 @@ import { flagReason, useMarkFlags } from "./use-mark-flags";
 export type MarkPhase =
   | { kind: "confirm"; confirmation: Confirmation }
   | { kind: "scan"; problem: string | null }
-  | { kind: "verifying"; withCode: boolean; located: boolean | null }
+  /** `location`: the search going on, no reading at all, the reading found; null for a remote person (no search). */
+  | { kind: "verifying"; withCode: boolean; location: "searching" | "none" | Position | null }
   | { kind: "done"; result: Extract<MarkResult, { ok: true }>; position: Position | null }
   | { kind: "refused"; message: string };
 
@@ -44,13 +45,17 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
   const [phase, setPhase] = useState<MarkPhase | null>(null);
 
   async function verify(qr: string | null) {
-    setPhase({ kind: "verifying", withCode: qr !== null, located: null });
+    const remote = punch.mode === "remote";
+    setPhase({ kind: "verifying", withCode: qr !== null, location: remote ? null : "searching" });
     try {
       // A remote person is asked for no position: the server would drop it. The search runs while the face is asked:
       // waiting for it first left the person seconds before Face ID.
-      const locating = punch.mode === "remote" ? Promise.resolve(null) : currentPosition();
+      const locating = remote ? Promise.resolve(null) : currentPosition();
       void locating.then((found) => {
-        setPhase((now) => (now?.kind === "verifying" ? { ...now, located: found !== null } : now));
+        if (remote) return;
+        // Each step ticks with a soft tap, as the canvas says.
+        void selectionAsync();
+        setPhase((now) => (now?.kind === "verifying" ? { ...now, location: found ?? "none" } : now));
       });
       const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position: locating });
       const position = await locating;

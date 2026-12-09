@@ -21,6 +21,9 @@ const TYPES: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
 
 const NAMES: Record<NextMark, string> = { start: "Entrada", break_start: "Salida a comer", break_end: "Regreso de comer", end: "Salida" };
 
+/** «Marcando su …». */
+const MARK_WORDS: Record<NextMark, string> = { start: "entrada", break_start: "salida a comer", break_end: "regreso", end: "salida" };
+
 function markType(value: unknown): NextMark | null {
   return TYPES.find((type) => type === value) ?? null;
 }
@@ -76,16 +79,20 @@ function Flow({ session, company, lunchMinutes, type, punch, confirmation }: Flo
     );
   }
 
-  // Over Inicio, dimmed: the question, the verification and a refusal are sheets at the bottom, as the canvas draws them.
+  // The question is the system's dialog over Hoy.
+  if (phase.kind === "confirm") {
+    return (
+      <ConfirmStep confirmation={phase.confirmation} onConfirm={flow.proceed} onCancel={() => {
+        router.back();
+      }} />
+    );
+  }
+
+  // Over Hoy, dimmed: the verification and a refusal are sheets at the bottom, as the canvas draws them.
   return (
     <View style={styles.over}>
       <View style={[StyleSheet.absoluteFill, styles.scrim]} />
-      {phase.kind === "confirm" ? (
-        <ConfirmStep confirmation={phase.confirmation} onConfirm={flow.proceed} onCancel={() => {
-          router.back();
-        }} />
-      ) : null}
-      {phase.kind === "verifying" ? <VerifyingStep withCode={phase.withCode} located={phase.located} /> : null}
+      {phase.kind === "verifying" ? <VerifyingStep markName={MARK_WORDS[type]} withCode={phase.withCode} location={phase.location} zones={punch.zones} /> : null}
       {phase.kind === "refused" ? <RefusedStep message={phase.message} onBack={() => {
         router.back();
       }} /> : null}

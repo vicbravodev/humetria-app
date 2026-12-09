@@ -141,6 +141,36 @@ describe("Marcar", () => {
     });
   });
 
+  it("says each step as it truly goes: the position found, how far from the zone, and the face awaited", async () => {
+    jest.mocked(takeMark).mockReturnValue(new Promise(() => undefined));
+    serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"], zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([start], ["break_start", "end"]));
+    await renderMark("break_start");
+
+    expect(await screen.findByText("Marcando su salida a comer")).toBeTruthy();
+    expect(await screen.findByText("Lista: a 18 m del centro, en la zona")).toBeTruthy();
+    expect(await screen.findByText("Esperando Face ID…")).toBeTruthy();
+    expect(screen.getByText("Al terminar lo anterior")).toBeTruthy();
+  });
+
+  it("never says the position is ready when there was no reading", async () => {
+    jest.mocked(takeMark).mockReturnValue(new Promise(() => undefined));
+    jest.mocked(currentPosition).mockResolvedValue(null);
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Sin lectura: su marca irá sin ubicación")).toBeTruthy();
+    expect(screen.queryByText(/^Lista/)).toBeNull();
+  });
+
+  it("does not look for a remote person's position", async () => {
+    jest.mocked(takeMark).mockReturnValue(new Promise(() => undefined));
+    serve({ ...PUNCH, qrTypes: [], mode: "remote" }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByText("Marcando su entrada")).toBeTruthy();
+    expect(screen.queryByText("Su ubicación")).toBeNull();
+  });
+
   it("reads the center's code where the mark asks for it, then marks with the code and the position", async () => {
     await renderMark("start");
 
@@ -467,12 +497,11 @@ describe("Marcar", () => {
     serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"] }, home([start], ["break_start", "end"]));
     await renderMark("end");
 
-    expect(await screen.findByText("¿Terminar su jornada?")).toBeTruthy();
-    expect(screen.getByText("3 h 10 min")).toBeTruthy();
-    expect(screen.getByText("4 h 50 min")).toBeTruthy();
-    expect(screen.getByText("Si vuelve a entrar hoy, Recursos Humanos lo revisará.")).toBeTruthy();
+    // A dialog of the system's shape, as the canvas draws it: the question, what it means, and two buttons.
+    expect(await screen.findByRole("header", { name: "¿Terminar su jornada?" })).toBeTruthy();
+    expect(screen.getByText("Lleva 3 h 10 min de 8 h. Después de marcar su salida ya no puede marcar otra pausa hoy.")).toBeTruthy();
     expect(takeMark).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole("button", { name: "Sí, marcar salida" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Marcar salida" }));
 
     await waitFor(() => {
       expect(takeMark).toHaveBeenCalledWith(expect.objectContaining({ type: "end" }));
@@ -483,7 +512,7 @@ describe("Marcar", () => {
     serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"] }, home([start], ["break_start", "end"]));
     await renderMark("end");
 
-    await fireEvent.press(await screen.findByRole("button", { name: "No, volver" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Cancelar" }));
 
     expect(router.back).toHaveBeenCalled();
     expect(takeMark).not.toHaveBeenCalled();
