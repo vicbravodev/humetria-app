@@ -1,4 +1,5 @@
 import appConfig from "../app.json";
+import { APP_VERSION } from "../lib/api";
 
 describe("app.json", () => {
   it("addresses the worker as «usted» in the Face ID permission", () => {
@@ -183,5 +184,13 @@ describe("the updates over the air", () => {
   it("never make the app wait at launch", () => {
     expect(appConfig.expo.updates.checkAutomatically).toBe("ON_LOAD");
     expect(appConfig.expo.updates.fallbackToCacheTimeout).toBe(0);
+  });
+});
+
+describe("the version the app tells the server", () => {
+  // The server turns away versions under WORKER_APP_MIN_VERSION (426, «Actualice la app»), so the header has to move with
+  // every store release; the release workflow also refuses a tag that is not this version.
+  it("is the version in app.json", () => {
+    expect(APP_VERSION).toBe(appConfig.expo.version);
   });
 });
