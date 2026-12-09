@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useHome } from "../../hooks/use-home";
@@ -12,7 +12,7 @@ import { ApiError } from "../../lib/api";
 import { LoadState } from "../../lib/components/LoadState";
 import { beforeMarking, type Confirmation } from "../../lib/mark-confirm";
 import type { PunchScreen } from "../../lib/punch";
-import type { NextMark, WorkerSession } from "../../types/worker";
+import type { HomeData, NextMark, WorkerSession } from "../../types/worker";
 import { DoneStep } from "./done-step";
 import { ConfirmStep, RefusedStep, VerifyingStep } from "./mark-steps";
 import { ScanStep } from "./scan-step";
@@ -109,8 +109,12 @@ export default function MarkScreen() {
 
   const unreachable = [punch.error, home.error].some((error) => error instanceof ApiError && error.code === "network_error");
   const flash = useFlash((state) => state.show);
+  // The flow works on the day as it was when Marcar opened. Once marked, signing may renew the session (a new token, so both
+  // are read again) and the step is no longer next: read live, the stamp gave way to a loader and then «Ese paso ya no toca».
+  const [opening, setOpening] = useState<{ punch: PunchScreen; home: HomeData } | null>(null);
+  if (opening === null && punch.data !== undefined && home.data !== undefined) setOpening({ punch: punch.data, home: home.data });
   // An old link (a glance not yet refreshed, a notification) can ask for a step the day already took: it is never attempted.
-  const notNext = type !== null && punch.data !== undefined && !punch.data.next.includes(type);
+  const notNext = type !== null && opening !== null && !opening.punch.next.includes(type);
 
   useEffect(() => {
     if (type === null) router.back();
@@ -128,19 +132,19 @@ export default function MarkScreen() {
   }, [session, zones]);
 
   if (type === null || session === null || notNext) return null;
-  if (punch.data === undefined || home.data === undefined) {
+  if (opening === null) {
     return <LoadState error={punch.error ?? home.error} onRetry={() => void Promise.all([punch.refetch(), home.refetch()])} />;
   }
 
-  const day = home.data.day;
-  const confirmation = day === null ? null : beforeMarking(day, type, new Date(home.data.now));
+  const day = opening.home.day;
+  const confirmation = day === null ? null : beforeMarking(day, type, new Date(opening.home.now));
   return (
     <Flow
       session={session}
-      company={home.data.company.name}
+      company={opening.home.company.name}
       lunchMinutes={day?.schedule?.lunchMinutes ?? null}
       type={type}
-      punch={punch.data}
+      punch={opening.punch}
       confirmation={confirmation}
     />
   );

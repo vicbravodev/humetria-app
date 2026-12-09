@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { impactAsync, notificationAsync } from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
@@ -267,6 +267,28 @@ describe("Marcar", () => {
     });
     expect(takeMark).not.toHaveBeenCalled();
     expect(useFlash.getState().message).toEqual({ title: "Ese paso ya no toca.", body: "En Hoy está el siguiente." });
+  });
+
+  // Validation, 2026-12-09: once marked, the screen of Marcar reloaded, the step was no longer next, and the stamp closed itself
+  // with «Ese paso ya no toca». The check is of the step asked at opening only.
+  it("keeps the stamp once marked, though the screen reloads and the step is no longer next", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+
+    // Signing with the face renewed the session: a new token, so the screen of Marcar is read again, with the next step.
+    serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"] }, home([start], ["break_start", "end"]));
+    await act(async () => {
+      useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-2" } });
+      await client.invalidateQueries();
+    });
+    await waitFor(() => {
+      expect(client.getQueryData<PunchScreen>(["punch", "alba", "s-2"])?.next).toEqual(["break_start", "end"]);
+    });
+
+    expect(screen.getByText("Entrada registrada")).toBeTruthy();
+    expect(router.back).not.toHaveBeenCalled();
+    expect(useFlash.getState().message).toBeNull();
   });
 
   it("refreshes Inicio as soon as the mark is taken, so the widget and the Live Activity already say the next step", async () => {
