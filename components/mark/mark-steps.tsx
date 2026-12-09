@@ -82,11 +82,13 @@ interface VerifyingProps {
   markName: string;
   withCode: boolean;
   location: "searching" | "none" | Position | null;
+  /** The key signed: the face is ticked and the mark is on its way. */
+  signed: boolean;
   zones: readonly Zone[];
 }
 
 /** «Marcando su salida a comer»: the code, the position and the key, each said as it truly goes, then the sending. */
-export function VerifyingStep({ markName, withCode, location, zones }: VerifyingProps) {
+export function VerifyingStep({ markName, withCode, location, signed, zones }: VerifyingProps) {
   const theme = useTheme();
   const biometric = useBiometricName();
   const kind = biometricKind(biometric);
@@ -97,8 +99,8 @@ export function VerifyingStep({ markName, withCode, location, zones }: Verifying
       <View>
         {withCode ? <Step icon={ICONS.qr} title="Código del centro" detail="Leído" state="ok" /> : null}
         {located === null ? null : <Step icon={ICONS.pin} title="Su ubicación" detail={located.detail} state={located.state} />}
-        <Step icon={kind === "face" ? ICONS.faceid : kind === "finger" ? ICONS.fingerprint : ICONS.pinCode} title="Que es usted" detail={`Esperando ${biometric}…`} state="run" />
-        <Step icon={ICONS.send} title="Envío" detail="Al terminar lo anterior" state="todo" last />
+        <Step icon={kind === "face" ? ICONS.faceid : kind === "finger" ? ICONS.fingerprint : ICONS.pinCode} title="Que es usted" detail={signed ? "Listo" : `Esperando ${biometric}…`} state={signed ? "ok" : "run"} />
+        <Step icon={ICONS.send} title="Envío" detail={signed ? "Enviando…" : "Al terminar lo anterior"} state={signed ? "run" : "todo"} last />
       </View>
       <Text style={[styles.hint, { color: theme.ink2 }]}>Cada paso se palomea con una vibración suave.</Text>
     </Sheet>

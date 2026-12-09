@@ -13,14 +13,17 @@ export interface MarkAttempt {
   qr: string | null;
   /** Where the phone is, or the search for it: the face is asked meanwhile, and the mark goes once both are done. */
   position: Position | null | Promise<Position | null>;
+  /** The key signed (the face or the finger passed): the sheet ticks «Que es usted» and starts sending. */
+  onSigned?: () => void;
 }
 
 /** One mark: the person confirms, the phone signs a fresh challenge (`mark:`) and the server takes it or says why not. */
-export async function takeMark({ slug, token, type, qr, position }: MarkAttempt): Promise<MarkResult> {
-  const [{ challenge, signature }, at] = await Promise.all([
-    signFresh("Confirme que es usted para marcar", () => markChallenge(slug, token), "mark:"),
-    position,
-  ]);
+export async function takeMark({ slug, token, type, qr, position, onSigned }: MarkAttempt): Promise<MarkResult> {
+  const signing = signFresh("Confirme que es usted para marcar", () => markChallenge(slug, token), "mark:").then((signed) => {
+    onSigned?.();
+    return signed;
+  });
+  const [{ challenge, signature }, at] = await Promise.all([signing, position]);
   return sendMark(slug, token, { type, challenge, signature, qr, position: at });
 }
 

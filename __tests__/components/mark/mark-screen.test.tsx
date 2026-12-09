@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { notificationAsync } from "expo-haptics";
+import { impactAsync, notificationAsync } from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 
@@ -24,6 +24,8 @@ jest.mock("expo-secure-store", () => ({
 }));
 jest.mock("expo-haptics", () => ({
   notificationAsync: jest.fn(() => Promise.resolve()),
+  impactAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: "light" },
   selectionAsync: jest.fn(() => Promise.resolve()),
   NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
 }));
@@ -150,6 +152,19 @@ describe("Marcar", () => {
     expect(await screen.findByText("Lista: a 18 m del centro, en la zona")).toBeTruthy();
     expect(await screen.findByText("Esperando Face ID…")).toBeTruthy();
     expect(screen.getByText("Al terminar lo anterior")).toBeTruthy();
+  });
+
+  it("ticks the face once the key signed, with a light tap, and only then sends", async () => {
+    jest.mocked(takeMark).mockImplementation(({ onSigned }) => {
+      onSigned?.();
+      return new Promise(() => undefined);
+    });
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByLabelText("Que es usted: Listo")).toBeTruthy();
+    expect(screen.getByLabelText("Envío: Enviando…")).toBeTruthy();
+    expect(impactAsync).toHaveBeenCalledWith("light");
   });
 
   it("never says the position is ready when there was no reading", async () => {
@@ -352,6 +367,9 @@ describe("Marcar", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Marcó a 556 m de la zona. Su marca cuenta, y Recursos Humanos la verá señalada.");
     expect(screen.getAllByText("Fuera de la zona")).toHaveLength(1);
     expect(screen.getByText("Entrada registrada y señalada")).toBeTruthy();
+    // It stayed, but flagged: the hand feels a warning, not a success.
+    expect(notificationAsync).toHaveBeenCalledWith("warning");
+    expect(notificationAsync).not.toHaveBeenCalledWith("success");
   });
 
   it("remembers the flagged mark for the card of Hoy, which the API of Hoy does not say", async () => {

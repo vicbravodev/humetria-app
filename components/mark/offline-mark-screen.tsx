@@ -1,4 +1,3 @@
-import { NotificationFeedbackType, notificationAsync } from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -6,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { offlineFor, refreshOffline } from "../../hooks/use-offline";
 import { useSession } from "../../hooks/use-session";
+import { successFeel } from "../../lib/feel";
 import { readDevice } from "../../lib/auth";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
@@ -56,7 +56,7 @@ function useOfflineMark(session: WorkerSession, type: NextMark, readQr: string |
     );
     await refreshOffline(session.slug);
     if (prepared.kind === "saved") {
-      void notificationAsync(NotificationFeedbackType.Success);
+      successFeel();
       setPhase({ kind: "saved", line: markLine(type, now, DISPLAY_ZONE) });
     } else if (prepared.kind === "cancelled") {
       flash({ title: "Canceló la verificación.", body: "No se guardó ninguna marca." });

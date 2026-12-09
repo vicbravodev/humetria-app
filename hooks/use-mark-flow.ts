@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { NotificationFeedbackType, notificationAsync, selectionAsync } from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 
@@ -8,6 +7,7 @@ import { nearestZone } from "../lib/geo";
 import { errorMessage } from "../lib/error-messages";
 import { askLiveDay } from "../lib/live-day";
 import { useFlash } from "../lib/flash";
+import { failureFeel, stepFeel, successFeel, warningFeel } from "../lib/feel";
 import type { Confirmation } from "../lib/mark-confirm";
 import { currentPosition, takeMark } from "../lib/mark-flow";
 import { refusalMessage } from "../lib/mark-messages";
@@ -19,7 +19,7 @@ export type MarkPhase =
   | { kind: "confirm"; confirmation: Confirmation }
   | { kind: "scan"; problem: string | null }
   /** `location`: the search going on, no reading at all, the reading found; null for a remote person (no search). */
-  | { kind: "verifying"; withCode: boolean; location: "searching" | "none" | Position | null }
+  | { kind: "verifying"; withCode: boolean; location: "searching" | "none" | Position | null; signed: boolean }
   | { kind: "done"; result: Extract<MarkResult, { ok: true }>; position: Position | null }
   | { kind: "refused"; message: string };
 
@@ -46,23 +46,29 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
 
   async function verify(qr: string | null) {
     const remote = punch.mode === "remote";
-    setPhase({ kind: "verifying", withCode: qr !== null, location: remote ? null : "searching" });
+    setPhase({ kind: "verifying", withCode: qr !== null, location: remote ? null : "searching", signed: false });
     try {
       // A remote person is asked for no position: the server would drop it. The search runs while the face is asked:
       // waiting for it first left the person seconds before Face ID.
       const locating = remote ? Promise.resolve(null) : currentPosition();
       void locating.then((found) => {
         if (remote) return;
-        // Each step ticks with a soft tap, as the canvas says.
-        void selectionAsync();
+        // Each step ticks with a light tap, as the canvas says.
+        stepFeel();
         setPhase((now) => (now?.kind === "verifying" ? { ...now, location: found ?? "none" } : now));
       });
-      const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position: locating });
+      const signed = () => {
+        stepFeel();
+        setPhase((now) => (now?.kind === "verifying" ? { ...now, signed: true } : now));
+      };
+      const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position: locating, onSigned: signed });
       const position = await locating;
       if (result.ok) {
         // Inicio reloads at once: it puts the next step on the widget and the Live Activity even if the person never taps Listo.
         void queryClient.invalidateQueries({ queryKey: ["home"] });
-        void notificationAsync(NotificationFeedbackType.Success);
+        // A flagged mark stayed, but the hand feels a warning: Recursos Humanos will see it.
+        if (flagReason(result.flag) === null) successFeel();
+        else warningFeel();
         // The day on the locked screen is the person's choice: asked once, right after an entry.
         if (type === "start") {
           void askLiveDay(() => {
@@ -77,11 +83,11 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
         router.replace("/agreement");
         return;
       }
-      void notificationAsync(NotificationFeedbackType.Error);
+      failureFeel();
       setPhase({ kind: "refused", message: refusalMessage(result.reason, result.center) });
     } catch (error) {
       if (error instanceof ApiError && error.code === "cancelled") {
-        void notificationAsync(NotificationFeedbackType.Warning);
+        warningFeel();
         flash({ title: "Canceló la verificación.", body: "No se registró ninguna marca." });
         router.back();
         return;
@@ -91,7 +97,7 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
         router.replace({ pathname: "/mark-offline", params: { type, ...(qr === null ? {} : { qr }) } });
         return;
       }
-      void notificationAsync(NotificationFeedbackType.Error);
+      failureFeel();
       setPhase({ kind: "refused", message: errorMessage(error) });
     }
   }

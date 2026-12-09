@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { NotificationFeedbackType, notificationAsync } from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
@@ -8,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useActa } from "../../hooks/use-acta";
 import { useOnboarding } from "../../hooks/use-onboarding";
 import { useSession } from "../../hooks/use-session";
+import { successFeel } from "../../lib/feel";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { LoadState } from "../../lib/components/LoadState";
@@ -85,7 +85,7 @@ function ContractSigning({ session, sign }: { session: WorkerSession; sign: Sign
         setNotice("El contrato cambió. Léalo de nuevo antes de firmar.");
         return;
       }
-      void notificationAsync(NotificationFeedbackType.Success);
+      successFeel();
       void queryClient.invalidateQueries({ queryKey: ["onboarding"] });
       setActa({ id: result.acta, folio: result.folio });
     } catch (error) {

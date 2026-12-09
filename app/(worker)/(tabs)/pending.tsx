@@ -1,11 +1,6 @@
 import PendingScreen from "../../../components/pending/pending-screen";
-import { FocusFade } from "../../../lib/components/Motion";
 
-/** Pendientes: its page enters each time the tab comes to the front. */
+/** Pendientes: the system switches the tab at once, without a fade (canvas «Cambiar de pestaña»). */
 export default function PendientesTab() {
-  return (
-    <FocusFade>
-      <PendingScreen />
-    </FocusFade>
-  );
+  return <PendingScreen />;
 }

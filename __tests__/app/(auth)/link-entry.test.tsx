@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { notificationAsync } from "expo-haptics";
 
 import LinkEntry from "../../../app/(auth)/link-entry";
 import { useSession } from "../../../hooks/use-session";
@@ -17,6 +18,12 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
 jest.mock("../../../lib/auth");
+jest.mock("expo-haptics", () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: "light" },
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
+}));
 jest.mock("expo-local-authentication", () => ({
   supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
   isEnrolledAsync: jest.fn(() => Promise.resolve(true)),
@@ -124,6 +131,8 @@ describe("LinkEntry: the code", () => {
     await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "K7Q4MP2X");
 
     expect(await screen.findByText("Esta invitación ya no sirve.")).toBeTruthy();
+    // The boxes shake and the hand feels the error (canvas «Código o Face ID no reconocido»).
+    expect(notificationAsync).toHaveBeenCalledWith("error");
   });
 });
 

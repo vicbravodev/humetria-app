@@ -22,6 +22,8 @@ jest.mock("expo-secure-store", () => ({
 }));
 jest.mock("expo-haptics", () => ({
   notificationAsync: jest.fn(() => Promise.resolve()),
+  impactAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: "light" },
   NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
 }));
 jest.mock("expo-router", () => ({ router: { back: jest.fn(), replace: jest.fn() }, useLocalSearchParams: jest.fn() }));

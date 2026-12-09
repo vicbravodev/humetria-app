@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from "react-native";
 
 import { Button } from "../../lib/components/Button";
 import { Shake } from "../../lib/components/Motion";
+import { failureFeel } from "../../lib/feel";
 import { Note } from "../../lib/components/Note";
 import { codeSlots, isCompleteInvitation } from "../../lib/invitation-code";
 import { fonts, useTheme } from "../../lib/tokens";
@@ -28,6 +29,10 @@ export function CodeStep({ value, loading, problem, valid, onChange, onContinue,
   // The box that takes the next letter, ringed in the accent; none once all eight are in.
   const filled = slots.filter((slot) => slot !== "").length;
   const cursor = filled < slots.length ? filled : -1;
+  // A code that does not serve: the boxes shake and the hand feels the error.
+  useEffect(() => {
+    if (problem !== null) failureFeel();
+  }, [problem]);
 
   return (
     <EntryPage

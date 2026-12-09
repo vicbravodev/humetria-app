@@ -37,9 +37,9 @@ const spring = (stiffness: number, damping: number): Spring => ({ stiffness, dam
  * Android: Material 3 Expressive's spatial (default 380 / 0.8, fast 800 / 0.6) and effects (1600 and 3800, no bounce).
  */
 export const SPRINGS = {
-  ios: { tap: spring(438.6, 36), spatial: spring(195, 27.9), festive: spring(158, 15.6), effects: spring(195, 27.9), fast: spring(438.6, 36) },
-  android: { tap: spring(1600, 80), spatial: spring(380, 31.2), fast: spring(800, 33.9), effects: spring(1600, 80), festive: spring(380, 31.2) },
-} as const satisfies Record<"ios" | "android", Record<"tap" | "spatial" | "fast" | "effects" | "festive", Spring>>;
+  ios: { tap: spring(438.6, 36), spatial: spring(195, 27.9), festive: spring(158, 15.6), effects: spring(195, 27.9), fast: spring(438.6, 36), pop: spring(158, 15.6) },
+  android: { tap: spring(3800, 123.3), spatial: spring(380, 31.2), fast: spring(800, 33.9), effects: spring(1600, 80), festive: spring(380, 31.2), pop: spring(3800, 123.3) },
+} as const satisfies Record<"ios" | "android", Record<"tap" | "spatial" | "fast" | "effects" | "festive" | "pop", Spring>>;
 
 /** The springs of this platform. */
 export const SPRING = Platform.OS === "android" ? SPRINGS.android : SPRINGS.ios;
@@ -57,9 +57,9 @@ export function enterFade(delay = 0) {
   return FadeIn.duration(DURATION.change).delay(delay).reduceMotion(ReduceMotion.System);
 }
 
-/** The check of a mark recorded: it pops in with a soft spring, the one place that springs. */
+/** The check of a verified step pops in as its step ends: bouncy on iPhone, Material's fast effects spring on Android. */
 export function enterPop() {
-  return ZoomIn.springify().damping(14).stiffness(180).reduceMotion(ReduceMotion.System);
+  return ZoomIn.springify().stiffness(SPRING.pop.stiffness).damping(SPRING.pop.damping).reduceMotion(ReduceMotion.System);
 }
 
 /** Another week, a step to the side: it comes in from the side it is on (the week before, from the left). */

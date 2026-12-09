@@ -33,7 +33,13 @@ describe("springs (canvas «Movimiento»)", () => {
 
   it("presses with a quick spring on iPhone and Material's fast effects spring on Android", () => {
     expect(SPRINGS.ios.tap).toEqual({ stiffness: 438.6, damping: 36, mass: 1 });
+    expect(SPRINGS.android.tap).toEqual({ stiffness: 3800, damping: 123.3, mass: 1 });
     expect(SPRINGS.android.effects).toEqual({ stiffness: 1600, damping: 80, mass: 1 });
+  });
+
+  it("pops each check with the bouncy spring on iPhone and the fast effects one, without bounce, on Android", () => {
+    expect(SPRINGS.ios.pop).toEqual(SPRINGS.ios.festive);
+    expect(SPRINGS.android.pop).toEqual({ stiffness: 3800, damping: 123.3, mass: 1 });
   });
 
   it("fades in 150 ms when the phone asks to reduce motion", () => {

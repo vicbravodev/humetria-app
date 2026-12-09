@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { NotificationFeedbackType, notificationAsync } from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -9,6 +8,7 @@ import { usePunch } from "../../hooks/use-punch";
 import { useTurnable } from "../../hooks/use-turnable";
 import { useActa } from "../../hooks/use-acta";
 import { useSession } from "../../hooks/use-session";
+import { successFeel } from "../../lib/feel";
 import { agreementSections } from "../../lib/agreement-sections";
 import { LoadState } from "../../lib/components/LoadState";
 import { errorMessage } from "../../lib/error-messages";
@@ -49,7 +49,7 @@ function useSigning(session: WorkerSession, initial: Agreement) {
         setChanged(true);
         return;
       }
-      void notificationAsync(NotificationFeedbackType.Success);
+      successFeel();
       setSigned({ at: new Date(), traced: stroke !== null, acta: result.kind === "accepted" ? result.acta : null });
       await queryClient.invalidateQueries({ queryKey: ["punch"] });
       setStep("signed");

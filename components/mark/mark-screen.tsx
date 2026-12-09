@@ -91,7 +91,7 @@ function Flow({ session, company, lunchMinutes, type, punch, confirmation }: Flo
   return (
     <View style={styles.over}>
       <View style={[StyleSheet.absoluteFill, styles.scrim]} />
-      {phase.kind === "verifying" ? <VerifyingStep markName={MARK_WORDS[type]} withCode={phase.withCode} location={phase.location} zones={punch.zones} /> : null}
+      {phase.kind === "verifying" ? <VerifyingStep markName={MARK_WORDS[type]} withCode={phase.withCode} location={phase.location} signed={phase.signed} zones={punch.zones} /> : null}
       {phase.kind === "refused" ? <RefusedStep message={phase.message} onBack={() => {
         router.back();
       }} /> : null}
