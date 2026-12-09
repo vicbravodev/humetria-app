@@ -1,0 +1,61 @@
+name: Preview
+
+# Every merge to main with CI green reaches Victor's test phones (channel preview, against staging): over the air when the
+# native fingerprint already has a preview build, and as a new preview build (internal install, EAS) when it does not.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: preview
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ios, android]
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: EXPO_TOKEN
+        id: token
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning::Falta el secreto EXPO_TOKEN en GitHub: no se publica a preview."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.ready == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+      - if: steps.token.outputs.ready == 'true'
+        run: npm ci --no-audit --no-fund
+      - name: Preview build with this native fingerprint
+        id: build
+        if: steps.token.outputs.ready == 'true'
+        run: echo "id=$(scripts/release/build-for-fingerprint.sh preview ${{ matrix.platform }})" >> "$GITHUB_OUTPUT"
+      - name: Over the air to preview
+        if: steps.token.outputs.ready == 'true' && steps.build.outputs.id != ''
+        run: scripts/release/publish-update.sh preview ${{ matrix.platform }} "$(git log -1 --format=%s)"
+      - name: New preview build (the native code changed)
+        if: steps.token.outputs.ready == 'true' && steps.build.outputs.id == ''
+        run: |
+          echo "::notice::Cambió el código nativo de ${{ matrix.platform }}: se arma un build de prueba nuevo en EAS."
+          npx eas build --profile preview --platform ${{ matrix.platform }} --non-interactive --no-wait
