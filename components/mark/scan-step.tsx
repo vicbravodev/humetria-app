@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -66,14 +66,6 @@ export function ScanStep({ markName, center, problem, onScanned, onRetry, onCanc
   const [torch, setTorch] = useState(false);
   // The camera reports the same code many times a second: the first reading is the one.
   const read = useRef(false);
-  // Over the dark picture the clock and the battery go light, whatever the phone's appearance.
-  useEffect(() => {
-    StatusBar.setStyle("light");
-    return () => {
-      StatusBar.setStyle("auto");
-    };
-  }, []);
-
   if (problem !== null) {
     return (
       <Message text={problem}>
@@ -111,6 +103,10 @@ export function ScanStep({ markName, center, problem, onScanned, onRetry, onCanc
         }}
       />
       <Viewfinder />
+      {/* Over the picture the clock and the battery go light, whatever the phone's appearance: declared, so a re-render of the
+          root's «auto» bar cannot turn them dark again, and over a veil so they read on a light picture too. */}
+      <StatusBar style="light" />
+      <View testID="scan-top-veil" pointerEvents="none" style={[styles.veil, { height: insets.top + 96 }]} />
       <View style={[styles.top, { paddingTop: insets.top + (Platform.OS === "android" ? 8 : 18) }]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onCancel} style={styles.round}>
           <Icon name={ICONS.close} color="#FFFFFF" size={20} />
@@ -132,6 +128,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, padding: spacing.lg, gap: spacing.md },
   problem: { fontSize: 17, lineHeight: 24, fontWeight: "400" },
   camera: { flex: 1, backgroundColor: "#1B2220" },
+  veil: { position: "absolute", left: 0, right: 0, top: 0, backgroundColor: "rgba(0,0,0,0.45)" },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20 },
   torchOn: { backgroundColor: "#FFFFFF" },
   round: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.18)" },

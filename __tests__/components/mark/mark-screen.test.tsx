@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { impactAsync, notificationAsync } from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 
 import MarkScreen from "../../../components/mark/mark-screen";
@@ -63,7 +62,11 @@ jest.mock("expo-local-authentication", () => ({
   supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
   isEnrolledAsync: jest.fn(() => Promise.resolve(true)),
 }));
-jest.mock("expo-status-bar", () => ({ StatusBar: { setStyle: jest.fn() } }));
+jest.mock("expo-status-bar", () => {
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  const Bar = ({ style }: { style: string }): ReactNode => <View testID={`status-bar-${style}`} />;
+  return { StatusBar: Object.assign(Bar, { setStyle: jest.fn() }) };
+});
 jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../../lib/live-day", () => ({ askLiveDay: jest.fn(() => Promise.resolve()) }));
 
@@ -210,7 +213,10 @@ describe("Marcar", () => {
     await renderMark("start");
     expect(await screen.findByText("Marcar entrada")).toBeTruthy();
 
-    expect(StatusBar.setStyle).toHaveBeenLastCalledWith("light");
+    // A declared bar, not a one-off call: a re-render of the root's «auto» bar (a renewed session) no longer turns it dark.
+    expect(screen.getByTestId("status-bar-light", { includeHiddenElements: true })).toBeTruthy();
+    // A veil under the clock so it reads over a light picture too (Android measured 2.5:1 without it).
+    expect(screen.getByTestId("scan-top-veil", { includeHiddenElements: true })).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Cerrar" }));
   });
 
