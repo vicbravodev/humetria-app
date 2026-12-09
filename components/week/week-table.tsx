@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
-import Svg, { Defs, Pattern, Rect } from "react-native-svg";
+import Svg, { Path, Rect } from "react-native-svg";
 
 import { durationLabel } from "../../lib/day";
 import { growFromLeft } from "../../lib/motion";
@@ -30,19 +30,19 @@ function rowLabel(row: WorkRow): string {
 /** The extra, apart from the day: striped in the company's color, its time on a little card. */
 function Extra({ minutes }: { minutes: number }) {
   const theme = useTheme();
-  const width = Math.min(30 + minutes, 70);
+  // Wide enough for «+0:02» on its card, at least; longer extras grow, up to 70.
+  const width = Math.min(Math.max(46, 30 + minutes), 70);
   return (
     <View testID="extra" style={[styles.extra, { width }]}>
       <Svg width={width} height={20} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <Pattern id="extra-stripes" width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <Rect width={3} height={7} fill={theme.acc} />
-          </Pattern>
-        </Defs>
         <Rect width={width} height={20} rx={10} fill={theme.soft} />
-        <Rect width={width} height={20} rx={10} fill="url(#extra-stripes)" />
+        {/* Diagonal stripes drawn as lines (the capsule clips them): a rotated SVG pattern came out as dots on iPhone. */}
+        {Array.from({ length: Math.ceil((width + 20) / 7) }, (_, index) => {
+          const x = index * 7 - 20;
+          return <Path key={String(index)} d={`M${String(x)} 20L${String(x + 20)} 0`} stroke={theme.acc} strokeWidth={3} />;
+        })}
       </Svg>
-      <Text style={[styles.extraText, { color: theme.onSoft, backgroundColor: theme.card }]}>{`+${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`}</Text>
+      <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.extraText, { color: theme.onSoft, backgroundColor: theme.card }]}>{`+${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`}</Text>
     </View>
   );
 }
@@ -52,11 +52,11 @@ function Cell({ value }: { value: string }) {
   if (value === "falta") {
     return (
       <View style={styles.cell}>
-        <Text style={[styles.falta, { backgroundColor: theme.warnBg, color: theme.warn }]}>falta</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.falta, { backgroundColor: theme.warnBg, color: theme.warn }]}>falta</Text>
       </View>
     );
   }
-  return <Text style={[styles.cell, styles.time, { color: value === "—" ? theme.ink3 : theme.ink }]}>{value}</Text>;
+  return <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.cell, styles.time, { color: value === "—" ? theme.ink3 : theme.ink }]}>{value}</Text>;
 }
 
 function Row({ row, start, last, index }: { row: WeekRow; start: string; last: boolean; index: number }) {
@@ -65,8 +65,8 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
   if (row.kind === "rest") {
     return (
       <View accessible accessibilityLabel={`${row.label}, ${row.rest}`} style={[styles.rest, line]}>
-        <Text style={[styles.day, styles.restDay, { color: theme.ink2 }]}>{row.label}</Text>
-        <Text style={[styles.restText, { color: theme.ink3 }]}>{row.rest}</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.day, styles.restDay, { color: theme.ink2 }]}>{row.label}</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.restText, { color: theme.ink3 }]}>{row.rest}</Text>
       </View>
     );
   }
@@ -83,9 +83,9 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
       style={({ pressed }) => [styles.row, line, pressed && Platform.OS === "ios" ? { backgroundColor: theme.fill } : null]}
     >
       <View style={styles.grid}>
-        <Text style={[styles.day, { color: theme.ink }]}>{row.label}</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.day, { color: theme.ink }]}>{row.label}</Text>
         {row.cells.map((cell, index) => <Cell key={HEADS[index]} value={cell} />)}
-        <Text style={[styles.total, { color: warn ? theme.warn : theme.ink }]}>{row.total}</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.total, { color: warn ? theme.warn : theme.ink }]}>{row.total}</Text>
       </View>
       <View style={styles.barLine}>
         <View style={[styles.track, { backgroundColor: theme.fill }]}>
@@ -96,7 +96,7 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
         </View>
         {row.extra > 0 ? <Extra minutes={row.extra} /> : null}
       </View>
-      {row.asked ? <Text style={[styles.asked, { color: theme.acc }]}>Corrección pedida</Text> : null}
+      {row.asked ? <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.asked, { color: theme.acc }]}>Corrección pedida</Text> : null}
     </Pressable>
   );
 }
@@ -109,12 +109,15 @@ export function WeekTable({ week, rows }: { week: Week; rows: readonly WeekRow[]
       <View style={[styles.grid, styles.head]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <View style={{ width: DAY_WIDTH }} />
         {HEADS.map((head) => <Text key={head} style={[styles.cell, styles.headText, { color: theme.ink2 }]}>{head}</Text>)}
-        <Text style={[styles.headText, styles.totalHead, { color: theme.ink2 }]}>Total</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.headText, styles.totalHead, { color: theme.ink2 }]}>Total</Text>
       </View>
       {rows.map((row, index) => <Row key={row.date} row={row} start={week.week.start} last={index === rows.length - 1} index={index} />)}
     </View>
   );
 }
+
+/** The table keeps its columns with large text: its figures grow up to this much, the rest of the page as the person asked. */
+const TABLE_TEXT_LIMIT = 1.3;
 
 const styles = StyleSheet.create({
   fromLeft: { transformOrigin: "left" },

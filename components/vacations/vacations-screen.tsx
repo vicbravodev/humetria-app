@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import Svg, { Defs, Path, Pattern } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { EntryFooter } from "../entry/entry-footer";
@@ -25,12 +25,10 @@ function Chip({ waiting }: { waiting: boolean }) {
   return (
     <View style={[styles.chip, { backgroundColor: theme.card, borderColor: theme.acc, borderWidth: 1.5, overflow: "hidden" }]}>
       <Svg width="100%" height="100%">
-        <Defs>
-          <Pattern id="wait" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <Path d="M0 0v6" stroke={theme.soft} strokeWidth={6} />
-          </Pattern>
-        </Defs>
-        <Path d="M0 0h200v40H0z" fill="url(#wait)" />
+        {/* Diagonal stripes as lines (the chip clips them): a rotated SVG pattern came out as dots on iPhone. */}
+        {Array.from({ length: 12 }, (_, index) => (
+          <Path key={String(index)} d={`M${String(index * 6 - 40)} 40L${String(index * 6)} 0`} stroke={theme.soft} strokeWidth={3} />
+        ))}
       </Svg>
     </View>
   );

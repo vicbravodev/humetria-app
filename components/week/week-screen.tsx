@@ -116,6 +116,8 @@ function WeekView({ session, week, onGo, onRefresh }: { session: WorkerSession; 
   const blocked = week.status === "pending" && week.blocked !== null ? BLOCKED[week.blocked] : undefined;
   const answered = answeredLine(week);
   const [direction, setDirection] = useState<1 | -1>(1);
+  // The last day must scroll clear of the step fixed over the tabs, whatever its height (a note, a second row).
+  const [dockHeight, setDockHeight] = useState(120);
 
   function go(start: string) {
     setDirection(start < week.week.start ? -1 : 1);
@@ -147,7 +149,7 @@ function WeekView({ session, week, onGo, onRefresh }: { session: WorkerSession; 
 
   return (
     <View style={styles.page}>
-      <Screen title="Semana" top={<View style={styles.topRow}><VacationsButton /></View>} onRefresh={onRefresh}>
+      <Screen title="Semana" trailing={<VacationsButton />} onRefresh={onRefresh}>
         <Stepper week={week} head={head} onGo={go} />
         {/* Another week slides in from the side it comes from. */}
         <Animated.View key={week.week.start} entering={enterFrom(direction)} style={styles.days}>
@@ -158,10 +160,10 @@ function WeekView({ session, week, onGo, onRefresh }: { session: WorkerSession; 
         {answered !== null ? <Text style={[styles.hint, { color: theme.ink2 }]}>{answered}</Text> : null}
         <Requests week={week} />
         {/* Room for the step fixed over the tabs. */}
-        {action === null ? null : <View style={{ height: 120 }} />}
+        {action === null ? null : <View style={{ height: dockHeight + 12 }} />}
       </Screen>
       {action === null ? null : (
-        <View style={[styles.dock, { bottom: insets.bottom + 12, left: android ? 16 : 20, right: android ? 16 : 20, backgroundColor: theme.page }]}>
+        <View onLayout={(event) => { setDockHeight(event.nativeEvent.layout.height); }} style={[styles.dock, { bottom: insets.bottom + 12, left: android ? 16 : 20, right: android ? 16 : 20, backgroundColor: theme.page }]}>
           {blockedNote === null ? null : <Text style={[styles.dockNote, { color: theme.warn }]}>{blockedNote}</Text>}
           <View style={styles.dockRow}>
             {action.primary === null ? null : (
@@ -209,7 +211,6 @@ export default function WeekScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  topRow: { flexDirection: "row", justifyContent: "flex-end" },
   days: { gap: 10 },
   nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 10 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
