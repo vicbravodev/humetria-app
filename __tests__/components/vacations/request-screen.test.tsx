@@ -138,7 +138,7 @@ describe("Pedir días", () => {
     expect(screen.getByRole("button", { name: "viernes 18 de diciembre, ya pedido" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "sábado 19 de diciembre" })).toBeTruthy();
     // The legend says in words what each day already says to a screen reader.
-    expect(screen.getByText("Día de descanso obligatorio", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText("Festivo de su empresa, no cuenta", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText("Lo que pide", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText("Ya pedidos", { includeHiddenElements: true })).toBeTruthy();
   });

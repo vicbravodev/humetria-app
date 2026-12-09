@@ -86,7 +86,7 @@ export function MonthCalendar(props: MonthCalendarProps) {
       <View style={styles.legend} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: theme.warnLine }]} />
-          <Text style={[styles.legendText, { color: theme.ink2 }]}>Día de descanso obligatorio</Text>
+          <Text style={[styles.legendText, { color: theme.ink2 }]}>Festivo de su empresa, no cuenta</Text>
         </View>
         <View style={styles.legendItem}>
           <View style={[styles.legendBox, { backgroundColor: theme.soft }]} />
