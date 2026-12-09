@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, type LayoutAnimation, useReducedMotion, withSpring, withTiming } from "react-native-reanimated";
 import Svg, { Circle, Defs, Path, Text as SvgText, TextPath } from "react-native-svg";
 
@@ -96,14 +96,17 @@ export function Stamp({ time, top, bottom, ink, size = 236, flagged = false, ani
         <SvgText fill={ink} fontFamily={fonts.semibold} fontSize={g.label} letterSpacing={1}>
           <TextPath href="#stamp-bottom" startOffset="50%" textAnchor="middle">{bottom}</TextPath>
         </SvgText>
-        <SvgText x={g.center} y={g.baseline} textAnchor="middle" fill={ink} fontFamily={fonts.extrabold} fontSize={g.time} letterSpacing={-1.5}>
-          {time}
-        </SvgText>
       </Svg>
+      {/* The time, in Humetría's letter: centered on the stamp, a little under its middle as the canvas draws it. */}
+      <View style={[StyleSheet.absoluteFill, styles.middle, { paddingTop: (g.baseline - g.center) * 2 - g.time * 0.3 }]}>
+        <Text style={[styles.time, { color: ink, fontSize: g.time, lineHeight: g.time * 1.1 }]}>{time}</Text>
+      </View>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { alignSelf: "center", transform: [{ rotate: "-3deg" }] },
+  middle: { alignItems: "center", justifyContent: "center" },
+  time: { fontFamily: fonts.extrabold, letterSpacing: -1.5, fontVariant: ["tabular-nums"] },
 });
