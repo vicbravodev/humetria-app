@@ -165,6 +165,11 @@ export default function HomeScreen() {
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useHome(session);
 
+  // The amber of today's flagged marks, kept in the phone (Hoy's API does not say it).
+  useEffect(() => {
+    void useMarkFlags.getState().restore();
+  }, []);
+
   useEffect(() => {
     if (data === undefined) return;
     const now = new Date(data.now);

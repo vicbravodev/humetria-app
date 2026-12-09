@@ -26,6 +26,17 @@ describe("useMarkFlags", () => {
   });
 });
 
+describe("restore", () => {
+  it("keeps a mark flagged meanwhile over the older memory", async () => {
+    useMarkFlags.getState().remember("2026-12-09", "end", "18:24", { reason: "no_location", meters: null });
+    useMarkFlags.setState({ date: "2026-12-10", flags: { "start@9:00": { reason: "outside_zone", meters: 30 } } });
+
+    await useMarkFlags.getState().restore();
+
+    expect(useMarkFlags.getState().date).toBe("2026-12-10");
+  });
+});
+
 describe("flagReason", () => {
   it("keeps only what RH will see flagged", () => {
     expect(flagReason("outside_zone")).toBe("outside_zone");

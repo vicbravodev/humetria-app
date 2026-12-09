@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 
 import { ApiError } from "../lib/api";
+import { nearestZone } from "../lib/geo";
 import { errorMessage } from "../lib/error-messages";
 import { askLiveDay } from "../lib/live-day";
 import { useFlash } from "../lib/flash";
@@ -12,6 +13,7 @@ import { currentPosition, takeMark } from "../lib/mark-flow";
 import { refusalMessage } from "../lib/mark-messages";
 import { type MarkResult, type Position, type PunchScreen, qrCodeFrom } from "../lib/punch";
 import type { NextMark, WorkerSession } from "../types/worker";
+import { flagReason, useMarkFlags } from "./use-mark-flags";
 
 export type MarkPhase =
   | { kind: "confirm"; confirmation: Confirmation }
@@ -24,6 +26,15 @@ const QR_PROBLEMS = {
   other_company: "Este código es de otra empresa. Escanee el de la pantalla de su centro.",
   not_a_code: "Ese no es el código de la pantalla de un centro. Escanee el de su centro.",
 };
+
+/** A mark the server flagged stays amber on the card of Hoy: its API does not say it, so the phone keeps it. */
+function rememberFlag(result: Extract<MarkResult, { ok: true }>, position: Position | null, zones: PunchScreen["zones"]) {
+  const reason = flagReason(result.flag);
+  const last = result.marks.at(-1);
+  if (reason === null || last === undefined) return;
+  const near = position === null ? null : nearestZone(position, zones);
+  useMarkFlags.getState().remember(last.date, last.type, last.time, { reason, meters: near?.meters ?? null });
+}
 
 /** One mark, step by step: the question when it is easy to get wrong, the center's code, the verification and the result. */
 export function useMarkFlow(session: WorkerSession, type: NextMark, punch: PunchScreen, confirmation: Confirmation | null) {
@@ -53,6 +64,7 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
             void queryClient.invalidateQueries({ queryKey: ["home"] });
           });
         }
+        rememberFlag(result, position, punch.zones);
         setPhase({ kind: "done", result, position });
         return;
       }

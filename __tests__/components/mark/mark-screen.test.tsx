@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 
 import MarkScreen from "../../../components/mark/mark-screen";
+import { useMarkFlags } from "../../../hooks/use-mark-flags";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { refreshArrival } from "../../../lib/arrival";
@@ -111,6 +112,7 @@ async function renderMark(type: string) {
 }
 
 beforeEach(() => {
+  useMarkFlags.setState({ date: null, flags: {} });
   jest.clearAllMocks();
   jest.mocked(router.canGoBack).mockReturnValue(true);
   mockScanned = "https://humetria.com.mx/me/alba/punch?q=CODE1";
@@ -149,9 +151,9 @@ describe("Marcar", () => {
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
     await expectMarked("CODE1", POSITION);
     expect(screen.getByText("9:02")).toBeTruthy();
-    expect(screen.getByText("Lunes 7 de diciembre")).toBeTruthy();
+    expect(screen.getByLabelText("Sello: Entrada, 9:02, Alba del Bajío, 7 dic 2026")).toBeTruthy();
     expect(screen.getByText("QR del centro")).toBeTruthy();
-    expect(screen.getByText(/^Siguiente: salir a comer o marcar su salida\. Si hay un error,/)).toBeTruthy();
+    expect(screen.getByText(/^Siguiente: salir a comer o marcar su salida\. ¿Algo está mal\?/)).toBeTruthy();
     expect(notificationAsync).toHaveBeenCalledWith("success");
   });
 
@@ -314,8 +316,27 @@ describe("Marcar", () => {
 
     expect(await screen.findByRole("image", { name: "Mapa: marcó fuera de la zona de Oficinas Querétaro" })).toBeTruthy();
     // Said once, in one amber notice under the time: not on the map, the line and a chip again.
-    expect(screen.getByRole("alert")).toHaveTextContent("Fuera de la zona, a 556 m. Recursos Humanos la verá señalada.");
-    expect(screen.getAllByText(/Fuera de la zona/)).toHaveLength(1);
+    // Said once, in one amber notice under the map, and its chip on the band.
+    expect(screen.getByRole("alert")).toHaveTextContent("Marcó a 556 m de la zona. Su marca cuenta, y Recursos Humanos la verá señalada.");
+    expect(screen.getAllByText("Fuera de la zona")).toHaveLength(1);
+    expect(screen.getByText("Entrada registrada y señalada")).toBeTruthy();
+  });
+
+  it("remembers the flagged mark for the card of Hoy, which the API of Hoy does not say", async () => {
+    jest.mocked(takeMark).mockResolvedValue({ ...taken, flag: "outside_zone" });
+    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.595, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    await renderMark("start");
+
+    await screen.findByText("Entrada registrada y señalada");
+    expect(useMarkFlags.getState()).toMatchObject({ date: "2026-12-07", flags: { "start@9:02": { reason: "outside_zone", meters: 556 } } });
+  });
+
+  it("puts the stamp with the time on the company's band", async () => {
+    serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    await renderMark("start");
+
+    expect(await screen.findByLabelText("Sello: Entrada, 9:02, Alba del Bajío, 7 dic 2026")).toBeTruthy();
+    expect(screen.getByTestId("stamp-ring")).toBeTruthy();
   });
 
   it("shows where the mark was taken even when the zone is far away, and how far it is", async () => {
@@ -324,8 +345,8 @@ describe("Marcar", () => {
     await renderMark("start");
 
     expect(await screen.findByRole("image", { name: "Mapa: marcó a 578 km de la zona de Oficinas Querétaro" })).toBeTruthy();
-    expect(screen.getByRole("alert")).toHaveTextContent("Fuera de la zona, a 578 km. Recursos Humanos la verá señalada.");
-    expect(screen.getAllByText(/Fuera de la zona/)).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("Marcó a 578 km de la zona. Su marca cuenta, y Recursos Humanos la verá señalada.");
+    expect(screen.getAllByText("Fuera de la zona")).toHaveLength(1);
   });
 
   it("shows where the mark was taken when the center has no zone", async () => {
@@ -341,14 +362,14 @@ describe("Marcar", () => {
     await renderMark("start");
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
-    expect(screen.queryByRole("image")).toBeNull();
+    expect(screen.queryByRole("image", { name: /^Mapa/ })).toBeNull();
   });
 
   it("asks for a correction of the day just marked", async () => {
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     await renderMark("start");
 
-    await fireEvent.press(await screen.findByRole("link", { name: "pida una corrección" }));
+    await fireEvent.press(await screen.findByRole("link", { name: "Pida una corrección" }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/correction", params: { start: "2026-12-07", date: "2026-12-07" } });
   });
@@ -361,7 +382,7 @@ describe("Marcar", () => {
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
     expect(screen.getByText("QR del centro")).toBeTruthy();
     expect(await screen.findByText("Face ID")).toBeTruthy();
-    expect(screen.getByText("Ubicación")).toBeTruthy();
+    expect(screen.getByText("En la zona")).toBeTruthy();
   });
 
   it("has no QR chip where the mark did not read it, nor a location chip without a position", async () => {
@@ -370,7 +391,7 @@ describe("Marcar", () => {
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
     expect(screen.queryByText("QR del centro")).toBeNull();
-    expect(screen.queryByText("Ubicación")).toBeNull();
+    expect(screen.queryByText("En la zona")).toBeNull();
   });
 
   it("closes with one wide «Listo» at the foot, as the canvas draws it", async () => {
@@ -385,7 +406,7 @@ describe("Marcar", () => {
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     await renderMark("start");
 
-    expect(await screen.findByText(/Si hay un error,/)).toHaveTextContent(/^Siguiente: .+\. Si hay un error, pida una corrección\.$/);
+    expect(await screen.findByText(/¿Algo está mal\?/)).toHaveTextContent(/^Siguiente: .+\. ¿Algo está mal\? Pida una corrección\.$/);
     expect(screen.queryByRole("button", { name: "Ver mi semana" })).toBeNull();
   });
 

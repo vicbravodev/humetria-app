@@ -27,12 +27,14 @@ function markType(value: unknown): NextMark | null {
 
 interface FlowProps {
   session: WorkerSession;
+  company: string;
+  lunchMinutes: number | null;
   type: NextMark;
   punch: PunchScreen;
   confirmation: Confirmation | null;
 }
 
-function Flow({ session, type, punch, confirmation }: FlowProps) {
+function Flow({ session, company, lunchMinutes, type, punch, confirmation }: FlowProps) {
   const flow = useMarkFlow(session, type, punch, confirmation);
   const started = useRef(false);
 
@@ -65,6 +67,8 @@ function Flow({ session, type, punch, confirmation }: FlowProps) {
         result={phase.result}
         qrRead={punch.qrTypes.includes(type) && punch.mode !== "remote"}
         center={punch.center}
+        company={company}
+        lunchMinutes={lunchMinutes}
         position={phase.position}
         zones={punch.zones}
         onDone={() => { flow.finish(null); }}
@@ -124,7 +128,16 @@ export default function MarkScreen() {
 
   const day = home.data.day;
   const confirmation = day === null ? null : beforeMarking(day, type, new Date(home.data.now));
-  return <Flow session={session} type={type} punch={punch.data} confirmation={confirmation} />;
+  return (
+    <Flow
+      session={session}
+      company={home.data.company.name}
+      lunchMinutes={day?.schedule?.lunchMinutes ?? null}
+      type={type}
+      punch={punch.data}
+      confirmation={confirmation}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

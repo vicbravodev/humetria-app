@@ -47,7 +47,8 @@ export const useMarkFlags = create<FlagsState>((set, get) => ({
       if (!isRecord(value) || typeof value["date"] !== "string" || !isRecord(value["flags"])) return;
       const flags: Record<string, MarkFlag> = {};
       for (const [key, flag] of Object.entries(value["flags"])) if (isFlag(flag)) flags[key] = flag;
-      set({ date: value["date"], flags });
+      // A mark taken meanwhile is newer than the memory: it stays.
+      if (get().date === null) set({ date: value["date"], flags });
     } catch {
       // A broken memory only loses the amber of today's card.
     }

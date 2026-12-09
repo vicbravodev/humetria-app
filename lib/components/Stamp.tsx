@@ -34,6 +34,8 @@ interface StampProps {
   flagged?: boolean;
   /** It falls on the paper as it appears; off where it is only shown again (Mis firmas). */
   animated?: boolean;
+  /** What the screen reader says, in words: the rings read in capitals. */
+  label?: string;
 }
 
 /** It falls on the paper: from 1.25 and −12° to its −3°, with the festive spring (iOS bouncy; Android's expressive one). */
@@ -65,7 +67,7 @@ function settle(): LayoutAnimation {
  * turning from −12° to −3° with the festive spring. A flagged one settles from 1.04 without bounce; with «reduce motion» it
  * only fades in 150 ms.
  */
-export function Stamp({ time, top, bottom, ink, size = 236, flagged = false, animated = true }: StampProps) {
+export function Stamp({ time, top, bottom, ink, size = 236, flagged = false, animated = true, label }: StampProps) {
   const g = stampGeometry(size);
   const reduced = useReducedMotion();
   const entering = !animated ? undefined : reduced ? FadeIn.duration(REDUCED_FADE) : flagged ? settle : fall;
@@ -77,7 +79,7 @@ export function Stamp({ time, top, bottom, ink, size = 236, flagged = false, ani
     <Animated.View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`${top}, ${bottom}, ${time}`}
+      accessibilityLabel={label ?? `${top}, ${bottom}, ${time}`}
       {...(entering === undefined ? {} : { entering })}
       style={[{ width: size, height: size }, styles.box]}
     >
