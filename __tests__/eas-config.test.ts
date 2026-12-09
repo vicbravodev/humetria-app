@@ -28,3 +28,20 @@ describe("the upload to App Store Connect", () => {
     expect(easConfig.submit.production.ios).toEqual({ ascAppId: "6844749333", appleTeamId: "2U3D87N9YL" });
   });
 });
+
+describe("the channels", () => {
+  it("send each build's updates to its own channel", () => {
+    expect(easConfig.build.development.channel).toBe("development");
+    expect(easConfig.build.preview.channel).toBe("preview");
+    expect(easConfig.build.production.channel).toBe("production");
+  });
+
+  it("give the development build the development client, installed without a store", () => {
+    expect(easConfig.build.development).toMatchObject({ developmentClient: true, distribution: "internal" });
+  });
+
+  // What Victor tries on his phones never writes real data.
+  it("point the test builds at staging", () => {
+    expect(easConfig.build.preview.env.EXPO_PUBLIC_API_URL).toBe("https://staging.humetria.com.mx");
+  });
+});

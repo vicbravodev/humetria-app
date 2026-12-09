@@ -167,3 +167,21 @@ describe("the Android permissions Google Play reviews", () => {
     expect(appConfig.expo.android.blockedPermissions).toEqual(expect.arrayContaining(["android.permission.SYSTEM_ALERT_WINDOW"]));
   });
 });
+
+describe("the updates over the air", () => {
+  // An update only reaches builds with the same native fingerprint, so JavaScript never lands on a build without the native
+  // code it expects (the hardware key, the widget, a permission).
+  it("reach only builds whose native code is the same", () => {
+    expect(appConfig.expo.runtimeVersion).toEqual({ policy: "fingerprint" });
+  });
+
+  it("come from Humetría's EAS project", () => {
+    expect(appConfig.expo.updates.url).toBe(`https://u.expo.dev/${appConfig.expo.extra.eas.projectId}`);
+  });
+
+  // Checked at launch and downloaded in the background: opening the app never waits on the network to mark.
+  it("never make the app wait at launch", () => {
+    expect(appConfig.expo.updates.checkAutomatically).toBe("ON_LOAD");
+    expect(appConfig.expo.updates.fallbackToCacheTimeout).toBe(0);
+  });
+});
