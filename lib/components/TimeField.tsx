@@ -1,4 +1,5 @@
 import { DatePicker, Host as SwiftHost } from "@expo/ui/swift-ui";
+import { environment } from "@expo/ui/swift-ui/modifiers";
 import { Host as ComposeHost, TimePickerDialog } from "@expo/ui/jetpack-compose";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
@@ -32,7 +33,8 @@ function IosTime({ label, value, usual, onChange }: TimeFieldProps) {
   }
   return (
     <SwiftHost matchContents>
-      <DatePicker displayedComponents={["hourAndMinute"]} selection={clockDate(value, usual)} onDateChange={(date) => {
+      {/* A 24-hour clock, as the marks and the time clock speak: Spain's Spanish counts the hours that way. */}
+      <DatePicker modifiers={[environment("locale", "es_ES")]} displayedComponents={["hourAndMinute"]} selection={clockDate(value, usual)} onDateChange={(date) => {
         onChange(timeOfClock(date));
       }} />
     </SwiftHost>
