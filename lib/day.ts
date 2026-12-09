@@ -16,15 +16,24 @@ export interface DayMark {
   evidence?: MarkEvidence | null;
 }
 
+export type LunchRule = "continuous" | "on_site" | "discontinuous";
+
 export interface Day {
   center: string | null;
   timezone: string;
   /**
    * `lunchMinutes`: how long the lunch lasts, where RH set it (null or absent: not set, the app never guesses one).
    * `lunchCountedMinutes`: how much of it counts as worked (LFT 63 and 64): the half hour of a continuous day, all of it when
-   * the person cannot leave, none in a discontinuous one.
+   * the person cannot leave (`on_site`), none in a discontinuous one. `lunchRule` says which; without it nothing counts.
    */
-  schedule: { start: string | null; minutes: number; lunchMinutes?: number | null; lunchCountedMinutes?: number | null } | null;
+  schedule: {
+    start: string | null;
+    /** The agreed worked time, with the counted part of the lunch already in it. */
+    minutes: number;
+    lunchMinutes?: number | null;
+    lunchCountedMinutes?: number | null;
+    lunchRule?: LunchRule | null;
+  } | null;
   marks: DayMark[];
   next: NextMark[];
 }
@@ -66,8 +75,8 @@ export function workedMinutes(marks: readonly DayMark[], now: Date): number {
   return Math.floor(total / 60_000);
 }
 
-/** The pauses of the day up to now: from each «Salir a comer» to its return (or now). */
-function pauseMinutes(marks: readonly DayMark[], now: Date): number {
+/** The pauses of the day that ended: from each «Salir a comer» to its return. One still going counts once it ends. */
+function endedPauses(marks: readonly DayMark[]): number {
   let total = 0;
   let pausedAt: number | null = null;
   for (const mark of marks) {
@@ -78,19 +87,24 @@ function pauseMinutes(marks: readonly DayMark[], now: Date): number {
       pausedAt = null;
     }
   }
-  if (pausedAt !== null) total += Math.max(0, now.getTime() - pausedAt);
   return Math.floor(total / 60_000);
 }
 
-/** The part of the lunch taken so far that counts as worked, per the schedule's rule. */
-export function countedLunch(day: Day, now: Date): number {
-  const counted = day.schedule?.lunchCountedMinutes ?? 0;
-  return counted > 0 ? Math.min(counted, pauseMinutes(day.marks, now)) : 0;
+/**
+ * How much of a pause of `minutes` counts as worked, per the schedule's rule (LFT 63 and 64): in a continuous day up to its
+ * counted part (the half hour), all of it where the person cannot leave (`on_site`), none in a discontinuous day or without
+ * a rule.
+ */
+export function countedOf(schedule: Day["schedule"], minutes: number): number {
+  const rule = schedule?.lunchRule ?? null;
+  if (rule === "on_site") return minutes;
+  if (rule === "continuous") return Math.min(minutes, schedule?.lunchCountedMinutes ?? 0);
+  return 0;
 }
 
-/** The worked time of the day as the law counts it: the stretches between marks and the counted part of the lunch. */
+/** The worked time of the day as the law counts it, as the server does: the stretches between marks and the counted pauses. */
 export function dayWorked(day: Day, now: Date): number {
-  return workedMinutes(day.marks, now) + countedLunch(day, now);
+  return workedMinutes(day.marks, now) + countedOf(day.schedule, endedPauses(day.marks));
 }
 
 export function durationLabel(minutes: number): string {

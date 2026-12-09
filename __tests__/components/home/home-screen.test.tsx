@@ -139,7 +139,7 @@ describe("Hoy", () => {
 
     await screen.findByText("Trabajando desde las 9:02");
     const asSent = day([start], ["break_start", "end"]);
-    expect(syncExitReminder).toHaveBeenCalledWith({ ...asSent, schedule: { start: "09:00", minutes: 480, lunchMinutes: null, lunchCountedMinutes: null } }, new Date("2026-12-07T18:12:00Z"));
+    expect(syncExitReminder).toHaveBeenCalledWith({ ...asSent, schedule: { start: "09:00", minutes: 480, lunchMinutes: null, lunchCountedMinutes: null, lunchRule: null } }, new Date("2026-12-07T18:12:00Z"));
   });
 
   it("puts the day on the widget and the locked screen", async () => {

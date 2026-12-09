@@ -1,7 +1,7 @@
 import type { HomeCompany, HomeData, HomeSection, Logo, NextMark } from "../types/worker";
 import { companyColors } from "./brand";
 import { ApiError, apiFetch } from "./api";
-import type { Day, DayMark, MarkEvidence } from "./day";
+import type { Day, DayMark, LunchRule, MarkEvidence } from "./day";
 import { isRecord } from "./guards";
 
 const NEXT_MARKS: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
@@ -86,14 +86,19 @@ function isHomeData(value: unknown): value is RawHome {
 }
 
 /** The schedule as the app reads it: the lunch only when it is a number of minutes. */
+const LUNCH_RULES: readonly LunchRule[] = ["continuous", "on_site", "discontinuous"];
+
 function scheduleOf(schedule: Day["schedule"]): Day["schedule"] {
   if (schedule === null) return null;
   const lunch: unknown = schedule.lunchMinutes;
   const counted: unknown = schedule.lunchCountedMinutes;
+  const rule: unknown = schedule.lunchRule;
   const lunchMinutes = typeof lunch === "number" && lunch >= 0 ? lunch : null;
   // Never more than the lunch itself, and nothing without one.
   const lunchCountedMinutes = lunchMinutes === null || typeof counted !== "number" || counted < 0 ? null : Math.min(counted, lunchMinutes);
-  return { start: schedule.start, minutes: schedule.minutes, lunchMinutes, lunchCountedMinutes };
+  // A rule the app does not know counts nothing: the hours never grow by a guess.
+  const lunchRule = LUNCH_RULES.find((known) => known === rule) ?? null;
+  return { start: schedule.start, minutes: schedule.minutes, lunchMinutes, lunchCountedMinutes, lunchRule };
 }
 
 export async function fetchHome(slug: string, sessionToken: string): Promise<HomeData> {

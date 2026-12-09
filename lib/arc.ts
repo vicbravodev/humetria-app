@@ -1,5 +1,5 @@
 import type { Day } from "./day";
-import { countedLunch, dayWorked } from "./day";
+import { dayWorked } from "./day";
 
 export interface ArcFill {
   /** The share of the agreed day worked, from 0 to 1. */
@@ -18,6 +18,6 @@ export function arcFill(day: Day, now: Date): ArcFill {
   const last = day.marks.at(-1);
   if (last?.type !== "break_start") return { worked, pause: null };
   const lasted = Math.max(0, now.getTime() - Date.parse(last.at)) / 60_000;
-  // The counted part of the lunch is already in the hours worked: the pause shows only the rest.
-  return { worked, pause: { from: worked, to: clamp(worked + Math.max(0, lasted - countedLunch(day, now)) / planned) } };
+  // A pause still going counts nothing yet (it counts once it ends, as the server does): the arc shows all of it.
+  return { worked, pause: { from: worked, to: clamp(worked + lasted / planned) } };
 }

@@ -1,5 +1,5 @@
 import type { Day } from "./day";
-import { countedLunch, dayPlan, durationLabel } from "./day";
+import { countedOf, dayPlan, durationLabel } from "./day";
 
 /*
  * «Su día» under the punch card of Hoy (canvas «La hora a la que sale»): when the person leaves, and the ruler of the day with
@@ -77,7 +77,8 @@ export function daySummary(day: Day, now: Date, week: WeekHours | null): DaySumm
   const tz = day.timezone;
   const lunchMinutes = schedule?.lunchMinutes ?? null;
   const lunch = lunchMinutes ?? 0;
-  const counted = Math.min(lunch, schedule?.lunchCountedMinutes ?? 0);
+  // The part of the agreed lunch that counts as worked: it is already in `minutes`, so it does not push the exit later.
+  const counted = countedOf(schedule ?? null, lunch);
   if (plan.state === "none") return null;
 
   if (plan.state === "not_started") {
@@ -122,16 +123,19 @@ export function daySummary(day: Day, now: Date, week: WeekHours | null): DaySumm
   if (plan.state === "on_break") {
     const since = last === undefined ? now.getTime() : Date.parse(last.at);
     const lasted = (now.getTime() - since) / MINUTE;
-    // The rest of the lunch, less what of it still counts as worked.
-    const ahead = lunchMinutes === null ? 0 : Math.max(0, lunchMinutes - lasted);
-    pending = ahead - Math.max(0, Math.min(ahead, counted - countedLunch(day, now)));
-    sub = lunchMinutes === null ? "Si regresa ahora" : `Si regresa a las ${localTime(since + lunchMinutes * MINUTE, tz)}`;
+    // The pause still going counts once it ends: as long as agreed, or as it already is if it ran past it.
+    const pause = Math.max(lunch, lasted);
+    pending = pause - lasted - countedOf(schedule ?? null, pause);
+    const back = lunchMinutes === null || lasted >= lunch ? null : since + lunchMinutes * MINUTE;
+    sub = back === null ? "Si regresa ahora" : `Si regresa a las ${localTime(back, tz)}`;
   } else if (!tookLunch) {
     pending = lunch - counted;
     sub =
       lunchMinutes === null
         ? "Sin contar su comida"
-        : counted === 0
+        : lunchMinutes === 0
+          ? "Su horario no tiene comida"
+          : counted === 0
           ? `Si come ${durationLabel(lunchMinutes)}, como dice su horario`
           : counted >= lunchMinutes
             ? `Su comida de ${durationLabel(lunchMinutes)} cuenta como trabajo`
@@ -139,7 +143,7 @@ export function daySummary(day: Day, now: Date, week: WeekHours | null): DaySumm
   } else {
     sub = "Si no hace otra pausa";
   }
-  const exit = now.getTime() + (remaining + pending) * MINUTE;
+  const exit = Math.max(now.getTime(), now.getTime() + (remaining + pending) * MINUTE);
   const span = Math.max(1, exit - begin);
   const head = remaining === 0 && plan.state === "working" ? "Ya cumplió su jornada" : `Sale a las ${localTime(exit, tz)}`;
   return {

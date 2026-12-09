@@ -50,13 +50,13 @@ describe("fetchHome", () => {
   });
 
   it("reads how long the lunch lasts and how much of it counts, where RH set it, and nothing where the server does not say it", async () => {
-    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 30 }));
+    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 30, lunchRule: "continuous" }));
     jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480 }));
-    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 90 }));
+    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 90, lunchRule: "lunch_somewhere" }));
 
-    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 30 });
-    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: null, lunchCountedMinutes: null });
-    // Never more than the lunch itself.
-    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 60 });
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 30, lunchRule: "continuous" });
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: null, lunchCountedMinutes: null, lunchRule: null });
+    // Never more than the lunch itself; a rule the app does not know counts nothing.
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 60, lunchRule: null });
   });
 });
