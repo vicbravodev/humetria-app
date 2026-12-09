@@ -34,7 +34,9 @@ function balanceLine(request: LeaveRequest, vacations: Vacations): string | null
   if (request.type !== null) return "Este permiso no usa días de vacaciones.";
   if (request.status !== "requested") return null;
   const today = availableDays(vacations);
-  return request.hadBalance ? `${String(today)} hoy · ${String(Math.max(0, today - request.workingDays))} si la aprueban` : `${String(today)} hoy · no le alcanzan: quien la apruebe lo verá`;
+  // What would be left counts every request still waiting (this one among them), as Vacaciones does.
+  const after = Math.max(0, today - Math.max(vacations.waiting, request.workingDays));
+  return request.hadBalance ? `${String(today)} hoy · ${String(after)} si la aprueban` : `${String(today)} hoy · no le alcanzan: quien la apruebe lo verá`;
 }
 
 function Facts({ request, vacations }: { request: LeaveRequest; vacations: Vacations }) {

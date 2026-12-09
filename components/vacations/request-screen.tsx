@@ -15,7 +15,7 @@ import { Icon, ICONS } from "../../lib/components/Icon";
 import { errorMessage } from "../../lib/error-messages";
 import { spacing, useTheme } from "../../lib/tokens";
 import { Note } from "../../lib/components/Note";
-import { availableDays, LEAVE_REFUSALS, previewWords } from "../../lib/vacation-words";
+import { dayChips, LEAVE_REFUSALS, previewWords } from "../../lib/vacation-words";
 import { fetchVacations, previewLeave, requestLeave, type LeaveRequest, type Vacations } from "../../lib/vacations";
 import type { WorkerSession } from "../../types/worker";
 import { MonthCalendar } from "./month-calendar";
@@ -105,13 +105,13 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
 
   if (sent !== null) return <SentScreen request={sent.request} before={vacations} after={sent.after} />;
 
-  const days = availableDays(vacations);
+  const days = dayChips(vacations).free;
   const asked = vacations.requests.data.filter((request) => TAKES_DAYS.includes(request.status));
   return (
     <Sheet title="Pedir días" onClose={() => {
       router.back();
     }}>
-      <Text style={[styles.lead, { color: theme.mutedForeground }]}>{`Le quedan ${String(days)} ${days === 1 ? "día" : "días"}. Quien la apruebe verá su solicitud.`}</Text>
+      <Text style={[styles.lead, { color: theme.mutedForeground }]}>{`Le quedan ${String(days)} ${days === 1 ? "día libre" : "días libres"}. Quien la apruebe verá su solicitud.`}</Text>
       {vacations.types.length > 0 ? (
         <Segmented options={[{ value: "vacation", label: "Vacaciones" }, { value: "leave", label: "Permiso" }]} value={kind} onChange={setKind} />
       ) : null}

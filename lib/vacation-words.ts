@@ -87,7 +87,7 @@ export function previewWords(preview: LeavePreview, range: DateRange, vacations:
   if (leaveTypeId !== null) return { title, body: lines.join(" ") };
   lines.push(
     preview.hadBalance
-      ? `Le quedarían ${String(Math.max(0, availableDays(vacations) - preview.workingDays))}.`
+      ? `Le quedarían ${String(Math.max(0, dayChips(vacations).free - preview.workingDays))}.`
       : "No tiene días disponibles para estas fechas. Puede enviar la solicitud; quien la apruebe lo verá.",
   );
   if (preview.continuousNotice) lines.push(CONTINUOUS);

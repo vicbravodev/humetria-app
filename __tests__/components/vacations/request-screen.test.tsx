@@ -71,11 +71,18 @@ beforeEach(() => {
 });
 
 describe("Pedir días", () => {
+  it("counts as left only the free days, not the ones already waiting", async () => {
+    jest.mocked(fetchVacations).mockResolvedValue({ ...VACATIONS, waiting: 2 });
+    await renderRequest();
+
+    expect(await screen.findByText("Le quedan 10 días libres. Quien la apruebe verá su solicitud.")).toBeTruthy();
+  });
+
   it("opens on the month of today with the holidays marked and the past closed", async () => {
     await renderRequest();
 
     expect(await screen.findByText("Diciembre 2026")).toBeTruthy();
-    expect(screen.getByText("Le quedan 12 días. Quien la apruebe verá su solicitud.")).toBeTruthy();
+    expect(screen.getByText("Le quedan 12 días libres. Quien la apruebe verá su solicitud.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "viernes 25 de diciembre, festivo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "jueves 3 de diciembre" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Enviar solicitud" })).toBeDisabled();

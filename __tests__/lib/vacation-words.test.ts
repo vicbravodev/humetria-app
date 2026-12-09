@@ -56,6 +56,10 @@ describe("requestSubtitle", () => {
 describe("previewWords", () => {
   const preview: LeavePreview = { workingDays: 3, hadBalance: true, shortBy: 0, continuousNotice: false };
 
+  it("leaves out of what would be left the days already waiting for an answer, as Vacaciones counts them", () => {
+    expect(previewWords(preview, { start: "2026-12-28", end: "2026-12-30" }, { ...BASE, waiting: 3 }).body).toBe("Le quedarían 3.");
+  });
+
   it("says the working days, the holidays that do not count and what would be left", () => {
     expect(holidaysIn(BASE.holidays, "2026-12-22", "2026-12-26")).toEqual(["2026-12-25"]);
     expect(previewWords(preview, { start: "2026-12-22", end: "2026-12-26" }, BASE)).toEqual({
