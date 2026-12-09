@@ -1,5 +1,6 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { type ReactNode, useRef, useState } from "react";
+import { StatusBar } from "expo-status-bar";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -65,6 +66,13 @@ export function ScanStep({ markName, center, problem, onScanned, onRetry, onCanc
   const [torch, setTorch] = useState(false);
   // The camera reports the same code many times a second: the first reading is the one.
   const read = useRef(false);
+  // Over the dark picture the clock and the battery go light, whatever the phone's appearance.
+  useEffect(() => {
+    StatusBar.setStyle("light");
+    return () => {
+      StatusBar.setStyle("auto");
+    };
+  }, []);
 
   if (problem !== null) {
     return (

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { impactAsync, notificationAsync } from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 
 import MarkScreen from "../../../components/mark/mark-screen";
@@ -62,6 +63,7 @@ jest.mock("expo-local-authentication", () => ({
   supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
   isEnrolledAsync: jest.fn(() => Promise.resolve(true)),
 }));
+jest.mock("expo-status-bar", () => ({ StatusBar: { setStyle: jest.fn() } }));
 jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../../lib/live-day", () => ({ askLiveDay: jest.fn(() => Promise.resolve()) }));
 
@@ -202,6 +204,14 @@ describe("Marcar", () => {
     expect(screen.getByText("QR del centro")).toBeTruthy();
     expect(screen.getByText(/^Siguiente: salir a comer o marcar su salida\. ¿Algo está mal\?/)).toBeTruthy();
     expect(notificationAsync).toHaveBeenCalledWith("success");
+  });
+
+  it("turns the clock and the battery light over the camera", async () => {
+    await renderMark("start");
+    expect(await screen.findByText("Marcar entrada")).toBeTruthy();
+
+    expect(StatusBar.setStyle).toHaveBeenLastCalledWith("light");
+    await fireEvent.press(screen.getByRole("button", { name: "Cerrar" }));
   });
 
   it("closes the camera without marking, and turns the flashlight on to read in the dark", async () => {
