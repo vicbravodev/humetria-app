@@ -1,4 +1,5 @@
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { Platform, useWindowDimensions } from "react-native";
 
 export type IconName = Exclude<SymbolViewProps["name"], string>;
 
@@ -8,9 +9,15 @@ interface IconProps {
   size?: number;
 }
 
-/** SF Symbols on iOS and Material Symbols on Android: the platform's own icons. */
+/**
+ * SF Symbols on iOS and Material Symbols on Android: the platform's own icons. On Android the symbol is a letter of a font,
+ * which grows with the person's text size inside a box that did not: its box grows with it, or the glyph is cut at the top.
+ */
 export function Icon({ name, color, size = 20 }: IconProps) {
-  return <SymbolView name={name} tintColor={color} size={size} />;
+  const { fontScale } = useWindowDimensions();
+  if (Platform.OS !== "android" || fontScale === 1) return <SymbolView name={name} tintColor={color} size={size} />;
+  const box = Math.round(size * fontScale * 10) / 10;
+  return <SymbolView name={name} tintColor={color} size={size} style={{ width: box, height: box }} />;
 }
 
 export const ICONS = {
