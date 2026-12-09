@@ -1,9 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { type LayoutChangeEvent, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 
 import { warningFeel } from "../feel";
 import { DURATION, EASE_OUT, REDUCED_FADE, SPRINGS } from "../motion";
+import type { BrandedPalette } from "../brand";
 import { useTheme } from "../tokens";
 import { Icon, type IconName } from "./Icon";
 
@@ -38,11 +39,14 @@ export function Dialog({ title, body, buttons, icon, children }: DialogProps) {
   useEffect(() => {
     if (erases) warningFeel();
   }, [erases]);
+  const look = dialogLook(theme, android);
   return (
-    <Animated.View entering={FadeIn.duration(DURATION.change)} style={[StyleSheet.absoluteFill, styles.scrim, { backgroundColor: android ? "rgba(0,0,0,0.32)" : "rgba(0,0,0,0.28)" }]}>
+    <Modal transparent visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => { buttons.find((button) => button.primary !== true)?.onPress(); }}>
+    <Animated.View testID="dialog-scrim" entering={FadeIn.duration(DURATION.change)} style={[StyleSheet.absoluteFill, styles.scrim, { backgroundColor: look.scrim }]}>
       <Animated.View
+        testID="dialog-card"
         accessibilityViewIsModal
-        style={[android ? [styles.android, { backgroundColor: theme.fill }] : [styles.ios, { backgroundColor: theme.dark ? theme.card : "rgba(255,255,255,0.96)" }], appear]}
+        style={[android ? styles.android : styles.ios, { backgroundColor: look.card }, look.edge === null ? null : { borderWidth: StyleSheet.hairlineWidth, borderColor: look.edge }, appear]}
       >
         {android && icon !== undefined ? (
           <View style={styles.icon}>
@@ -52,10 +56,37 @@ export function Dialog({ title, body, buttons, icon, children }: DialogProps) {
         <Text accessibilityRole="header" style={[android ? styles.androidTitle : styles.iosTitle, { color: theme.ink }, android && icon !== undefined ? styles.center : null]}>{title}</Text>
         {body === undefined ? null : <Text style={[android ? styles.androidBody : styles.iosBody, { color: theme.ink2 }]}>{body}</Text>}
         {children}
-        <Buttons buttons={buttons} android={android} />
+        <Buttons buttons={buttons} android={android} look={look} />
       </Animated.View>
     </Animated.View>
+    </Modal>
   );
+}
+
+/** What the dialog is painted with: its card, the veil behind it and, in the dark on iPhone, the edge that lifts it. */
+export interface DialogLook {
+  card: string;
+  scrim: string;
+  edge: string | null;
+  /** iPhone's tonal capsule (Cancelar), which has to read on the card. */
+  secondary: string;
+  onPrimary: string;
+  onDanger: string;
+}
+
+/**
+ * The canvas «Diálogos»: an opaque card (without the system's blur, a translucent one let the screen behind read through the
+ * text) over a veil of 32 % in the light look; in the dark look the veil is deeper and iPhone's card is the raised gray with
+ * a hairline, so it never melts into the cards behind. Text on a filled button is its measured «on» color, at 4.5:1.
+ */
+export function dialogLook(theme: BrandedPalette, android: boolean): DialogLook {
+  const onDanger = theme.dark ? "#000000" : "#FFFFFF";
+  if (android) {
+    return { card: theme.fill, scrim: theme.dark ? "rgba(0,0,0,0.6)" : "rgba(0,0,0,0.32)", edge: null, secondary: theme.fill, onPrimary: theme.onAcc, onDanger };
+  }
+  return theme.dark
+    ? { card: "#2C2C2E", scrim: "rgba(0,0,0,0.5)", edge: "#48484A", secondary: "#3A3A3C", onPrimary: theme.onAcc, onDanger }
+    : { card: "#FFFFFF", scrim: "rgba(0,0,0,0.32)", edge: null, secondary: theme.fill, onPrimary: theme.onAcc, onDanger };
 }
 
 /** iPhone's capsule inner padding and Material's text-button padding, on each side of the label. */
@@ -80,7 +111,7 @@ export function mustStack(android: boolean, row: number, labels: readonly number
 }
 
 /** The dialog's buttons: side by side when they fit, else stacked with the step first and «Cancelar» last. */
-function Buttons({ buttons, android }: { buttons: readonly DialogButton[]; android: boolean }) {
+function Buttons({ buttons, android, look }: { buttons: readonly DialogButton[]; android: boolean; look: DialogLook }) {
   const theme = useTheme();
   const [row, setRow] = useState(0);
   const [labels, setLabels] = useState<readonly number[]>([]);
@@ -105,7 +136,8 @@ function Buttons({ buttons, android }: { buttons: readonly DialogButton[]; andro
         ))}
       </View>
       {shown.map((button) => {
-        const color = button.danger === true ? theme.danger : android ? theme.acc : button.primary === true ? "#FFFFFF" : theme.ink;
+        const filled = !android && button.primary === true;
+        const color = filled ? (button.danger === true ? look.onDanger : look.onPrimary) : button.danger === true ? theme.danger : android ? theme.acc : theme.ink;
         return (
           <Pressable
             key={button.label}
@@ -114,11 +146,11 @@ function Buttons({ buttons, android }: { buttons: readonly DialogButton[]; andro
             android_ripple={{ color: theme.line }}
             style={({ pressed }) => [
               android ? styles.androidButton : [styles.iosButton, stacked ? styles.iosButtonStacked : null],
-              !android ? { backgroundColor: button.primary === true ? (button.danger === true ? theme.danger : theme.acc) : theme.fill } : null,
+              !android ? { backgroundColor: button.primary === true ? (button.danger === true ? theme.danger : theme.acc) : look.secondary } : null,
               pressed && !android ? styles.pressed : null,
             ]}
           >
-            <Text numberOfLines={1} style={[android ? styles.androidLabel : styles.iosLabel, { color: !android && button.primary === true ? "#FFFFFF" : color }]}>
+            <Text numberOfLines={1} style={[android ? styles.androidLabel : styles.iosLabel, { color }]}>
               {button.label}
             </Text>
           </Pressable>

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { Platform, StyleSheet } from "react-native";
 
-import { Dialog } from "../../../lib/components/Dialog";
+import { brandPalette } from "../../../lib/brand";
+import { Dialog, dialogLook } from "../../../lib/components/Dialog";
 import { warningFeel } from "../../../lib/feel";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -74,5 +75,31 @@ describe("Dialog buttons that do not fit side by side", () => {
     for (const button of screen.getAllByRole("button")) {
       expect(within(button).getByText(/./).props.numberOfLines).toBe(1);
     }
+  });
+});
+
+describe("dialogLook (round 4: the screen behind no longer reads through)", () => {
+  const light = brandPalette("light", null, "ios");
+  const dark = brandPalette("dark", null, "ios");
+
+  it("paints iPhone's card opaque in the light look, over a veil of 32 %", () => {
+    expect(dialogLook(light, false)).toMatchObject({ card: "#FFFFFF", scrim: "rgba(0,0,0,0.32)" });
+  });
+
+  it("lifts iPhone's card in the dark look: a gray unlike the cards behind, a hairline and a deeper veil", () => {
+    const look = dialogLook(dark, false);
+    expect(look.card).not.toBe(dark.card);
+    expect(look.edge).not.toBeNull();
+    expect(look.secondary).not.toBe(look.card);
+    expect(look.scrim).toBe("rgba(0,0,0,0.5)");
+  });
+
+  it("writes a filled button in its measured color: the action's «on» color and dark text on the dark look's red", () => {
+    expect(dialogLook(dark, false)).toMatchObject({ onPrimary: dark.onAcc, onDanger: "#000000" });
+    expect(dialogLook(light, false)).toMatchObject({ onPrimary: light.onAcc, onDanger: "#FFFFFF" });
+  });
+
+  it("deepens Android's veil in the dark look so the card stands apart", () => {
+    expect(dialogLook(brandPalette("dark", null, "android"), true).scrim).toBe("rgba(0,0,0,0.6)");
   });
 });

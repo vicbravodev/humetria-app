@@ -1,6 +1,6 @@
 import { Button as SwiftButton, Host, Menu } from "@expo/ui/swift-ui";
 import { useEffect, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { chooseLook, type Look, LOOK_NAMES, savedLook } from "../../lib/appearance";
 import { Dialog } from "../../lib/components/Dialog";
@@ -97,7 +97,7 @@ export function AppearanceRow({ first = false }: { first?: boolean }) {
           setAsking(true);
         }}
       />
-      <Modal transparent visible={asking} animationType="none" onRequestClose={() => { setAsking(false); }} statusBarTranslucent navigationBarTranslucent>
+      {asking ? (
         <Dialog
           title="Apariencia"
           buttons={[
@@ -114,7 +114,7 @@ export function AppearanceRow({ first = false }: { first?: boolean }) {
         >
           <Choices value={picked} onChange={setPicked} />
         </Dialog>
-      </Modal>
+      ) : null}
     </>
   );
 }
