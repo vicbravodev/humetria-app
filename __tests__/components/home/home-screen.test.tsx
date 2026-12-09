@@ -255,6 +255,15 @@ describe("Hoy", () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "start" } });
   });
 
+  it("says «terminada», not «completa», when the day ended short of its hours", async () => {
+    const out = { type: "end", time: "09:05", at: "2026-12-07T15:05:00Z" };
+    mockedFetch.mockResolvedValue(home(day([start, out], ["start"])));
+    await renderHome();
+
+    expect(await screen.findByText("Jornada terminada · salió a las 9:05")).toBeTruthy();
+    expect(screen.queryByText(/Jornada completa/)).toBeNull();
+  });
+
   it("leaves vacations out of Hoy: they live in Semana", async () => {
     mockedFetch.mockResolvedValue(home(day([start], ["end"]), [{ key: "vacations", label: "Mis vacaciones", description: "Tiene 12 días disponibles", pending: 0, externalUrl: null }]));
     await renderHome();
