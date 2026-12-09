@@ -73,7 +73,11 @@ function Topics({ session, notices, closed = false }: { session: WorkerSession; 
           ))}
         </ListGroup>
       )}
-      <Text style={[styles.footer, { color: theme.ink2 }]}>El correo siempre avisa. Los de abajo su empresa los manda siempre.</Text>
+      {notices.topics.length === 0 ? null : (
+        <Text style={[styles.footer, { color: theme.ink2 }]}>
+          {locked.length === 0 ? "El correo siempre avisa." : "El correo siempre avisa. Los de «Le llegan siempre» su empresa los manda también por WhatsApp."}
+        </Text>
+      )}
     </>
   );
 }

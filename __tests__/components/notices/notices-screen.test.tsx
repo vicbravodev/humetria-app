@@ -67,7 +67,7 @@ describe("Mis avisos", () => {
     expect(screen.getByText("Documentos")).toBeTruthy();
     expect(screen.getByText("Piden acuse con plazo legal.")).toBeTruthy();
     expect(screen.queryByRole("switch", { name: "Documentos" })).toBeNull();
-    expect(screen.getByText("El correo siempre avisa. Los de abajo su empresa los manda siempre.")).toBeTruthy();
+    expect(screen.getByText("El correo siempre avisa. Los de «Le llegan siempre» su empresa los manda también por WhatsApp.")).toBeTruthy();
   });
 
   it("saves each change when the switch is touched", async () => {
@@ -100,5 +100,14 @@ describe("Mis avisos", () => {
     // What could be chosen shows, closed, so the person knows what registering the mobile gives.
     expect(screen.getByRole("switch", { name: "Asistencia" })).toBeDisabled();
     expect(screen.getByText("Documentos")).toBeTruthy();
+  });
+
+  it("points at no list below when there is none (the server sends no topics without a mobile)", async () => {
+    jest.mocked(fetchNotices).mockResolvedValue({ mobileEnding: null, topics: [] });
+    await renderNotices();
+
+    expect(await screen.findByText(/Para elegir avisos por WhatsApp/)).toBeTruthy();
+    expect(screen.queryByText(/Le llegan siempre/)).toBeNull();
+    expect(screen.queryByText(/abajo/)).toBeNull();
   });
 });
