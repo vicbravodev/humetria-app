@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { useHome } from "../../hooks/use-home";
 import { AppearanceRow } from "./appearance-row";
@@ -10,16 +11,18 @@ import { useSession } from "../../hooks/use-session";
 import { removePhone, signOut } from "../../lib/account";
 import { APP_VERSION } from "../../lib/api";
 import { forgetDevice } from "../../lib/auth";
-import { Logo } from "../entry/brand";
-import { LogoChip } from "../home/logo-chip";
+import { useBiometricName } from "../../hooks/use-biometric-name";
+import { useKeyPlace } from "../../hooks/use-key-place";
+import { Dialog } from "../../lib/components/Dialog";
+import { biometricKind } from "../../lib/evidence-words";
+import { BadgeCard } from "./badge-card";
 import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Tile } from "../../lib/components/Tile";
 import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
-import { initials } from "../../lib/initials";
-import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
+import { MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
 
 interface ActionProps {
   title: string;
@@ -39,14 +42,26 @@ function Action({ title, subtitle, icon, danger = false, first = false, onPress 
       onPress={onPress}
       style={[styles.action, first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}
     >
-      <View style={[styles.tile, { backgroundColor: danger ? theme.dangerBackground : theme.accent }]}>
-        <Icon name={icon} color={danger ? theme.danger : theme.primary} size={18} />
+      <View style={[styles.tile, { backgroundColor: danger ? theme.dangerBg : theme.soft }]}>
+        <Icon name={icon} color={danger ? theme.danger : theme.onSoft} size={18} />
       </View>
       <View style={styles.actionBody}>
-        <Text style={[styles.actionText, { color: danger ? theme.danger : theme.foreground }]}>{title}</Text>
-        {subtitle !== undefined ? <Text style={[styles.actionSub, { color: theme.mutedForeground }]}>{subtitle}</Text> : null}
+        <Text style={[styles.actionText, { color: danger ? theme.danger : theme.ink }]}>{title}</Text>
+        {subtitle !== undefined ? <Text style={[styles.actionSub, { color: theme.ink2 }]}>{subtitle}</Text> : null}
       </View>
     </Pressable>
+  );
+}
+
+type Asking = "leave" | "remove" | null;
+
+/** Humetría's h, small, over the version: the app's maker at the end of the page. */
+function Mark({ color }: { color: string }) {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 64 64">
+      <Path d="M14 6v52M14 38c0-18 36-18 36 0v20" fill="none" stroke={color} strokeWidth={9} strokeLinecap="round" />
+      <Circle cx={32} cy={50} r={6} fill={color} />
+    </Svg>
   );
 }
 
@@ -56,17 +71,23 @@ export default function AccountScreen() {
   const setSession = useSession((state) => state.setSession);
   const clearSession = useSession((state) => state.clearSession);
   const { data, error, refetch } = useHome(session);
+  const keyPlace = useKeyPlace();
+  const opens = useBiometricName();
   const [failure, setFailure] = useState<unknown>(null);
+  const [asking, setAsking] = useState<Asking>(null);
 
   if (data === undefined || session === null) return <LoadState error={error} onRetry={() => void refetch()} />;
   const current = session;
+  const android = Platform.OS === "android";
 
   async function leave() {
+    setAsking(null);
     await signOut(current);
     await clearSession();
   }
 
   async function remove() {
+    setAsking(null);
     setFailure(null);
     try {
       await removePhone(current, setSession);
@@ -78,81 +99,84 @@ export default function AccountScreen() {
     await clearSession();
   }
 
-  function confirmRemove() {
-    Alert.alert(
-      "¿Quitar este teléfono?",
-      "Ya no podrá marcar ni firmar con él. Para volver a usarlo necesitará una invitación nueva de Recursos Humanos.",
-      [
-        { text: "Cancelar", style: "cancel" },
-        { text: "Quitar", style: "destructive", onPress: () => void remove() },
-      ],
-    );
-  }
+  const back = android ? "su huella o su PIN" : biometricKind(opens) === "code" ? "el código de su teléfono" : `solo ${opens}`;
 
   return (
-    <Screen title="Cuenta" top={<LogoChip company={data.company} outlined />}>
-      <ListGroup>
-        <ListRow
-          first
-          title={data.person.fullName}
-          subtitle={data.day?.center == null ? data.company.name : `${data.company.name} · ${data.day.center}`}
-          leading={
-            <View style={[styles.avatar, { backgroundColor: theme.accent }]}>
-              <Text style={[styles.initials, { color: theme.primary }]}>{initials(data.person.fullName)}</Text>
-            </View>
-          }
+    <View style={styles.page}>
+      <Screen title="Cuenta" titleHidden>
+        <BadgeCard company={data.company} fullName={data.person.fullName} place={data.day?.center ?? data.company.name} keyPlace={keyPlace} />
+        <ListGroup title="Avisos">
+          <ArrivalSwitch session={current} />
+          <LiveDaySwitch />
+        </ListGroup>
+        <ListGroup>
+          <ListRow
+            first
+            title="Mis avisos"
+            subtitle="También por WhatsApp"
+            leading={<Tile icon={ICONS.bell} />}
+            trailing={<Icon name={ICONS.chevron} color={theme.ink3} size={16} />}
+            onPress={() => {
+              router.push("/notices");
+            }}
+          />
+          <ListRow
+            title="Mis firmas"
+            subtitle="Actas, marcas y correcciones"
+            leading={<Tile icon={ICONS.signature} />}
+            trailing={<Icon name={ICONS.chevron} color={theme.ink3} size={16} />}
+            onPress={() => {
+              router.push("/signatures");
+            }}
+          />
+          <AppearanceRow />
+        </ListGroup>
+        <ListGroup title="Este teléfono">
+          <Action first title="Salir" subtitle="Su llave se queda en este teléfono" icon={ICONS.exit} onPress={() => { setAsking("leave"); }} />
+          <Action title="Quitar este teléfono" subtitle="Necesitará otra invitación" icon={ICONS.key} danger onPress={() => { setAsking("remove"); }} />
+        </ListGroup>
+        {failure !== null ? <Text accessibilityRole="alert" style={[styles.failure, { color: theme.danger }]}>{errorMessage(failure)}</Text> : null}
+        <View style={styles.brand}>
+          <Mark color={theme.ink2} />
+          <Text style={[styles.version, { color: theme.ink2 }]}>
+            {`Versión ${APP_VERSION}${android ? " para Android" : " para iPhone"}`}
+          </Text>
+        </View>
+      </Screen>
+      {asking === "leave" ? (
+        <Dialog
+          title="¿Salir de Humetría?"
+          body={`Su llave se queda en este teléfono: para volver a entrar, ${back}.`}
+          icon={ICONS.exit}
+          buttons={[
+            { label: "Cancelar", onPress: () => { setAsking(null); } },
+            { label: "Salir", primary: true, onPress: () => void leave() },
+          ]}
         />
-      </ListGroup>
-      <ListGroup title="Avisos">
-        <ArrivalSwitch session={current} />
-        <LiveDaySwitch />
-      </ListGroup>
-      <ListGroup>
-        <ListRow
-          first
-          title="Mis avisos"
-          subtitle="También por WhatsApp"
-          leading={<Tile icon={ICONS.bell} />}
-          trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
-          onPress={() => {
-            router.push("/notices");
-          }}
+      ) : null}
+      {asking === "remove" ? (
+        <Dialog
+          title="¿Quitar este teléfono?"
+          body="Se borra su llave de este teléfono y no podrá entrar ni marcar aquí. Para volver, Recursos Humanos le dará otra invitación."
+          icon={ICONS.key}
+          buttons={[
+            { label: "Cancelar", onPress: () => { setAsking(null); } },
+            { label: "Quitar", primary: true, danger: true, onPress: () => void remove() },
+          ]}
         />
-        <ListRow
-          title="Mis firmas"
-          subtitle="Actas, marcas y correcciones"
-          leading={<Tile icon={ICONS.signature} />}
-          trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
-          onPress={() => {
-            router.push("/signatures");
-          }}
-        />
-        <AppearanceRow />
-      </ListGroup>
-      <ListGroup title="Este teléfono">
-        <Action first title="Salir" subtitle="Su llave sigue en este teléfono" icon={ICONS.exit} onPress={() => void leave()} />
-        <Action title="Quitar este teléfono" subtitle="Necesitará otra invitación" icon={ICONS.key} danger onPress={confirmRemove} />
-      </ListGroup>
-      {failure !== null ? <Text style={[styles.failure, { color: theme.danger }]}>{errorMessage(failure)}</Text> : null}
-      <View style={styles.brand}>
-        <Logo width={84} />
-        <Text style={[styles.version, { color: theme.mutedForeground }]}>
-          {`Versión ${APP_VERSION}${Platform.OS === "ios" ? " para iPhone" : " para Android"}`}
-        </Text>
-      </View>
-    </Screen>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
-  initials: { fontSize: 17, fontFamily: fonts.semibold },
+  page: { flex: 1 },
   action: { minHeight: MIN_TOUCH_TARGET + 8, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
   tile: { width: 34, height: 34, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   actionBody: { flex: 1, gap: 2 },
-  actionText: { fontSize: 17, fontFamily: fonts.regular },
-  actionSub: { fontSize: 14, fontFamily: fonts.regular },
-  brand: { alignItems: "center", gap: 4, opacity: 0.8 },
-  version: { fontSize: 13, fontFamily: fonts.regular },
-  failure: { fontSize: 15, fontFamily: fonts.regular },
+  actionText: { fontSize: 17, lineHeight: 22 },
+  actionSub: { fontSize: 14, lineHeight: 19 },
+  brand: { alignItems: "center", gap: 4, marginTop: 4 },
+  version: { fontSize: 13, lineHeight: 18 },
+  failure: { fontSize: 15, lineHeight: 20 },
 });

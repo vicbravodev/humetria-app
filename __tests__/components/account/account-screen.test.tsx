@@ -8,7 +8,7 @@ import { useSession } from "../../../hooks/use-session";
 import { removePhone, signOut } from "../../../lib/account";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { chooseLook } from "../../../lib/appearance";
-import { forgetDevice } from "../../../lib/auth";
+import { forgetDevice, readDevice } from "../../../lib/auth";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -71,6 +71,7 @@ beforeEach(() => {
   jest.mocked(signOut).mockResolvedValue(undefined);
   jest.mocked(removePhone).mockResolvedValue(undefined);
   jest.mocked(forgetDevice).mockResolvedValue(undefined);
+  jest.mocked(readDevice).mockResolvedValue({ slug: "acme", deviceKeyId: "k-1", publicKey: "pk", privateKey: "", hardware: true });
   useSession.setState({ session });
 });
 
@@ -100,14 +101,23 @@ describe("Cuenta", () => {
     expect(await screen.findByRole("button", { name: "Apariencia: Oscura" })).toBeTruthy();
   });
 
-  it("shows who is signed in and at which company", async () => {
+  it("opens on the person's badge: the company, the initials, the name and where the key lives", async () => {
     await renderAccount();
 
     expect(await screen.findByText("María López")).toBeTruthy();
-    // Above the title, as every tab, and under the person's name.
+    expect(screen.getByLabelText("Su gafete")).toBeTruthy();
+    // On the band, and as the place where the day names no center.
     expect(screen.getAllByText("Constructora Acme")).toHaveLength(2);
     expect(screen.getByText("ML")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Cuenta" })).toBeNull();
+    expect(await screen.findByText("Llave en el chip seguro de este teléfono")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Cuenta" })).toBeTruthy();
+  });
+
+  it("says when the key is kept in the phone's storage instead", async () => {
+    jest.mocked(readDevice).mockResolvedValue({ slug: "acme", deviceKeyId: "k-1", publicKey: "pk", privateKey: "x" });
+    await renderAccount();
+
+    expect(await screen.findByText("Llave guardada en este teléfono")).toBeTruthy();
   });
 
   it("names the person's center beside the company", async () => {
@@ -120,7 +130,7 @@ describe("Cuenta", () => {
     });
     await renderAccount();
 
-    expect(await screen.findByText("Constructora Acme · Obra Norte")).toBeTruthy();
+    expect(await screen.findByText("Obra Norte")).toBeTruthy();
   });
 
   it("says what removing the phone costs, and which version this is", async () => {
@@ -136,10 +146,25 @@ describe("Cuenta", () => {
     expect(await screen.findByRole("switch", { name: "Recordarme marcar al llegar", checked: false })).toBeTruthy();
   });
 
+  it("asks before signing out, and stays if the person cancels", async () => {
+    await renderAccount();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Salir" }));
+    expect(screen.getByRole("header", { name: "¿Salir de Humetría?" })).toBeTruthy();
+    expect(screen.getByText(/^Su llave se queda en este teléfono: para volver a entrar, /)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(signOut).not.toHaveBeenCalled();
+    expect(screen.queryByRole("header", { name: "¿Salir de Humetría?" })).toBeNull();
+  });
+
   it("signs out keeping the phone's key", async () => {
     await renderAccount();
 
     await fireEvent.press(await screen.findByRole("button", { name: "Salir" }));
+    const [, confirm] = screen.getAllByRole("button", { name: "Salir" });
+    if (confirm === undefined) throw new Error("No confirmation");
+    await fireEvent.press(confirm);
 
     await waitFor(() => {
       expect(useSession.getState().session).toBeNull();
@@ -152,12 +177,9 @@ describe("Cuenta", () => {
     await renderAccount();
 
     await fireEvent.press(await screen.findByRole("button", { name: "Quitar este teléfono" }));
-    expect(alert).toHaveBeenCalledWith(
-      "¿Quitar este teléfono?",
-      "Ya no podrá marcar ni firmar con él. Para volver a usarlo necesitará una invitación nueva de Recursos Humanos.",
-      expect.any(Array),
-    );
-    pressAlertButton("Cancelar");
+    expect(screen.getByRole("header", { name: "¿Quitar este teléfono?" })).toBeTruthy();
+    expect(screen.getByText("Se borra su llave de este teléfono y no podrá entrar ni marcar aquí. Para volver, Recursos Humanos le dará otra invitación.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
 
     expect(removePhone).not.toHaveBeenCalled();
     expect(useSession.getState().session).toEqual(session);
@@ -167,7 +189,7 @@ describe("Cuenta", () => {
     await renderAccount();
 
     await fireEvent.press(await screen.findByRole("button", { name: "Quitar este teléfono" }));
-    pressAlertButton("Quitar");
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar" }));
 
     await waitFor(() => {
       expect(useSession.getState().session).toBeNull();
@@ -181,7 +203,7 @@ describe("Cuenta", () => {
     await renderAccount();
 
     await fireEvent.press(await screen.findByRole("button", { name: "Quitar este teléfono" }));
-    pressAlertButton("Quitar");
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar" }));
 
     expect(await screen.findByText("Revise su conexión e intente de nuevo.")).toBeTruthy();
     expect(forgetDevice).not.toHaveBeenCalled();
