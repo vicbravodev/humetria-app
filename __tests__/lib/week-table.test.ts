@@ -72,7 +72,15 @@ describe("weekRows: the week as a time card, one row a day, each mark in its col
 
   it("counts today's open stretch up to now, and leaves its exit blank", () => {
     const week = { ...WEEK, days: [day("2026-12-07", [mark("start", "09:00")])] };
-    expect(weekRows(week, MONDAY_AFTER)[0]).toMatchObject({ cells: ["9:00", "", "", ""], total: "1:00", tone: "today" });
+    expect(weekRows(week, MONDAY_AFTER)[0]).toMatchObject({ cells: ["9:00", "", "", ""], total: "1:00", tone: "today", more: null });
+  });
+
+  it("keeps a second entry of the day: the exit cell waits for the last exit and the marks in between are said under the row", () => {
+    const back = { ...WEEK, days: [day("2026-12-07", [mark("start", "09:00"), mark("end", "12:00"), mark("start", "14:06")])] };
+    const closed = { ...WEEK, days: [day("2026-12-03", [mark("start", "09:00"), mark("end", "12:00"), mark("start", "14:06"), mark("end", "18:00")])] };
+
+    expect(weekRows(back, MONDAY_AFTER)[0]).toMatchObject({ cells: ["9:00", "", "", ""], more: "Salió 12:00 · volvió 14:06" });
+    expect(weekRows(closed, MONDAY_AFTER)[0]).toMatchObject({ cells: ["9:00", "—", "—", "18:00"], more: "Salió 12:00 · volvió 14:06" });
   });
 });
 

@@ -24,6 +24,8 @@ export interface WorkRow {
   extra: number;
   /** A correction of this day waits for RH. */
   asked: boolean;
+  /** The marks the four columns leave out (a second entry), in words: «Salió 12:00 · volvió 14:06». */
+  more: string | null;
 }
 
 export interface RestRow {
@@ -49,15 +51,33 @@ function parts(date: string): { year: number; month: number; day: number } {
   return { year, month, day };
 }
 
-function cellsOf(day: WeekDay, today: boolean): WorkRow["cells"] {
+type Mark = WeekDay["marks"][number];
+
+/** The marks in the four columns: the first entry, lunch and return, and the exit only when it is the day's last mark. */
+function shownMarks(day: WeekDay): [Mark | undefined, Mark | undefined, Mark | undefined, Mark | undefined] {
   const first = (type: string) => day.marks.find((mark) => mark.type === type);
-  const exit = day.marks.findLast((mark) => mark.type === "end");
+  const last = day.marks.at(-1);
+  return [first("start"), first("break_start"), first("break_end"), last?.type === "end" ? last : undefined];
+}
+
+function cellsOf(day: WeekDay, today: boolean): WorkRow["cells"] {
+  const [start, lunch, back, exit] = shownMarks(day);
   const ended = exit !== undefined;
   // While today goes on, what has not happened is blank, not «—».
   const none = today && !ended ? "" : "—";
-  const at = (found: WeekDay["marks"][number] | undefined) => (found === undefined ? none : clockLabel(found.time));
+  const at = (found: Mark | undefined) => (found === undefined ? none : clockLabel(found.time));
   const exitCell = exit !== undefined ? clockLabel(exit.time) : day.missingEnd ? "falta" : today ? "" : "—";
-  return [at(first("start")), at(first("break_start")), at(first("break_end")), exitCell];
+  return [at(start), at(lunch), at(back), exitCell];
+}
+
+const MORE: Record<Mark["type"], string> = { start: "volvió", break_start: "salió a comer", break_end: "regresó", end: "salió" };
+
+function moreOf(day: WeekDay): string | null {
+  const shown = new Set(shownMarks(day));
+  const rest = day.marks.filter((mark) => !shown.has(mark)).map((mark) => `${MORE[mark.type]} ${clockLabel(mark.time)}`);
+  if (rest.length === 0) return null;
+  const line = rest.join(" · ");
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)}`;
 }
 
 function workRow(day: WeekDay, now: DayClock, asked: boolean): WorkRow {
@@ -77,6 +97,7 @@ function workRow(day: WeekDay, now: DayClock, asked: boolean): WorkRow {
     missing: tone === "miss" || tone === "open",
     extra: dayExtra(day),
     asked,
+    more: moreOf(day),
   };
 }
 

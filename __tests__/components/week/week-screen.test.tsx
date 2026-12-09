@@ -142,6 +142,23 @@ describe("Mi semana", () => {
     expect(screen.getAllByText("1:05")).toHaveLength(2);
   });
 
+  it("keeps today's second entry: the exit waits and the marks between are said under the row", async () => {
+    jest.useFakeTimers({ now: new Date("2026-12-08T21:12:00Z"), advanceTimers: true });
+    jest.mocked(fetchWeek).mockResolvedValue({
+      ...WEEK,
+      week: { start: "2026-12-07", end: "2026-12-13" },
+      status: "open",
+      days: [day("2026-12-08", [mark("a", "start", "09:00"), mark("b", "end", "12:00"), mark("c", "start", "14:06")], 180)],
+      summary: { ordinaryMinutes: 180, overtimeMinutes: 0 },
+      mayConfirm: false,
+      mayDispute: false,
+    });
+    await renderWeek();
+
+    expect(await screen.findByText("Salió 12:00 · volvió 14:06")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^mar 8, entrada 9:00, salió 12:00 · volvió 14:06, total/ })).toBeTruthy();
+  });
+
   it("opens vacations from the week, with the days left", async () => {
     await renderWeek();
 

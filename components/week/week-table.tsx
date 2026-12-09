@@ -24,7 +24,8 @@ function rowLabel(row: WorkRow): string {
     return [`${name} ${cell}`];
   });
   const extra = row.extra > 0 ? `, ${durationLabel(row.extra)} extra` : "";
-  return `${row.label}, ${marks.join(", ")}, total ${row.total}${extra}${row.asked ? ", corrección pedida" : ""}`;
+  const more = row.more === null ? "" : `, ${row.more.toLowerCase()}`;
+  return `${row.label}, ${marks.join(", ")}${more}, total ${row.total}${extra}${row.asked ? ", corrección pedida" : ""}`;
 }
 
 /** The extra, apart from the day: striped in the company's color, its time on a little card. */
@@ -96,6 +97,7 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
         </View>
         {row.extra > 0 ? <Extra minutes={row.extra} /> : null}
       </View>
+      {row.more === null ? null : <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.more, { color: theme.ink2 }]}>{row.more}</Text>}
       {row.asked ? <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.asked, { color: theme.acc }]}>Corrección pedida</Text> : null}
     </Pressable>
   );
@@ -108,7 +110,7 @@ export function WeekTable({ week, rows }: { week: Week; rows: readonly WeekRow[]
     <View style={[styles.card, { backgroundColor: theme.card, borderRadius: radius.group }]}>
       <View style={[styles.grid, styles.head]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <View style={{ width: DAY_WIDTH }} />
-        {HEADS.map((head) => <Text key={head} style={[styles.cell, styles.headText, { color: theme.ink2 }]}>{head}</Text>)}
+        {HEADS.map((head) => <Text key={head} maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.cell, styles.headText, { color: theme.ink2 }]}>{head}</Text>)}
         <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.headText, styles.totalHead, { color: theme.ink2 }]}>Total</Text>
       </View>
       {rows.map((row, index) => <Row key={row.date} row={row} start={week.week.start} last={index === rows.length - 1} index={index} />)}
@@ -138,6 +140,7 @@ const styles = StyleSheet.create({
   missing: { position: "absolute", top: -1, bottom: -1, right: 0, borderRadius: 4, borderWidth: 1.5, borderStyle: "dashed" },
   extra: { height: 20, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   extraText: { paddingHorizontal: 4, borderRadius: 6, overflow: "hidden", fontFamily: fonts.extrabold, fontSize: 12, lineHeight: 14 },
+  more: { marginTop: 4, paddingLeft: DAY_WIDTH + 4, fontSize: 12, lineHeight: 16 },
   asked: { marginTop: 4, paddingLeft: DAY_WIDTH + 4, fontSize: 12, lineHeight: 16, fontWeight: "600" },
   rest: { flexDirection: "row", alignItems: "center", minHeight: 40, paddingHorizontal: 14, gap: 4 },
   restDay: { fontWeight: "500" },
