@@ -75,16 +75,19 @@ describe("Su contrato", () => {
     await renderContract();
 
     expect(await screen.findByText("Contrato individual de trabajo")).toBeTruthy();
-    expect(screen.getByText("Cláusula primera. La empresa contrata a Ximena.")).toBeTruthy();
-    expect(screen.getByText("Este acuse no sustituye su firma en papel.")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Cláusula primera" })).toBeTruthy();
+    expect(screen.getByText("La empresa contrata a Ximena.")).toBeTruthy();
+    expect(screen.getByText("Firma que lo recibió. Este acuse no sustituye su firma en papel.")).toBeTruthy();
+    expect(screen.getByText("Con trazo o solo con su llave, como el acuerdo.")).toBeTruthy();
     expect(readSign).toHaveBeenCalledWith(SESSION, SIGN, expect.any(Function));
   });
 
   it("signs the receipt with a stroke and shows the acta", async () => {
     await renderContract();
     await fireEvent.press(await screen.findByRole("button", { name: "Firmar que lo recibí" }));
+    expect(screen.getByRole("header", { name: "Trace su firma" })).toBeTruthy();
     await fireEvent.press(screen.getByText("Trazar"));
-    await fireEvent.press(screen.getByRole("button", { name: "Firmar" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
 
     expect(signDocument).toHaveBeenCalledWith(SESSION, SIGN, expect.objectContaining({ w: 1000, h: 400 }));
     expect(await screen.findByText("Contrato firmado")).toBeTruthy();
