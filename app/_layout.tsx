@@ -8,6 +8,7 @@ import { keepPortrait } from "../hooks/use-turnable";
 import { useSession } from "../hooks/use-session";
 import { restoreBrand } from "../hooks/use-brand";
 import { restoreLook } from "../lib/appearance";
+import { forgetPreviousInstall } from "../lib/fresh-install";
 import { defineArrivalReminder } from "../lib/arrival";
 import { navigationTheme } from "../lib/navigation-theme";
 import { defineOfflineDelivery } from "../lib/offline/background";
@@ -27,7 +28,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     // The person's appearance and the company's look before the first screen, so neither flashes in another.
-    void Promise.all([loadFromStorage(), restoreLook(), restoreBrand()]).then(() => {
+    void Promise.all([forgetPreviousInstall().then(loadFromStorage), restoreLook(), restoreBrand()]).then(() => {
       setHydrated(true);
     });
   }, [loadFromStorage]);

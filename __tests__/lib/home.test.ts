@@ -1,4 +1,4 @@
-import { apiFetch } from "../../lib/api";
+import { ApiError, apiFetch } from "../../lib/api";
 import { fetchHome } from "../../lib/home";
 
 jest.mock("../../lib/api", () => ({ ...jest.requireActual<typeof import("../../lib/api")>("../../lib/api"), apiFetch: jest.fn() }));
@@ -24,6 +24,13 @@ beforeEach(() => {
 });
 
 describe("fetchHome", () => {
+  it("ends the session when the server no longer knows the session's company", async () => {
+    jest.mocked(apiFetch).mockRejectedValue(new ApiError("not_found", 404));
+
+    await expect(fetchHome("idhyal-prueba", "s-1")).rejects.toMatchObject({ code: "company_gone", status: 401 });
+  });
+
+
   it("reads the company's look: its initials, both logos and its colors", async () => {
     jest.mocked(apiFetch).mockResolvedValue(home({ slug: "alba", name: "Alba del Bajío", initials: "AB", logo: LOGO, logoDark: null, colors: COLORS }));
 
