@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MIN_TOUCH_TARGET, spacing, useTheme } from "../tokens";
+import { Icon, ICONS } from "./Icon";
 
 interface SheetAction {
   label: string;
@@ -20,14 +21,44 @@ interface SheetProps {
   children: ReactNode;
 }
 
-/** A form over the tabs: the system's sheet on iOS, a full page on Android, with «Cancelar» on top. */
+/** Material's top app bar for a full-screen form: close on the left, the title after it, the step as a text button. */
+function AndroidBar({ title, onClose, action }: Omit<SheetProps, "children">) {
+  const theme = useTheme();
+  return (
+    <View style={styles.androidBar}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cancelar" hitSlop={4} android_ripple={{ color: theme.line, borderless: true, radius: 24 }} style={styles.androidClose} onPress={onClose}>
+        <Icon name={ICONS.close} color={theme.ink} size={24} />
+      </Pressable>
+      <Text accessibilityRole="header" numberOfLines={1} style={[styles.androidTitle, { color: theme.ink }]}>
+        {title}
+      </Text>
+      {action === undefined ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={action.accessibilityLabel ?? action.label}
+          accessibilityState={{ disabled: action.disabled }}
+          disabled={action.disabled}
+          android_ripple={{ color: theme.line }}
+          style={styles.androidAction}
+          onPress={action.onPress}
+        >
+          <Text style={[styles.androidActionText, { color: action.disabled ? theme.ink3 : theme.acc }]}>{action.label}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** A form over the tabs: the system's sheet on iOS with «Cancelar» on top, a full page with Material's bar on Android. */
 export function Sheet({ title, onClose, action, children }: SheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const android = Platform.OS === "android";
+  const bar = { title, onClose, ...(action === undefined ? {} : { action }) };
 
   return (
     <View style={[styles.sheet, { backgroundColor: android ? theme.page : theme.card, paddingTop: android ? insets.top : 0 }]}>
+      {android ? <AndroidBar {...bar} /> : (
       <View style={styles.bar}>
         <Pressable accessibilityRole="button" hitSlop={8} style={styles.cancel} onPress={onClose}>
           <Text style={[styles.cancelText, { color: theme.acc }]}>Cancelar</Text>
@@ -51,6 +82,7 @@ export function Sheet({ title, onClose, action, children }: SheetProps) {
           </Pressable>
         )}
       </View>
+      )}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}>
         {children}
       </ScrollView>
@@ -66,5 +98,10 @@ const styles = StyleSheet.create({
   action: { alignItems: "flex-end" },
   actionText: { fontSize: 17, fontWeight: "600" },
   title: { flex: 1, textAlign: "center", fontSize: 17, fontWeight: "600" },
+  androidBar: { flexDirection: "row", alignItems: "center", minHeight: 64, paddingHorizontal: 4, gap: 4 },
+  androidClose: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  androidTitle: { flex: 1, fontSize: 22, fontWeight: "400", paddingHorizontal: 8 },
+  androidAction: { minHeight: 40, paddingHorizontal: 12, borderRadius: 20, justifyContent: "center", marginRight: 8, overflow: "hidden" },
+  androidActionText: { fontSize: 14, fontWeight: "500", letterSpacing: 0.1 },
   content: { paddingHorizontal: Platform.OS === "android" ? spacing.md : 20, paddingTop: spacing.sm, gap: 18 },
 });

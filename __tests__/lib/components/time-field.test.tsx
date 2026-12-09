@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { Platform } from "react-native";
 
-import { TimeField } from "../../../lib/components/TimeField";
+import { TimeField, TimeWheel } from "../../../lib/components/TimeField";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -48,24 +48,34 @@ afterEach(() => {
 });
 
 describe("TimeField", () => {
-  it("on iOS shows the hour in the native compact picker and reports the change", async () => {
+  it("on iOS shows the hour on a chip and hands the wheel to its row", async () => {
     Platform.OS = "ios";
-    const onChange = jest.fn();
-    await render(<TimeField label="Entrada" value="09:14" usual="09:00" onChange={onChange} />);
+    const onSelect = jest.fn();
+    await render(<TimeField label="Entrada" value="09:14" usual="09:00" onChange={jest.fn()} onSelect={onSelect} />);
 
     expect(screen.getByText("Entrada")).toBeTruthy();
     expect(screen.getByText("9:14")).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText("ios-picker"));
-    expect(onChange).toHaveBeenCalledWith("07:30");
+    expect(screen.queryByLabelText("ios-picker")).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Entrada, 9:14. Cambiar la hora" }));
+    expect(onSelect).toHaveBeenCalled();
   });
 
-  it("on iOS a blank hour asks to be chosen first and starts at its usual hour", async () => {
+  it("on iOS says which row the wheel is turning", async () => {
+    Platform.OS = "ios";
+    await render(<TimeField label="Salida" value="18:00" usual="18:00" selected onChange={jest.fn()} onSelect={jest.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Salida, 18:00. Cambiar la hora" })).toBeSelected();
+  });
+
+  it("the wheel turns the hour in 24 hours, as the time clock", async () => {
     Platform.OS = "ios";
     const onChange = jest.fn();
-    await render(<TimeField label="Salida" value="" usual="18:00" onChange={onChange} />);
+    await render(<TimeWheel label="Entrada" value="09:14" usual="09:00" onChange={onChange} />);
 
-    await fireEvent.press(screen.getByRole("button", { name: "Elegir la hora de Salida" }));
-    expect(onChange).toHaveBeenCalledWith("18:00");
+    expect(screen.getByText("9:14")).toBeTruthy();
+    expect(screen.getByText("Reloj de 24 horas, como el checador.")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("ios-picker"));
+    expect(onChange).toHaveBeenCalledWith("07:30");
   });
 
   it("on Android opens the Material clock dialog from the row and keeps what was chosen", async () => {

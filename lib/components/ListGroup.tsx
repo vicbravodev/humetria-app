@@ -35,9 +35,11 @@ interface ListRowProps {
   accessibilityLabel?: string;
   onPress?: () => void;
   first?: boolean;
+  /** The row that is chosen right now (the hour the wheel turns). */
+  selected?: boolean;
 }
 
-export function ListRow({ title, subtitle, leading, trailing, accessibilityLabel, onPress, first = false }: ListRowProps) {
+export function ListRow({ title, subtitle, leading, trailing, accessibilityLabel, onPress, first = false, selected = false }: ListRowProps) {
   const theme = useTheme();
   const body = (
     <View style={[styles.row, first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}>
@@ -53,7 +55,7 @@ export function ListRow({ title, subtitle, leading, trailing, accessibilityLabel
   if (onPress === undefined) return body;
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} onPress={onPress} android_ripple={{ color: theme.separator }}>
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityState={{ selected }} onPress={onPress} android_ripple={{ color: theme.separator }}>
       {body}
     </Pressable>
   );

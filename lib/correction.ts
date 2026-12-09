@@ -68,17 +68,50 @@ export function missingMarks(draft: readonly DraftEntry[]): MissingMark[] {
 
 const ORDER: Record<NextMark, number> = { start: 0, break_start: 1, break_end: 2, end: 3 };
 
-function blank(type: NextMark): DraftEntry {
-  return { markId: null, type, was: null, time: "", nextDay: false };
+/** The hours a mark starts from when the day gives nothing better. */
+export const USUAL_HOURS: Record<NextMark, string> = { start: "09:00", break_start: "14:00", break_end: "15:00", end: "18:00" };
+
+function clockOf(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-/** The draft with the marks added, blank, where they fall in the day. */
-export function withMark(draft: readonly DraftEntry[], which: MissingMark): DraftEntry[] {
+function sameDayMinutes(draft: readonly DraftEntry[], type: NextMark): number | null {
+  const found = draft.find((entry) => entry.type === type && !entry.nextDay && TIME.test(entry.time));
+  return found === undefined ? null : minutesOf(found);
+}
+
+/** The lunch the draft already has, in minutes (0 without both halves). */
+function lunchGap(draft: readonly DraftEntry[]): number {
+  const from = sameDayMinutes(draft, "break_start");
+  const to = sameDayMinutes(draft, "break_end");
+  return from !== null && to !== null && to > from ? to - from : 0;
+}
+
+/** The hour to offer a mark: the exit from the entry and the day's hours (and back), the rest at its usual hour. */
+function proposedHour(draft: readonly DraftEntry[], type: NextMark, scheduledMinutes: number): string {
+  const span = scheduledMinutes + lunchGap(draft);
+  const start = sameDayMinutes(draft, "start");
+  const end = sameDayMinutes(draft, "end");
+  if (scheduledMinutes > 0 && type === "end" && start !== null && start + span < 24 * 60) return clockOf(start + span);
+  if (scheduledMinutes > 0 && type === "start" && end !== null && end - span >= 0) return clockOf(end - span);
+  return USUAL_HOURS[type];
+}
+
+/** The draft with the marks added where they fall in the day, each at a proposed hour the person can change. */
+export function withMark(draft: readonly DraftEntry[], which: MissingMark, scheduledMinutes: number): DraftEntry[] {
   const first: NextMark = which === "lunch" ? "break_start" : which;
-  const added = which === "lunch" ? [blank("break_start"), blank("break_end")] : [blank(which)];
+  const types: NextMark[] = which === "lunch" ? ["break_start", "break_end"] : [which];
+  const added = types.map((type): DraftEntry => ({ markId: null, type, was: null, time: proposedHour(draft, type, scheduledMinutes), nextDay: false }));
   const rank = ORDER[first];
   const at = draft.findIndex((entry) => ORDER[entry.type] > rank);
   return at === -1 ? [...draft, ...added] : [...draft.slice(0, at), ...added, ...draft.slice(at)];
+}
+
+/** Where a correction opens: the day as it was taken, with the exit it forgot already proposed. */
+export function proposedDraft(day: WeekDay): DraftEntry[] {
+  const draft = dayDraft(day);
+  const forgotExit = day.missingEnd && draft.some((entry) => entry.type === "start") && !draft.some((entry) => entry.type === "end");
+  return forgotExit ? withMark(draft, "end", day.scheduledMinutes) : draft;
 }
 
 /** The picker's date for an hour written `H:i` (or its usual hour when blank), on the phone's own clock. */
