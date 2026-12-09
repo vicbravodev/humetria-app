@@ -28,8 +28,21 @@ function bezierLength(): number {
   return length;
 }
 
-const ARCH_LENGTH = 22 + bezierLength() + 22;
-const WIDTH = 7;
+export const ARCH_LENGTH = 22 + bezierLength() + 22;
+export const ARC_WIDTH = 7;
+const WIDTH = ARC_WIDTH;
+
+/**
+ * How long the worked stroke is drawn for a share of the day: its round tip adds half the width past the end, so the stroke
+ * stops that much short and the eye reads half as half (round 5 measured ~3.5 points over). A whole day is the whole arch,
+ * its tip on the track's; before any hour, nothing; the first minutes, a dot.
+ */
+export function drawnLength(share: number): number {
+  if (share >= 1) return ARCH_LENGTH;
+  if (share <= 0) return 0;
+  // The first minutes still show: a dot, the tip alone.
+  return Math.max(0.01, share * ARCH_LENGTH - WIDTH / 2);
+}
 
 interface HoursArcProps {
   fill: ArcFill;
@@ -65,7 +78,7 @@ function WorkedPath({ worked, color }: { worked: number; color: string }) {
 
 /** The hours fill the h of the symbol toward the agreed day; at lunch, the time away shows after them, paler. */
 export function HoursArc({ fill, label, color, track, size = 132 }: HoursArcProps) {
-  const worked = fill.worked * ARCH_LENGTH;
+  const worked = drawnLength(fill.worked);
   const pause = fill.pause;
 
   return (
