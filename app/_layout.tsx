@@ -6,10 +6,12 @@ import { useEffect, useState } from "react";
 import { keepPortrait } from "../hooks/use-turnable";
 import { useSession } from "../hooks/use-session";
 import { restoreBrand } from "../hooks/use-brand";
+import { listenToAppFocus } from "../lib/app-focus";
 import { restoreLook } from "../lib/appearance";
 import { defineArrivalReminder } from "../lib/arrival";
 import { defineOfflineDelivery } from "../lib/offline/background";
 
+listenToAppFocus();
 defineOfflineDelivery();
 defineArrivalReminder();
 void keepPortrait();
