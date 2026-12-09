@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text } from "react-native";
 
-import { fonts, useTheme } from "../tokens";
+import { type, useTheme } from "../tokens";
 
 interface BodyTextProps {
   children: ReactNode;
@@ -19,5 +19,5 @@ export function BodyText({ children, muted = false }: BodyTextProps) {
 }
 
 const styles = StyleSheet.create({
-  body: { fontSize: 16, fontFamily: fonts.regular },
+  body: type.body,
 });
