@@ -209,6 +209,15 @@ describe("Marcar", () => {
     expect(notificationAsync).toHaveBeenCalledWith("success");
   });
 
+  it("counts the accepted mark as the person's confirmation: Hoy shows the hours right after, without asking again", async () => {
+    useSession.setState({ verifiedAt: null });
+    await renderMark("start");
+    await fireEvent.press(await screen.findByRole("button", { name: "Cámara" }));
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(useSession.getState().verifiedAt).not.toBeNull();
+  });
+
   it("turns the clock and the battery light over the camera", async () => {
     await renderMark("start");
     expect(await screen.findByText("Marcar entrada")).toBeTruthy();

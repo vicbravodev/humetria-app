@@ -1,3 +1,4 @@
+import { useSession } from "./use-session";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -75,6 +76,9 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
       const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position: locating, onSigned: signed });
       const position = await locating;
       if (result.ok) {
+        // The mark was signed by the key, unlocked by the face or the fingerprint: that is the person's confirmation, and Hoy
+        // shows the hours (and when the person leaves) without asking again.
+        useSession.getState().markVerified();
         // Inicio reloads at once: it puts the next step on the widget and the Live Activity even if the person never taps Listo.
         void queryClient.invalidateQueries({ queryKey: ["home"] });
         // A flagged mark stayed, but the hand feels a warning: Recursos Humanos will see it.
