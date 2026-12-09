@@ -1,14 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { NotificationFeedbackType, notificationAsync } from "expo-haptics";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ApiError } from "../lib/api";
 import { errorMessage } from "../lib/error-messages";
 import { askLiveDay } from "../lib/live-day";
 import { useFlash } from "../lib/flash";
 import type { Confirmation } from "../lib/mark-confirm";
-import { currentPosition, takeMark } from "../lib/mark-flow";
+import { type Locating, locate, takeMark } from "../lib/mark-flow";
 import { refusalMessage } from "../lib/mark-messages";
 import { type MarkResult, type Position, type PunchScreen, qrCodeFrom } from "../lib/punch";
 import type { NextMark, WorkerSession } from "../types/worker";
@@ -17,6 +17,7 @@ export type MarkPhase =
   | { kind: "confirm"; confirmation: Confirmation }
   | { kind: "scan"; problem: string | null }
   | { kind: "verifying"; withCode: boolean; located: boolean | null }
+  | { kind: "unlocated" }
   | { kind: "done"; result: Extract<MarkResult, { ok: true }>; position: Position | null }
   | { kind: "refused"; message: string };
 
@@ -31,18 +32,49 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
   const flash = useFlash((state) => state.show);
   const needsCode = punch.mode === "onsite" && punch.qrTypes.includes(type);
   const [phase, setPhase] = useState<MarkPhase | null>(null);
+  const answer = useRef<(again: boolean) => void>(() => undefined);
+
+  /** No position came: the person searches again, as many times as they want, or marks without one. */
+  async function whenUnlocated(withCode: boolean, found: Locating): Promise<Position | null> {
+    if (found.kind !== "lost") return null;
+    void notificationAsync(NotificationFeedbackType.Warning);
+    const again = await new Promise<boolean>((resolve) => {
+      answer.current = resolve;
+      setPhase({ kind: "unlocated" });
+    });
+    setPhase({ kind: "verifying", withCode, located: again ? null : false });
+    if (!again) return null;
+    const next = await locate();
+    if (next.kind === "found") {
+      setPhase({ kind: "verifying", withCode, located: true });
+      return next.position;
+    }
+    return whenUnlocated(withCode, next);
+  }
 
   async function verify(qr: string | null) {
     setPhase({ kind: "verifying", withCode: qr !== null, located: null });
     try {
       // A remote person is asked for no position: the server would drop it. The search runs while the face is asked:
       // waiting for it first left the person seconds before Face ID.
-      const locating = punch.mode === "remote" ? Promise.resolve(null) : currentPosition();
+      // Without one in time the person is asked before the mark goes (Victor, 2026-12-09).
+      const remote = punch.mode === "remote";
+      const searching: Promise<Locating> = remote ? Promise.resolve({ kind: "denied" }) : locate();
+      const locating = searching.then((found) => (found.kind === "found" ? found.position : null));
       void locating.then((found) => {
         setPhase((now) => (now?.kind === "verifying" ? { ...now, located: found !== null } : now));
       });
-      const result = await takeMark({ slug: session.slug, token: session.token, type, qr, position: locating });
-      const position = await locating;
+      // What the person chose when none came; otherwise the one found.
+      let chosen: Position | null | undefined;
+      const result = await takeMark({
+        slug: session.slug,
+        token: session.token,
+        type,
+        qr,
+        position: locating,
+        ...(remote ? {} : { onUnlocated: async () => (chosen = await whenUnlocated(qr !== null, await searching)) }),
+      });
+      const position = chosen === undefined ? await locating : chosen;
       if (result.ok) {
         // Inicio reloads at once: it puts the next step on the widget and the Live Activity even if the person never taps Listo.
         void queryClient.invalidateQueries({ queryKey: ["home"] });
@@ -107,5 +139,9 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
 
   return { phase, begin, proceed, scanned, retryScan: () => {
     setPhase({ kind: "scan", problem: null });
+  }, locateAgain: () => {
+    answer.current(true);
+  }, markUnlocated: () => {
+    answer.current(false);
   }, finish };
 }

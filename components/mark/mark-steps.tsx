@@ -92,6 +92,22 @@ export function VerifyingStep({ withCode, located }: { withCode: boolean; locate
   );
 }
 
+/** No position came in time: the person searches again or marks without one, knowing it is told. */
+export function UnlocatedStep({ onRetry, onWithout }: { onRetry: () => void; onWithout: () => void }) {
+  const theme = useTheme();
+  return (
+    <Sheet live>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>No encontramos su ubicación</Text>
+      <Text style={[styles.body, { color: theme.foreground }]}>
+        Su teléfono no la dio a tiempo. Salga a un lugar abierto o espere unos segundos e intente de nuevo. Si marca sin
+        ubicación, la marca se guarda señalada sin ubicación.
+      </Text>
+      <Button title="Intentar de nuevo" onPress={onRetry} />
+      <Button title="Marcar sin ubicación" kind="secondary" onPress={onWithout} />
+    </Sheet>
+  );
+}
+
 export function RefusedStep({ message, onBack }: { message: string; onBack: () => void }) {
   const theme = useTheme();
   return (
