@@ -573,7 +573,19 @@ describe("Marcar", () => {
     expect(takeMark).not.toHaveBeenCalled();
   });
 
+  it("asks without the hours when Hoy hides them (round 5)", async () => {
+    useSession.setState({ verifiedAt: null });
+    serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"] }, home([start], ["break_start", "end"]));
+    await renderMark("end");
+
+    expect(await screen.findByRole("header", { name: "¿Terminar su jornada?" })).toBeTruthy();
+    expect(screen.getByText("Aún falta para su hora de salida. Después de marcar su salida ya no puede marcar otra pausa hoy.")).toBeTruthy();
+    expect(screen.queryByText(/Lleva/)).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+  });
+
   it("asks before ending the day with hours to go, and marks once confirmed", async () => {
+    useSession.setState({ verifiedAt: Date.now() });
     serve({ ...PUNCH, qrTypes: [], next: ["break_start", "end"] }, home([start], ["break_start", "end"]));
     await renderMark("end");
 

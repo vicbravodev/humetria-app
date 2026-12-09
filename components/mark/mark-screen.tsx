@@ -11,6 +11,7 @@ import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../../lib/api";
 import { LoadState } from "../../lib/components/LoadState";
 import { beforeMarking, type Confirmation } from "../../lib/mark-confirm";
+import { useHoursVisible } from "../home/day-band";
 import type { PunchScreen } from "../../lib/punch";
 import type { HomeData, NextMark, WorkerSession } from "../../types/worker";
 import { DoneStep } from "./done-step";
@@ -126,6 +127,8 @@ export default function MarkScreen() {
     }
   }, [type, unreachable, notNext, flash]);
 
+  // The question before an early exit says the hours only when Hoy shows them.
+  const hoursVisible = useHoursVisible();
   const zones = punch.data?.zones;
   useEffect(() => {
     if (session !== null && zones !== undefined) void refreshArrival(session.slug, zones);
@@ -137,7 +140,7 @@ export default function MarkScreen() {
   }
 
   const day = opening.home.day;
-  const confirmation = day === null ? null : beforeMarking(day, type, new Date(opening.home.now));
+  const confirmation = day === null ? null : beforeMarking(day, type, new Date(opening.home.now), hoursVisible);
   return (
     <Flow
       session={session}

@@ -51,3 +51,17 @@ describe("beforeMarking: asks only when it is easy to get wrong", () => {
     expect(beforeMarking(day([]), "start", new Date("2026-12-07T14:50:00Z"))).toBeNull();
   });
 });
+
+describe("beforeMarking with the hours hidden (round 5: the dialog said what the band hides)", () => {
+  it("asks about the early exit without saying how long was worked", () => {
+    expect(beforeMarking(day([start]), "end", new Date("2026-12-07T18:12:00Z"), false)).toEqual({
+      title: "¿Terminar su jornada?",
+      body: "Aún falta para su hora de salida. Después de marcar su salida ya no puede marcar otra pausa hoy.",
+      confirm: "Marcar salida",
+    });
+  });
+
+  it("asks about ending from the lunch without the hours", () => {
+    expect(beforeMarking(day([start, lunch]), "end", new Date("2026-12-07T20:58:00Z"), false)?.body).toBe("Está en su comida. Si va a regresar, toque «Cancelar».");
+  });
+});

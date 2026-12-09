@@ -15,9 +15,10 @@ function clock(time: string): string {
 
 /**
  * The question before a mark that is easy to get wrong (the canvas' «Salida temprano», «Salida desde la comida» and
- * «Regresé a trabajar»); null when the mark goes straight. Confirming never asks for the finger twice.
+ * «Regresé a trabajar»); null when the mark goes straight. Confirming never asks for the finger twice. With the hours hidden
+ * (Hoy hides them until the person confirms) it asks without saying how long was worked.
  */
-export function beforeMarking(day: Day, type: NextMark, now: Date): Confirmation | null {
+export function beforeMarking(day: Day, type: NextMark, now: Date, hoursVisible: boolean = true): Confirmation | null {
   const last = day.marks.at(-1);
   const worked = dayWorked(day, now);
   const planned = day.schedule?.minutes ?? null;
@@ -29,7 +30,9 @@ export function beforeMarking(day: Day, type: NextMark, now: Date): Confirmation
   if (last?.type === "break_start") {
     return {
       title: "¿Terminar su jornada?",
-      body: `Está en su comida y lleva ${durationLabel(worked)} de ${durationLabel(planned)}. Si va a regresar, toque «Cancelar».`,
+      body: hoursVisible
+        ? `Está en su comida y lleva ${durationLabel(worked)} de ${durationLabel(planned)}. Si va a regresar, toque «Cancelar».`
+        : "Está en su comida. Si va a regresar, toque «Cancelar».",
       confirm: "Terminar mi jornada",
     };
   }
@@ -37,7 +40,7 @@ export function beforeMarking(day: Day, type: NextMark, now: Date): Confirmation
   if (remaining <= EXIT_IS_NEAR) return null;
   return {
     title: "¿Terminar su jornada?",
-    body: `Lleva ${durationLabel(worked)} de ${durationLabel(planned)}. Después de marcar su salida ya no puede marcar otra pausa hoy.`,
+    body: `${hoursVisible ? `Lleva ${durationLabel(worked)} de ${durationLabel(planned)}.` : "Aún falta para su hora de salida."} Después de marcar su salida ya no puede marcar otra pausa hoy.`,
     confirm: "Marcar salida",
   };
 }
