@@ -91,7 +91,7 @@ describe("weekAction: the right step, fixed over the tabs", () => {
   it("asks to correct the day without an exit before confirming, by its name", () => {
     expect(weekAction(WEEK)).toEqual({
       note: "El viernes 4 no tiene salida: corríjalo para poder confirmar.",
-      primary: { kind: "correct", label: "Corregir vie 4", date: "2026-12-04" },
+      primary: { kind: "correct", label: "Corregir viernes 4", date: "2026-12-04" },
       dispute: true,
     });
   });

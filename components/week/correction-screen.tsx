@@ -25,7 +25,7 @@ import {
 import { errorMessage } from "../../lib/error-messages";
 import { useTheme } from "../../lib/tokens";
 import { dayLine, requestCorrection, type Week, type WeekDay } from "../../lib/week";
-import { CORRECTION_REFUSALS, MARK_NAMES, shortDay } from "../../lib/week-words";
+import { CORRECTION_REFUSALS, fullDay, MARK_NAMES } from "../../lib/week-words";
 import type { NextMark, WorkerSession } from "../../types/worker";
 
 const USUAL: Record<NextMark, string> = { start: "09:00", break_start: "14:00", break_end: "15:00", end: "18:00" };
@@ -94,7 +94,7 @@ function CorrectionForm({ session, week, day }: { session: WorkerSession; week: 
 
   return (
     <Sheet
-      title={`Corregir ${shortDay(day.date)}`}
+      title={`Corregir ${fullDay(day.date)}`}
       onClose={() => {
         router.back();
       }}

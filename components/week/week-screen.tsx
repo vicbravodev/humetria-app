@@ -227,7 +227,9 @@ const styles = StyleSheet.create({
   hint: { fontSize: 14, lineHeight: 19, textAlign: "center" },
   dock: { position: "absolute", gap: 8, paddingTop: 8 },
   dockNote: { fontSize: 13, lineHeight: 18, marginHorizontal: 6 },
-  dockRow: { flexDirection: "row", gap: 10 },
-  dockMain: { flex: 1 },
-  dockSide: { width: Platform.OS === "android" ? 140 : 128 },
+  // Each button as wide as its words, never split: side by side where both fit, «Desacuerdo» under the step where not
+  // (a narrow iPhone with «Corregir miércoles 2», or large text). What room is left goes mostly to the main step.
+  dockRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  dockMain: { flexGrow: 2, flexShrink: 0, maxWidth: "100%" },
+  dockSide: { flexGrow: 1, flexShrink: 0, maxWidth: "100%" },
 });

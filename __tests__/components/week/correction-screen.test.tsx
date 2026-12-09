@@ -82,7 +82,7 @@ describe("Corregir un día", () => {
   it("opens the day of the week with its marks as they were taken", async () => {
     await renderCorrection();
 
-    expect(await screen.findByText("Corregir mar 1")).toBeTruthy();
+    expect(await screen.findByText("Corregir martes 1")).toBeTruthy();
     expect(fetchWeek).toHaveBeenCalledWith("alba", "s-1", "2026-11-30");
     expect(screen.getByLabelText("Entrada").props.value).toBe("09:14");
     expect(screen.getByLabelText("Salida").props.value).toBe("18:00");

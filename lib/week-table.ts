@@ -1,7 +1,7 @@
 import type { Week, WeekDay } from "./week";
 import { clockLabel } from "./week";
 import { type DayClock, dayExtra, dayShortfall, openMinutes } from "./week-bars";
-import { shortDay } from "./week-words";
+import { fullDay, shortDay } from "./week-words";
 
 /*
  * Semana as the canvas draws it (DsSemana, «el talonario»): one row a day, each mark in its column (Entrada, Comida, Regreso,
@@ -165,7 +165,7 @@ export function weekAction(week: Week): WeekAction | null {
     const why = blocking.missingEnd ? "no tiene salida" : "no tiene marcas";
     return {
       note: `El ${weekday} ${String(day)} ${why}: corríjalo para poder confirmar.`,
-      primary: { kind: "correct", label: `Corregir ${shortDay(blocking.date)}`, date: blocking.date },
+      primary: { kind: "correct", label: `Corregir ${fullDay(blocking.date)}`, date: blocking.date },
       dispute: week.mayDispute,
     };
   }

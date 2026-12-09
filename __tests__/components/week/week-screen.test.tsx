@@ -222,7 +222,7 @@ describe("Mi semana", () => {
 
     // The right step is fixed over the tabs: the day that blocks the week, by its name.
     expect(await screen.findByText("El viernes 4 no tiene salida: corríjalo para poder confirmar.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Corregir vie 4" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Corregir viernes 4" }));
     expect(router.push).toHaveBeenCalledWith({ pathname: "/correction", params: { start: "2026-11-30", date: "2026-12-04" } });
     expect(screen.queryByRole("button", { name: "Confirmar semana" })).toBeNull();
   });
