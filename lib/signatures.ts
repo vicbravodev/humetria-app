@@ -169,9 +169,11 @@ export const CORRECTION_STATUS: Partial<Record<string, { label: string; tone: "w
 };
 
 const MARK_HOW: Partial<Record<string, string>> = {
-  qr_and_geofence: "QR del centro · en zona",
+  // The method says how it was proved, not where it fell: a mark outside the zone that RH allows and flags has the same one,
+  // so «en zona» would not be true (the API says nothing of the zone; `firmas.md` §4).
+  qr_and_geofence: "QR del centro · con su ubicación",
   qr: "QR del centro",
-  geofence: "en zona",
+  geofence: "con su ubicación",
   remote: "a distancia",
   field: "en campo",
   field_unlocated: "en campo, sin ubicación",
@@ -191,7 +193,7 @@ function dayBefore(date: string): string {
   return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
 }
 
-/** «Hoy 18:24 · en zona», «Ayer 15:02 · QR del centro · en zona», or the hour alone under an older day's heading. */
+/** «Hoy 18:24 · con su ubicación», «Ayer 15:02 · QR del centro · con su ubicación», the hour alone under an older day. */
 export function markHow(mark: SignedMark, today: string): string {
   const day = mark.day === today ? "Hoy " : mark.day === dayBefore(today) ? "Ayer " : "";
   return `${day}${markTime(mark)} · ${evidence(mark)}`;

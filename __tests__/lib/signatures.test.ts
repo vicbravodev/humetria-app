@@ -96,13 +96,13 @@ describe("the words of Mis firmas", () => {
     expect(correctionTitle(CORRECTION)).toBe("Corrección del lunes 30");
   });
 
-  it("says when and how a mark was taken, as the canvas («Hoy 18:24 · en zona»), and what RH decided of one without internet", () => {
+  it("says when and how a mark was taken («Hoy 18:24 · con su ubicación»: never «en zona», the method does not say), and what RH decided of one without internet", () => {
     const today = "2026-12-05";
-    expect(markHow({ ...MARK, method: "qr_and_geofence", review: null }, today)).toBe("Hoy 15:02 · QR del centro · en zona");
-    expect(markHow({ ...MARK, method: "geofence", review: null }, today)).toBe("Hoy 15:02 · en zona");
+    expect(markHow({ ...MARK, method: "qr_and_geofence", review: null }, today)).toBe("Hoy 15:02 · QR del centro · con su ubicación");
+    expect(markHow({ ...MARK, method: "geofence", review: null }, today)).toBe("Hoy 15:02 · con su ubicación");
     expect(markHow({ ...MARK, method: "field_unlocated", review: null }, today)).toBe("Hoy 15:02 · en campo, sin ubicación");
-    expect(markHow({ ...MARK, method: "geofence", review: null }, "2026-12-06")).toBe("Ayer 15:02 · en zona");
-    expect(markHow({ ...MARK, method: "geofence", review: null }, "2026-12-09")).toBe("15:02 · en zona");
+    expect(markHow({ ...MARK, method: "geofence", review: null }, "2026-12-06")).toBe("Ayer 15:02 · con su ubicación");
+    expect(markHow({ ...MARK, method: "geofence", review: null }, "2026-12-09")).toBe("15:02 · con su ubicación");
     expect(markHow(MARK, today)).toBe("Hoy 15:02 · sin internet · verificada");
     expect(markHow({ ...MARK, review: "incorrect" }, today)).toBe("Hoy 15:02 · sin internet · no coincidió");
     expect(markHow({ ...MARK, method: "offline_declared", review: null }, today)).toBe("Hoy 15:02 · sin internet · por revisar");
