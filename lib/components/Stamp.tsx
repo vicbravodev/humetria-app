@@ -22,6 +22,11 @@ export function stampGeometry(size: number) {
   };
 }
 
+/** The length of a half ring of this radius: where its middle is, along the path. */
+function arcLength(radius: number): number {
+  return Math.PI * radius;
+}
+
 interface StampProps {
   time: string;
   /** Around the top: the kind of mark («SALIDA A COMER», «REGRESO · SEÑALADO», «ACUERDO · FIRMADO»). */
@@ -92,11 +97,13 @@ export function Stamp({ time, top, bottom, ink, size = 236, flagged = false, ani
         <Circle cx={g.center} cy={g.center} r={g.inner} fill="none" stroke={ink} strokeWidth={1.5} />
         <Circle cx={g.center - middle} cy={g.center} r={2.4} fill={ink} />
         <Circle cx={g.center + middle} cy={g.center} r={2.4} fill={ink} />
-        <SvgText fill={ink} fontFamily={fonts.bold} fontSize={g.label} letterSpacing={1}>
-          <TextPath href="#stamp-top" startOffset="50%" textAnchor="middle">{top}</TextPath>
+        {/* The anchor goes on the text, not on its path: iOS ignores it there and started each line at the top of the ring,
+            turned 60° and cut at its end. Measured from the path's middle, it sits centered on both systems. */}
+        <SvgText fill={ink} fontFamily={fonts.bold} fontSize={g.label} letterSpacing={1} textAnchor="middle">
+          <TextPath href="#stamp-top" startOffset={arcLength(g.top) / 2}>{top}</TextPath>
         </SvgText>
-        <SvgText fill={ink} fontFamily={fonts.semibold} fontSize={g.label} letterSpacing={1}>
-          <TextPath href="#stamp-bottom" startOffset="50%" textAnchor="middle">{bottom}</TextPath>
+        <SvgText fill={ink} fontFamily={fonts.semibold} fontSize={g.label} letterSpacing={1} textAnchor="middle">
+          <TextPath href="#stamp-bottom" startOffset={arcLength(g.bottom) / 2}>{bottom}</TextPath>
         </SvgText>
       </Svg>
       {/* The time, in Humetría's letter: centered on the stamp, a little under its middle as the canvas draws it. */}

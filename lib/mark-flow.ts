@@ -1,4 +1,4 @@
-import { Accuracy, requestForegroundPermissionsAsync, watchPositionAsync } from "expo-location";
+import { Accuracy, getLastKnownPositionAsync, requestForegroundPermissionsAsync, watchPositionAsync } from "expo-location";
 
 import type { NextMark } from "../types/worker";
 import type { AgreementStep, MarkResult, Position } from "./punch";
@@ -35,6 +35,15 @@ export async function signAgreement(slug: string, token: string, version: number
   return acceptAgreement(slug, token, step.pending, signature);
 }
 
+/** How old the phone's last reading may be to go when no fresh one came: the server decides with it, as with any. */
+const LAST_KNOWN_AGE = 120_000;
+
+async function lastKnown(): Promise<Position | null> {
+  const last = await getLastKnownPositionAsync({ maxAge: LAST_KNOWN_AGE });
+  if (last === null || last.coords.accuracy === null) return null;
+  return { latitude: last.coords.latitude, longitude: last.coords.longitude, accuracy: last.coords.accuracy };
+}
+
 /** A reading this close says on which side of a zone's edge the person is. */
 const GOOD_ENOUGH = 50;
 /** iPhone's most precise fix can take ten seconds: past this, the best reading so far goes. */
@@ -62,7 +71,7 @@ export async function currentPosition(): Promise<Position | null> {
     });
     await settled;
     subscription.remove();
-    return best;
+    return best ?? (await lastKnown());
   } catch {
     return null;
   } finally {

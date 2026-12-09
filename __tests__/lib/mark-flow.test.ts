@@ -1,5 +1,5 @@
 import { authenticateAsync } from "expo-local-authentication";
-import { PermissionStatus, requestForegroundPermissionsAsync, watchPositionAsync } from "expo-location";
+import { getLastKnownPositionAsync, PermissionStatus, requestForegroundPermissionsAsync, watchPositionAsync } from "expo-location";
 
 import { ApiError } from "../../lib/api";
 import { readDevice } from "../../lib/auth";
@@ -16,6 +16,7 @@ jest.mock("expo-location", () => ({
   PermissionStatus: { GRANTED: "granted", DENIED: "denied" },
   requestForegroundPermissionsAsync: jest.fn(),
   watchPositionAsync: jest.fn(),
+  getLastKnownPositionAsync: jest.fn(() => Promise.resolve(null)),
 }));
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -167,6 +168,15 @@ describe("currentPosition", () => {
 
     await expect(found).resolves.toEqual({ latitude: 19.42, longitude: -99.1, accuracy: 120 });
     expect(remove).toHaveBeenCalled();
+  });
+
+  it("without a fresh reading in time, sends the phone's last one of the past two minutes: the server decides (Victor, 2026-12-09)", async () => {
+    jest.mocked(getLastKnownPositionAsync).mockResolvedValueOnce(reading(35, 19.43));
+    const found = currentPosition();
+    await jest.advanceTimersByTimeAsync(3_000);
+
+    await expect(found).resolves.toEqual({ latitude: 19.43, longitude: -99.1, accuracy: 35 });
+    expect(getLastKnownPositionAsync).toHaveBeenCalledWith({ maxAge: 120_000 });
   });
 
   it("gives none without permission, without any reading in time, or when the phone cannot tell", async () => {
