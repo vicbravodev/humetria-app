@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 
@@ -15,7 +16,9 @@ export interface DialogButton {
 
 interface DialogProps {
   title: string;
-  body: string;
+  body?: string;
+  /** What the person chooses inside the dialog, under the body (Material's radio list). */
+  children?: ReactNode;
   buttons: readonly DialogButton[];
   /** Material 3's icon over the title (Android only). */
   icon?: IconName;
@@ -25,7 +28,7 @@ interface DialogProps {
  * The system's dialog, drawn as the canvas does: iPhone's alert of iOS 26 (rounded card, capsule buttons side by side) and
  * Material 3's on Android (headline, body, text buttons at the end, sentence case: never in capitals).
  */
-export function Dialog({ title, body, buttons, icon }: DialogProps) {
+export function Dialog({ title, body, buttons, icon, children }: DialogProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
   return (
@@ -41,7 +44,8 @@ export function Dialog({ title, body, buttons, icon }: DialogProps) {
           </View>
         ) : null}
         <Text accessibilityRole="header" style={[android ? styles.androidTitle : styles.iosTitle, { color: theme.ink }, android && icon !== undefined ? styles.center : null]}>{title}</Text>
-        <Text style={[android ? styles.androidBody : styles.iosBody, { color: theme.ink2 }]}>{body}</Text>
+        {body === undefined ? null : <Text style={[android ? styles.androidBody : styles.iosBody, { color: theme.ink2 }]}>{body}</Text>}
+        {children}
         <View style={android ? styles.androidButtons : styles.iosButtons}>
           {buttons.map((button) => {
             const color = button.danger === true ? theme.danger : android ? theme.acc : button.primary === true ? "#FFFFFF" : theme.ink;

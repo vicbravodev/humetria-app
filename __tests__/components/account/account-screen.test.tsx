@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Alert, type AlertButton } from "react-native";
+import { Platform } from "react-native";
 
 import AccountScreen from "../../../components/account/account-screen";
 import { useSession } from "../../../hooks/use-session";
@@ -38,10 +38,24 @@ jest.mock("../../../lib/components/Toggle", () => {
     ),
   };
 });
+// The native menu of Apariencia, as plain buttons: its items are what is tested here.
+jest.mock("@expo/ui/swift-ui", () => {
+  const { Pressable, Text, View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    Host: View,
+    Menu: ({ label, children }: { label: string; children: React.ReactNode }) => (
+      <View accessibilityLabel={`Menú: ${label}`}>{children}</View>
+    ),
+    Button: ({ label, onPress, systemImage }: { label: string; onPress: () => void; systemImage?: string }) => (
+      <Pressable accessibilityRole="menuitem" accessibilityState={{ checked: systemImage === "checkmark" }} onPress={onPress}>
+        <Text>{label}</Text>
+      </Pressable>
+    ),
+  };
+});
 jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("../../../lib/arrival", () => ({ arrivalOn: jest.fn(() => Promise.resolve(false)), turnArrival: jest.fn() }));
 
-const alert = jest.spyOn(Alert, "alert");
 const session = { slug: "acme", name: "María López", token: "s-1" };
 
 async function renderAccount() {
@@ -53,14 +67,8 @@ async function renderAccount() {
   );
 }
 
-function pressAlertButton(text: string) {
-  const buttons: AlertButton[] = alert.mock.calls[0]?.[2] ?? [];
-  buttons.find((button) => button.text === text)?.onPress?.();
-}
-
 beforeEach(() => {
   jest.clearAllMocks();
-  alert.mockImplementation(() => undefined);
   jest.mocked(apiFetch).mockResolvedValue({
     now: "2026-12-07T15:00:00Z",
     company: { slug: "acme", name: "Constructora Acme" },
@@ -75,6 +83,10 @@ beforeEach(() => {
   useSession.setState({ session });
 });
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 describe("Cuenta", () => {
   it("opens Mis avisos and Mis firmas", async () => {
     await renderAccount();
@@ -87,15 +99,27 @@ describe("Cuenta", () => {
     expect(screen.getByText("Actas, marcas y correcciones")).toBeTruthy();
   });
 
-  it("lets the person choose the appearance: as the phone, light or dark", async () => {
+  it("lets the person choose the appearance on iPhone in the system's menu", async () => {
+    jest.replaceProperty(Platform, "OS", "ios");
     await renderAccount();
 
-    const row = await screen.findByRole("button", { name: "Apariencia: Automática" });
-    await fireEvent.press(row);
-    expect(alert).toHaveBeenCalledWith("Apariencia", undefined, expect.arrayContaining([
-      expect.objectContaining({ text: "Automática" }), expect.objectContaining({ text: "Clara" }), expect.objectContaining({ text: "Oscura" }),
-    ]));
-    pressAlertButton("Oscura");
+    expect(await screen.findByLabelText("Menú: Automática")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Automática" }).props.accessibilityState).toEqual({ checked: true });
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Oscura" }));
+
+    expect(chooseLook).toHaveBeenCalledWith("dark");
+    expect(await screen.findByLabelText("Menú: Oscura")).toBeTruthy();
+  });
+
+  it("lets the person choose the appearance on Android in a dialog, kept only on «Aceptar»", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    await renderAccount();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Apariencia: Automática" }));
+    expect(screen.getByRole("radio", { name: "Automática (como el teléfono)" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("radio", { name: "Oscura" }));
+    expect(chooseLook).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole("button", { name: "Aceptar" }));
 
     expect(chooseLook).toHaveBeenCalledWith("dark");
     expect(await screen.findByRole("button", { name: "Apariencia: Oscura" })).toBeTruthy();

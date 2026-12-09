@@ -60,14 +60,14 @@ describe("Mis avisos", () => {
     await renderNotices();
 
     expect(await screen.findByText("Elija qué avisos le llegan también por WhatsApp, al celular que termina en 4321.")).toBeTruthy();
-    expect(screen.getByText("Puede apagarlos")).toBeTruthy();
+    expect(screen.getByText("Por WhatsApp")).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Asistencia" }).props.value).toBe(true);
     expect(screen.getByRole("switch", { name: "Vacaciones" }).props.value).toBe(false);
     expect(screen.getByText("Le llegan siempre")).toBeTruthy();
     expect(screen.getByText("Documentos")).toBeTruthy();
     expect(screen.getByText("Piden acuse con plazo legal.")).toBeTruthy();
     expect(screen.queryByRole("switch", { name: "Documentos" })).toBeNull();
-    expect(screen.getByText("El correo siempre llega. Su empresa manda siempre los de abajo.")).toBeTruthy();
+    expect(screen.getByText("El correo siempre avisa. Los de abajo su empresa los manda siempre.")).toBeTruthy();
   });
 
   it("saves each change when the switch is touched", async () => {
@@ -93,11 +93,12 @@ describe("Mis avisos", () => {
   });
 
   it("says the notices arrive by email to a person without a mobile", async () => {
-    jest.mocked(fetchNotices).mockResolvedValue({ mobileEnding: null, topics: [] });
+    jest.mocked(fetchNotices).mockResolvedValue({ ...NOTICES, mobileEnding: null });
     await renderNotices();
 
-    expect(await screen.findByText("Sus avisos le llegan por correo.")).toBeTruthy();
-    expect(screen.getByText("No tiene un celular registrado: sus avisos le llegan por correo. Pida a Recursos Humanos que lo registre.")).toBeTruthy();
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(await screen.findByText("Para elegir avisos por WhatsApp, Recursos Humanos necesita registrar su celular. Mientras, todos le llegan por correo.")).toBeTruthy();
+    // What could be chosen shows, closed, so the person knows what registering the mobile gives.
+    expect(screen.getByRole("switch", { name: "Asistencia" })).toBeDisabled();
+    expect(screen.getByText("Documentos")).toBeTruthy();
   });
 });
