@@ -169,22 +169,32 @@ export const CORRECTION_STATUS: Partial<Record<string, { label: string; tone: "w
 };
 
 const MARK_HOW: Partial<Record<string, string>> = {
-  qr_and_geofence: "Con el código del centro",
-  qr: "Con el código del centro",
-  geofence: "Con su ubicación",
-  remote: "A distancia",
-  field: "En campo",
-  field_unlocated: "En campo, sin ubicación",
-  trusted_browser: "Desde el navegador",
+  qr_and_geofence: "QR del centro · en zona",
+  qr: "QR del centro",
+  geofence: "en zona",
+  remote: "a distancia",
+  field: "en campo",
+  field_unlocated: "en campo, sin ubicación",
+  trusted_browser: "desde el navegador",
 };
 
-/** «Con el código del centro», or «Sin internet · Verificada» with what RH decided. */
-export function markHow(mark: SignedMark): string {
+function evidence(mark: SignedMark): string {
   if (mark.method === "offline_qr" || mark.method === "offline_declared") {
-    const review = mark.review === "verified" ? "Verificada" : mark.review === "incorrect" ? "No coincidió" : "Por revisar";
-    return `Sin internet · ${review}`;
+    const review = mark.review === "verified" ? "verificada" : mark.review === "incorrect" ? "no coincidió" : "por revisar";
+    return `sin internet · ${review}`;
   }
-  return MARK_HOW[mark.method] ?? "Con su llave";
+  return MARK_HOW[mark.method] ?? "con su llave";
+}
+
+function dayBefore(date: string): string {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
+}
+
+/** «Hoy 18:24 · en zona», «Ayer 15:02 · QR del centro · en zona», or the hour alone under an older day's heading. */
+export function markHow(mark: SignedMark, today: string): string {
+  const day = mark.day === today ? "Hoy " : mark.day === dayBefore(today) ? "Ayer " : "";
+  return `${day}${markTime(mark)} · ${evidence(mark)}`;
 }
 
 export function markName(mark: SignedMark): string {

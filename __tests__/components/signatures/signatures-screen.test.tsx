@@ -89,7 +89,7 @@ describe("Mis firmas", () => {
     await fireEvent.press(await screen.findByRole("tab", { name: "Marcas" }));
 
     expect(await screen.findByText("Regreso de comer")).toBeTruthy();
-    expect(screen.getByText("Sin internet · Verificada")).toBeTruthy();
+    expect(screen.getByText(/15:02 · sin internet · verificada$/)).toBeTruthy();
     expect(screen.getByText("15:02")).toBeTruthy();
   });
 

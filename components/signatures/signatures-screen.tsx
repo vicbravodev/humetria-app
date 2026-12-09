@@ -152,7 +152,8 @@ function Marks({ session }: { session: WorkerSession }) {
   const theme = useTheme();
   const marks = usePages(session, "marks", fetchSignedMarks);
   if (marks.data === undefined) return <LoadState error={marks.error} onRetry={() => void marks.refetch()} />;
-  const sections = markSections(marks.data.pages.flatMap((page) => page.items), todayDate(new Date()));
+  const today = todayDate(new Date());
+  const sections = markSections(marks.data.pages.flatMap((page) => page.items), today);
   if (sections.length === 0) return <Empty text="Aún no tiene marcas firmadas con este teléfono." />;
   return (
     <View style={styles.list}>
@@ -163,7 +164,7 @@ function Marks({ session }: { session: WorkerSession }) {
               key={mark.id}
               first={index === 0}
               title={markName(mark)}
-              subtitle={markHow(mark)}
+              subtitle={markHow(mark, today)}
               trailing={<Text style={[styles.time, { color: theme.mutedForeground }]}>{markTime(mark)}</Text>}
             />
           ))}
