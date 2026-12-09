@@ -57,7 +57,8 @@ const PATIENCE = 3_000;
 export async function currentPosition(): Promise<Position | null> {
   const permission = await requestForegroundPermissionsAsync();
   if (!permission.granted) return null;
-  let best: Position | null = null;
+  // Held in an object: the readings arrive in a callback, where a plain `let` would read as never set.
+  const found: { best: Position | null } = { best: null };
   let stop: () => void = () => undefined;
   const settled = new Promise<void>((resolve) => {
     stop = resolve;
@@ -66,12 +67,12 @@ export async function currentPosition(): Promise<Position | null> {
   try {
     const subscription = await watchPositionAsync({ accuracy: Accuracy.High, timeInterval: 250, distanceInterval: 0 }, ({ coords }) => {
       if (coords.accuracy === null) return;
-      if (best === null || coords.accuracy < best.accuracy) best = { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+      if (found.best === null || coords.accuracy < found.best.accuracy) found.best = { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
       if (coords.accuracy <= GOOD_ENOUGH) stop();
     });
     await settled;
     subscription.remove();
-    return best ?? (await lastKnown());
+    return found.best ?? (await lastKnown());
   } catch {
     return null;
   } finally {
