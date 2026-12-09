@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
 import { type ReactNode, useCallback, useEffect } from "react";
-import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
+import { Platform, type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 
 import { DURATION, EASE_OUT, enterRow } from "../motion";
@@ -36,13 +36,17 @@ export function Enter({ index, children, style }: { index: number; children: Rea
   );
 }
 
-/** What says «no»: it shakes once, short, as a head does. Nothing moves with «reduce motion». */
-export function Shake({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+/**
+ * What says «no»: on iPhone it shakes once, short, as the system's password does (300 ms). Android does not shake: the red
+ * edge and words say it (canvas «Código o Face ID no reconocido»). Nothing moves with «reduce motion», or while `still`.
+ */
+export function Shake({ children, style, still = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; still?: boolean }) {
   const offset = useSharedValue(0);
   useEffect(() => {
+    if (still || Platform.OS === "android") return;
     const step = (to: number) => withTiming(to, { duration: 50, reduceMotion: ReduceMotion.System });
     offset.value = withSequence(step(-8), step(8), step(-6), step(6), step(0));
-  }, [offset]);
+  }, [offset, still]);
   const animated = useAnimatedStyle(() => ({ transform: [{ translateX: offset.value }] }));
   return <Animated.View style={[style, animated]}>{children}</Animated.View>;
 }

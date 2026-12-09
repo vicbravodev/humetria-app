@@ -53,6 +53,9 @@ jest.mock("react-native-reanimated", () => {
     SlideInLeft: layout(),
     SlideInRight: layout(),
     ZoomIn: layout(),
+    Keyframe: function Keyframe() {
+      return layout();
+    },
     LinearTransition: layout(),
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
   };

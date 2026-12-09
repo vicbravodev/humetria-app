@@ -1,8 +1,10 @@
 import { router } from "expo-router";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
 
 import { durationLabel } from "../../lib/day";
+import { growFromLeft } from "../../lib/motion";
 import { fonts, radius, useTheme } from "../../lib/tokens";
 import type { Week } from "../../lib/week";
 import type { WeekRow, WorkRow } from "../../lib/week-table";
@@ -57,7 +59,7 @@ function Cell({ value }: { value: string }) {
   return <Text style={[styles.cell, styles.time, { color: value === "—" ? theme.ink3 : theme.ink }]}>{value}</Text>;
 }
 
-function Row({ row, start, last }: { row: WeekRow; start: string; last: boolean }) {
+function Row({ row, start, last, index }: { row: WeekRow; start: string; last: boolean; index: number }) {
   const theme = useTheme();
   const line = last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line };
   if (row.kind === "rest") {
@@ -87,7 +89,7 @@ function Row({ row, start, last }: { row: WeekRow; start: string; last: boolean 
       </View>
       <View style={styles.barLine}>
         <View style={[styles.track, { backgroundColor: theme.fill }]}>
-          <View style={[styles.met, { width: `${String(Math.round(row.share * 100))}%`, backgroundColor: theme.acc }]} />
+          <Animated.View entering={growFromLeft(index)} style={[styles.met, styles.fromLeft, { width: `${String(Math.round(row.share * 100))}%`, backgroundColor: theme.acc }]} />
           {row.missing ? (
             <View style={[styles.missing, { left: `${String(Math.round(row.share * 100))}%`, borderColor: theme.warnLine, backgroundColor: theme.warnBg }]} />
           ) : null}
@@ -109,12 +111,13 @@ export function WeekTable({ week, rows }: { week: Week; rows: readonly WeekRow[]
         {HEADS.map((head) => <Text key={head} style={[styles.cell, styles.headText, { color: theme.ink2 }]}>{head}</Text>)}
         <Text style={[styles.headText, styles.totalHead, { color: theme.ink2 }]}>Total</Text>
       </View>
-      {rows.map((row, index) => <Row key={row.date} row={row} start={week.week.start} last={index === rows.length - 1} />)}
+      {rows.map((row, index) => <Row key={row.date} row={row} start={week.week.start} last={index === rows.length - 1} index={index} />)}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  fromLeft: { transformOrigin: "left" },
   card: { paddingTop: 12, paddingBottom: 4 },
   head: { paddingHorizontal: 14, paddingBottom: 8 },
   grid: { flexDirection: "row", alignItems: "center", gap: 4 },

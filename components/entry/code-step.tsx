@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Platform, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from "react-native";
 
 import { Button } from "../../lib/components/Button";
+import { Shake } from "../../lib/components/Motion";
 import { Note } from "../../lib/components/Note";
 import { codeSlots, isCompleteInvitation } from "../../lib/invitation-code";
 import { fonts, useTheme } from "../../lib/tokens";
@@ -36,7 +37,7 @@ export function CodeStep({ value, loading, problem, valid, onChange, onContinue,
       footer={<Button title={loading ? "Un momento…" : "Continuar"} disabled={loading || !isCompleteInvitation(value)} onPress={onContinue} />}
     >
       <Pressable accessible={false} onPress={() => input.current?.focus()}>
-        <View accessible={false} style={styles.boxes}>
+        <Shake key={problem ?? "fine"} still={problem === null} style={styles.boxes}>
           {slots.flatMap((letter, index) => [
             ...(index === 4 ? [<View key="gap" style={styles.gap} />] : []),
             <Text
@@ -44,13 +45,18 @@ export function CodeStep({ value, loading, problem, valid, onChange, onContinue,
               testID="code-box"
               style={[
                 styles.box,
-                { backgroundColor: theme.card, color: theme.ink, borderColor: index === cursor ? theme.acc : theme.line, borderWidth: index === cursor ? 2 : StyleSheet.hairlineWidth * 2 },
+                {
+                  backgroundColor: theme.card,
+                  color: theme.ink,
+                  borderColor: problem !== null ? theme.danger : index === cursor ? theme.acc : theme.line,
+                  borderWidth: index === cursor || problem !== null ? 2 : StyleSheet.hairlineWidth * 2,
+                },
               ]}
             >
               {letter}
             </Text>,
           ])}
-        </View>
+        </Shake>
         <TextInput
           ref={input}
           accessibilityLabel="Código o enlace de invitación"

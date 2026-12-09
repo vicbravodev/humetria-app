@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { Easing, FadeIn, FadeInDown, FadeInLeft, FadeInRight, ReduceMotion, ZoomIn } from "react-native-reanimated";
+import { Easing, FadeIn, FadeInDown, FadeInLeft, FadeInRight, Keyframe, ReduceMotion, ZoomIn } from "react-native-reanimated";
 
 /*
  * The app's motion (canvas «Movimiento», v3): a touch answers in 150 ms, what changes in 250 ms, what fills (the h, the bars)
@@ -66,4 +66,18 @@ export function enterPop() {
 export function enterFrom(direction: 1 | -1) {
   const from = direction === 1 ? FadeInRight : FadeInLeft;
   return from.duration(DURATION.change).easing(EASE_OUT).withInitialValues({ opacity: 0, translateX: 24 * direction }).reduceMotion(ReduceMotion.System);
+}
+
+/**
+ * A bar of Semana fills from the left (canvas «Semana: las barras»): 600 ms, one after the other every 30 ms (eight at most).
+ * The bar needs `transformOrigin: "left"` so it grows from its start.
+ */
+export function growFromLeft(index: number) {
+  return new Keyframe({
+    0: { transform: [{ scaleX: 0 }] },
+    100: { transform: [{ scaleX: 1 }], easing: EASE_OUT },
+  })
+    .duration(DURATION.fill)
+    .delay(staggerDelay(index))
+    .reduceMotion(ReduceMotion.System);
 }
