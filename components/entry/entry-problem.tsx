@@ -1,6 +1,6 @@
 import { StyleSheet, Text } from "react-native";
 
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 
 /** What failed, said in the page, beside the step that failed. */
 export function EntryProblem({ problem }: { problem: string | null }) {
@@ -14,5 +14,5 @@ export function EntryProblem({ problem }: { problem: string | null }) {
 }
 
 const styles = StyleSheet.create({
-  problem: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular, padding: 14, borderRadius: 18, overflow: "hidden" },
+  problem: { fontSize: 15, lineHeight: 21, fontWeight: "400", padding: 14, borderRadius: 18, overflow: "hidden" },
 });

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { fonts, MIN_TOUCH_TARGET, spacing, useTheme } from "../tokens";
+import { MIN_TOUCH_TARGET, spacing, useTheme } from "../tokens";
 
 interface ListGroupProps {
   title?: string;
@@ -61,10 +61,10 @@ export function ListRow({ title, subtitle, leading, trailing, accessibilityLabel
 
 const styles = StyleSheet.create({
   group: { gap: spacing.sm },
-  heading: { fontSize: 13, fontFamily: fonts.medium, marginHorizontal: spacing.md, letterSpacing: 0.2 },
+  heading: { fontSize: 13, fontWeight: "500", marginHorizontal: spacing.md, letterSpacing: 0.2 },
   box: { overflow: "hidden" },
   row: { minHeight: MIN_TOUCH_TARGET + 12, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: spacing.md, paddingVertical: 10 },
   text: { flex: 1, gap: 2 },
-  title: { fontSize: 17, fontFamily: fonts.regular },
-  subtitle: { fontSize: 14, fontFamily: fonts.regular },
+  title: { fontSize: 17, fontWeight: "400" },
+  subtitle: { fontSize: 14, fontWeight: "400" },
 });

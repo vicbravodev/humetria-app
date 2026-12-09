@@ -11,7 +11,7 @@ import { ReasonField } from "../../lib/components/ReasonField";
 import { Sheet } from "../../lib/components/Sheet";
 import { durationLabel } from "../../lib/day";
 import { errorMessage } from "../../lib/error-messages";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import { answerWeek, rangeLabel, type Week } from "../../lib/week";
 import { WEEK_REFUSALS } from "../../lib/week-words";
 import type { WorkerSession } from "../../types/worker";
@@ -71,8 +71,8 @@ export default function DisputeScreen() {
 }
 
 const styles = StyleSheet.create({
-  range: { fontSize: 22, fontFamily: fonts.semibold },
-  body: { fontSize: 16, fontFamily: fonts.regular, lineHeight: 22 },
-  box: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
-  hint: { fontSize: 14, fontFamily: fonts.regular, textAlign: "center" },
+  range: { fontSize: 22, fontWeight: "600" },
+  body: { fontSize: 16, fontWeight: "400", lineHeight: 22 },
+  box: { fontSize: 15, fontWeight: "500", padding: 12, borderRadius: 16, overflow: "hidden" },
+  hint: { fontSize: 14, fontWeight: "400", textAlign: "center" },
 });

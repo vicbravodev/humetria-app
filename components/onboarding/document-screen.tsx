@@ -13,7 +13,7 @@ import { errorMessage } from "../../lib/error-messages";
 import { useFlash } from "../../lib/flash";
 import { uploadDocument, type OnboardingDocument } from "../../lib/onboarding";
 import { documentLine } from "../../lib/onboarding-words";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 import { DocumentCamera } from "./document-camera";
 
@@ -130,10 +130,10 @@ export default function DocumentScreen() {
 }
 
 const styles = StyleSheet.create({
-  name: { fontSize: 22, fontFamily: fonts.semibold },
-  body: { fontSize: 16, fontFamily: fonts.regular, lineHeight: 22 },
+  name: { fontSize: 22, fontWeight: "600" },
+  body: { fontSize: 16, fontWeight: "400", lineHeight: 22 },
   rejection: { padding: 14, borderRadius: 16, gap: 4 },
-  rejectionTitle: { fontSize: 15, fontFamily: fonts.semibold },
+  rejectionTitle: { fontSize: 15, fontWeight: "600" },
   preview: { width: "100%", aspectRatio: 3 / 4, borderRadius: 16 },
-  box: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
+  box: { fontSize: 15, fontWeight: "500", padding: 12, borderRadius: 16, overflow: "hidden" },
 });

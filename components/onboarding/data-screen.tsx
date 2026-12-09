@@ -14,7 +14,7 @@ import { errorMessage } from "../../lib/error-messages";
 import { useFlash } from "../../lib/flash";
 import { saveData, type Onboarding } from "../../lib/onboarding";
 import { curpGender, dataOf, draftOf, type DataDraft } from "../../lib/onboarding-form";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 import { BeneficiariesFields } from "./beneficiaries-fields";
 
@@ -119,10 +119,10 @@ export default function DataScreen() {
 }
 
 const styles = StyleSheet.create({
-  body: { fontSize: 16, fontFamily: fonts.regular, lineHeight: 22 },
-  hint: { fontSize: 14, fontFamily: fonts.regular },
-  label: { fontSize: 13, fontFamily: fonts.medium, marginHorizontal: 16 },
+  body: { fontSize: 16, fontWeight: "400", lineHeight: 22 },
+  hint: { fontSize: 14, fontWeight: "400" },
+  label: { fontSize: 13, fontWeight: "500", marginHorizontal: 16 },
   group: { gap: 8 },
   box: { padding: 14, borderRadius: 20, gap: 10 },
-  notice: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
+  notice: { fontSize: 15, fontWeight: "500", padding: 12, borderRadius: 16, overflow: "hidden" },
 });

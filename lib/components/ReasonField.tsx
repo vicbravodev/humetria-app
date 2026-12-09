@@ -1,6 +1,6 @@
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { fonts, spacing, useTheme } from "../tokens";
+import { spacing, useTheme } from "../tokens";
 
 interface ReasonFieldProps {
   value: string;
@@ -36,7 +36,7 @@ export function ReasonField({ value, onChange, placeholder, min, max }: ReasonFi
 
 const styles = StyleSheet.create({
   field: { gap: spacing.sm },
-  label: { fontSize: 13, fontFamily: fonts.medium, marginHorizontal: spacing.md },
-  input: { minHeight: 96, padding: spacing.md, fontSize: 17, fontFamily: fonts.regular, textAlignVertical: "top" },
-  help: { fontSize: 14, fontFamily: fonts.regular, marginHorizontal: spacing.md },
+  label: { fontSize: 13, fontWeight: "500", marginHorizontal: spacing.md },
+  input: { minHeight: 96, padding: spacing.md, fontSize: 17, fontWeight: "400", textAlignVertical: "top" },
+  help: { fontSize: 14, fontWeight: "400", marginHorizontal: spacing.md },
 });

@@ -16,7 +16,7 @@ import { prepareMark, type NotReady } from "../../lib/offline/offline-mark";
 import { signOffline } from "../../lib/offline/remote";
 import { LOSS_WARNING, markLine, SAVED_BODY, SAVED_TITLE } from "../../lib/offline/words";
 import { qrCodeFrom } from "../../lib/punch";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { spacing, useTheme } from "../../lib/tokens";
 import type { NextMark, WorkerSession } from "../../types/worker";
 import { ScanStep } from "./scan-step";
 
@@ -150,9 +150,9 @@ export default function OfflineMarkScreen() {
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, paddingHorizontal: spacing.md, gap: spacing.lg, justifyContent: "center" },
-  badge: { alignSelf: "center", fontSize: 14, fontFamily: fonts.semibold, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: "hidden" },
+  badge: { alignSelf: "center", fontSize: 14, fontWeight: "600", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: "hidden" },
   saved: { gap: spacing.md, alignItems: "stretch" },
-  title: { fontSize: 26, fontFamily: fonts.semibold, textAlign: "center" },
-  line: { fontSize: 20, fontFamily: fonts.medium, textAlign: "center" },
-  body: { fontSize: 16, lineHeight: 23, fontFamily: fonts.regular, textAlign: "center" },
+  title: { fontSize: 26, fontWeight: "600", textAlign: "center" },
+  line: { fontSize: 20, fontWeight: "500", textAlign: "center" },
+  body: { fontSize: 16, lineHeight: 23, fontWeight: "400", textAlign: "center" },
 });

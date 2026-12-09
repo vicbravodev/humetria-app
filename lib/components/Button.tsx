@@ -3,7 +3,7 @@ import Animated from "react-native-reanimated";
 
 import { tapFeel } from "../feel";
 
-import { fonts, MIN_TOUCH_TARGET, useTheme } from "../tokens";
+import { MIN_TOUCH_TARGET, useTheme } from "../tokens";
 import { Glass } from "./Glass";
 import { Icon, type IconName } from "./Icon";
 import { usePressScale } from "./Motion";
@@ -50,7 +50,7 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
   const content = (
     <>
       {icon === undefined ? null : <Icon name={icon} color={foreground} size={20} />}
-      <Text style={[styles.text, small && styles.smallText, { color: foreground, fontFamily: kind === "plain" ? fonts.medium : fonts.semibold }]}>{title}</Text>
+      <Text style={[styles.text, small && styles.smallText, { color: foreground, fontWeight: kind === "plain" ? "500" : "600" }]}>{title}</Text>
     </>
   );
 

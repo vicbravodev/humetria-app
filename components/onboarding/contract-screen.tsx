@@ -16,7 +16,7 @@ import { fullDate } from "../../lib/day";
 import { errorMessage } from "../../lib/error-messages";
 import { readSign, signDocument } from "../../lib/onboarding";
 import type { Stroke } from "../../lib/stroke";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 import { useBrand } from "../../hooks/use-brand";
 import { useTurnable } from "../../hooks/use-turnable";
@@ -149,9 +149,9 @@ export default function ContractScreen() {
 }
 
 const styles = StyleSheet.create({
-  folio: { fontSize: 20, fontFamily: fonts.semibold },
-  body: { fontSize: 17, lineHeight: 25, fontFamily: fonts.regular },
-  note: { fontSize: 15, fontFamily: fonts.medium },
+  folio: { fontSize: 20, fontWeight: "600" },
+  body: { fontSize: 17, lineHeight: 25, fontWeight: "400" },
+  note: { fontSize: 15, fontWeight: "500" },
   page: { flex: 1 },
   noteText: { flex: 1, fontSize: 15, lineHeight: 20 },
   strong: { fontWeight: "700" },

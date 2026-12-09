@@ -13,7 +13,7 @@ import { Segmented } from "../../lib/components/Segmented";
 import { Sheet } from "../../lib/components/Sheet";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { errorMessage } from "../../lib/error-messages";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { spacing, useTheme } from "../../lib/tokens";
 import { Note } from "../../lib/components/Note";
 import { availableDays, LEAVE_REFUSALS, previewWords } from "../../lib/vacation-words";
 import { previewLeave, requestLeave, type LeaveRequest, type Vacations } from "../../lib/vacations";
@@ -138,13 +138,13 @@ export default function RequestScreen() {
 }
 
 const styles = StyleSheet.create({
-  lead: { fontSize: 15, fontFamily: fonts.regular, marginTop: -spacing.sm },
+  lead: { fontSize: 15, fontWeight: "400", marginTop: -spacing.sm },
   cells: { flexDirection: "row", gap: 10 },
   cell: { flex: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
-  cellLabel: { fontSize: 13, fontFamily: fonts.regular },
-  cellValue: { fontSize: 17, fontFamily: fonts.semibold },
+  cellLabel: { fontSize: 13, fontWeight: "400" },
+  cellValue: { fontSize: 17, fontWeight: "600" },
   preview: { padding: 14, borderRadius: 16, gap: 4 },
-  previewTitle: { fontSize: 17, fontFamily: fonts.semibold },
-  previewBody: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular },
-  box: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
+  previewTitle: { fontSize: 17, fontWeight: "600" },
+  previewBody: { fontSize: 15, lineHeight: 21, fontWeight: "400" },
+  box: { fontSize: 15, fontWeight: "500", padding: 12, borderRadius: 16, overflow: "hidden" },
 });

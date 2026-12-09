@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../../lib/components/Button";
 import { CameraAsk } from "../camera/camera-ask";
 import { Icon, ICONS } from "../../lib/components/Icon";
-import { fonts, MIN_TOUCH_TARGET, spacing, useTheme } from "../../lib/tokens";
+import { MIN_TOUCH_TARGET, spacing, useTheme } from "../../lib/tokens";
 
 interface ScanStepProps {
   markName: string;
@@ -122,7 +122,7 @@ export function ScanStep({ markName, center, problem, onScanned, onRetry, onCanc
 
 const styles = StyleSheet.create({
   page: { flex: 1, padding: spacing.lg, gap: spacing.md },
-  problem: { fontSize: 17, lineHeight: 24, fontFamily: fonts.regular },
+  problem: { fontSize: 17, lineHeight: 24, fontWeight: "400" },
   camera: { flex: 1, backgroundColor: "#1B2220" },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20 },
   torchOn: { backgroundColor: "#FFFFFF" },

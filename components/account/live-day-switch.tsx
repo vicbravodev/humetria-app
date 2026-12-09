@@ -4,7 +4,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { Toggle } from "../../lib/components/Toggle";
 import { liveDayChoice, setLiveDay } from "../../lib/live-day";
-import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
+import { MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
 
 /** The day on the locked screen and the island (iOS) or in an ongoing notification (Android): off until the person turns it on. */
 export function LiveDaySwitch() {
@@ -40,6 +40,6 @@ export function LiveDaySwitch() {
 const styles = StyleSheet.create({
   row: { minHeight: MIN_TOUCH_TARGET + 12, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   text: { flex: 1, gap: 4 },
-  title: { fontSize: 17, fontFamily: fonts.regular },
-  note: { fontSize: 14, fontFamily: fonts.regular, lineHeight: 20 },
+  title: { fontSize: 17, fontWeight: "400" },
+  note: { fontSize: 14, fontWeight: "400", lineHeight: 20 },
 });

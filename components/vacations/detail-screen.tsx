@@ -12,7 +12,7 @@ import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import { availableDays, dateSpan, holidaysIn, LEAVE_STATUS_TONE } from "../../lib/vacation-words";
 import { cancelLeave, type LeaveRequest, type Vacations } from "../../lib/vacations";
 import type { WorkerSession } from "../../types/worker";
@@ -107,5 +107,5 @@ export default function DetailScreen() {
 
 const styles = StyleSheet.create({
   badge: { flexDirection: "row", marginTop: -8 },
-  box: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
+  box: { fontSize: 15, fontWeight: "500", padding: 12, borderRadius: 16, overflow: "hidden" },
 });

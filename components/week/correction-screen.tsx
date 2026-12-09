@@ -22,7 +22,7 @@ import {
   type MissingMark,
 } from "../../lib/correction";
 import { errorMessage } from "../../lib/error-messages";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import { clockLabel, dayLine, requestCorrection, type Week, type WeekDay } from "../../lib/week";
 import { CORRECTION_REFUSALS, MARK_NAMES, shortDay } from "../../lib/week-words";
 import type { NextMark, WorkerSession } from "../../types/worker";
@@ -131,8 +131,8 @@ export default function CorrectionScreen() {
 }
 
 const styles = StyleSheet.create({
-  line: { fontSize: 16, fontFamily: fonts.regular },
+  line: { fontSize: 16, fontWeight: "400" },
   adds: { gap: 10 },
-  box: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
-  hint: { fontSize: 14, fontFamily: fonts.regular, textAlign: "center" },
+  box: { fontSize: 15, fontWeight: "500", padding: 12, borderRadius: 16, overflow: "hidden" },
+  hint: { fontSize: 14, fontWeight: "400", textAlign: "center" },
 });

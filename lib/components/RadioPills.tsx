@@ -1,6 +1,6 @@
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { fonts, MIN_TOUCH_TARGET, useTheme } from "../tokens";
+import { MIN_TOUCH_TARGET, useTheme } from "../tokens";
 
 interface RadioPillsProps<T extends string> {
   options: readonly { value: T; label: string }[];
@@ -33,7 +33,7 @@ export function RadioPills<T extends string>({ options, value, onChange }: Radio
                 : { borderColor: theme.separator, backgroundColor: android ? "transparent" : theme.card },
             ]}
           >
-            <Text style={[styles.label, { color: checked && !android ? theme.primaryForeground : theme.foreground, fontFamily: checked ? fonts.semibold : fonts.regular }]}>
+            <Text style={[styles.label, { color: checked && !android ? theme.primaryForeground : theme.foreground, fontWeight: checked ? "600" : "400" }]}>
               {option.label}
             </Text>
           </Pressable>

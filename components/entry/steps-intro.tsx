@@ -4,7 +4,7 @@ import type { OpenedInvitation } from "../../lib/auth";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import { EntryPage } from "./entry-page";
 
 const STEPS = [
@@ -53,7 +53,7 @@ export function StepsIntro({ invitation, onStart }: { invitation: OpenedInvitati
 const styles = StyleSheet.create({
   logo: { width: 120, height: 40 },
   number: { width: 30, height: 30, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  digit: { fontSize: 14, fontFamily: fonts.semibold },
+  digit: { fontSize: 14, fontWeight: "600" },
   promise: { flexDirection: "row", gap: 8, alignItems: "center" },
-  promiseText: { flex: 1, fontSize: 14, fontFamily: fonts.regular },
+  promiseText: { flex: 1, fontSize: 14, fontWeight: "400" },
 });

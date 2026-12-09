@@ -12,7 +12,7 @@ import { biometricKind } from "../../lib/evidence-words";
 import { distanceLabel, nearestZone } from "../../lib/geo";
 import { enterPop } from "../../lib/motion";
 import type { Position, Zone } from "../../lib/punch";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import { useBiometricName } from "../../hooks/use-biometric-name";
 
 /** Every step of Marcar is a sheet at the bottom, as the canvas draws it. */
@@ -123,12 +123,12 @@ export function RefusedStep({ message, onBack }: { message: string; onBack: () =
 const styles = StyleSheet.create({
   title: Platform.OS === "android" ? { fontSize: 24, lineHeight: 32, marginTop: 12 } : { fontSize: 22, lineHeight: 28, fontWeight: "700", marginTop: 12 },
   words: { gap: 12 },
-  body: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular },
+  body: { fontSize: 15, lineHeight: 21, fontWeight: "400" },
   step: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64 },
   mark: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   empty: { borderWidth: 2 },
   stepText: { flex: 1, paddingVertical: 8 },
   stepTitle: { fontSize: Platform.OS === "android" ? 16 : 17, lineHeight: 22, fontWeight: Platform.OS === "android" ? "500" : "600" },
   stepDetail: { fontSize: 14, lineHeight: 19 },
-  hint: { fontSize: 14, fontFamily: fonts.regular },
+  hint: { fontSize: 14, fontWeight: "400" },
 });

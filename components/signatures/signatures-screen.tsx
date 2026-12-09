@@ -190,6 +190,6 @@ export default function SignaturesScreen() {
 const styles = StyleSheet.create({
   list: { gap: 18 },
   tile: { width: 38, height: 38, borderRadius: Platform.OS === "android" ? 19 : 10, alignItems: "center", justifyContent: "center" },
-  empty: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular, textAlign: "center", marginTop: spacing.lg },
+  empty: { fontSize: 15, lineHeight: 21, fontWeight: "400", textAlign: "center", marginTop: spacing.lg },
   time: { fontSize: 17, fontFamily: fonts.regular, fontVariant: ["tabular-nums"] },
 });

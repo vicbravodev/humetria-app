@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
 
 import { clockDate, timeOfClock } from "../correction";
-import { fonts, useTheme } from "../tokens";
+import { useTheme } from "../tokens";
 import { clockLabel } from "../week";
 import { ListRow } from "./ListGroup";
 
@@ -86,6 +86,6 @@ export function TimeField(props: TimeFieldProps) {
 }
 
 const styles = StyleSheet.create({
-  choose: { fontSize: 17, fontFamily: fonts.medium },
-  value: { fontSize: 17, fontFamily: fonts.medium },
+  choose: { fontSize: 17, fontWeight: "500" },
+  value: { fontSize: 17, fontWeight: "500" },
 });

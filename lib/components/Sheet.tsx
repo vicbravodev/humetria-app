@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { fonts, MIN_TOUCH_TARGET, spacing, useTheme } from "../tokens";
+import { MIN_TOUCH_TARGET, spacing, useTheme } from "../tokens";
 
 interface SheetProps {
   title: string;
@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
   sheet: { flex: 1 },
   bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.md, minHeight: 56 },
   cancel: { minWidth: 80, minHeight: MIN_TOUCH_TARGET, justifyContent: "center" },
-  cancelText: { fontSize: 17, fontFamily: fonts.regular },
-  title: { flex: 1, textAlign: "center", fontSize: 17, fontFamily: fonts.semibold },
+  cancelText: { fontSize: 17, fontWeight: "400" },
+  title: { flex: 1, textAlign: "center", fontSize: 17, fontWeight: "600" },
   content: { paddingHorizontal: Platform.OS === "android" ? spacing.md : 20, paddingTop: spacing.sm, gap: 18 },
 });
