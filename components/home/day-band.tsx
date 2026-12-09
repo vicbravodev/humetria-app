@@ -103,7 +103,8 @@ function Status({ day, now, visible }: { day: Day; now: Date; visible: boolean }
   // With the hours hidden, the total hides too: the exit time says it already.
   const total = visible ? durationLabel(plan.worked) : `salió a las ${clock(last?.time ?? "")}`;
   // «Completa» only once the agreed hours are in (canvas); a day that ended short just «terminó».
-  const met = day.schedule === null || plan.worked >= day.schedule.minutes;
+  // Without an agreed day (no schedule, or one of 0 min) there is nothing to complete: it only ended.
+  const met = day.schedule !== null && day.schedule.minutes > 0 && plan.worked >= day.schedule.minutes;
   const line = finished ? `Jornada ${met ? "completa" : "terminada"} · ${total}` : plan.state === "not_started" ? "Aún no marca su entrada" : bandLine(day, now);
   return (
     <View style={styles.status}>

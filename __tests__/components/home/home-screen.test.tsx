@@ -291,6 +291,15 @@ describe("Hoy", () => {
     expect(screen.queryByText(/Jornada completa/)).toBeNull();
   });
 
+  it.each([null, 0])("says «terminada» when there was no agreed day to complete (schedule %p)", async (minutes) => {
+    const out = { type: "end", time: "18:04", at: "2026-12-08T00:04:00Z" };
+    mockedFetch.mockResolvedValue(home({ ...day([start, out], ["start"]), schedule: minutes === null ? null : { start: null, minutes } }));
+    await renderHome();
+
+    expect(await screen.findByText("Jornada terminada · salió a las 18:04")).toBeTruthy();
+    expect(screen.queryByText(/Jornada completa/)).toBeNull();
+  });
+
   it("puts the amber note of a flagged mark right under the card, before the day's summary", async () => {
     useSession.setState({ verifiedAt: NOW });
     useMarkFlags.setState({ date: "2026-12-07", flags: { "start@9:02": { reason: "outside_zone", meters: 600 } } });
