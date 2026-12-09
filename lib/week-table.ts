@@ -193,3 +193,23 @@ export function weekAction(week: Week): WeekAction | null {
   if (!week.mayConfirm && !week.mayDispute) return null;
   return { note: null, primary: week.mayConfirm ? { kind: "confirm", label: "Confirmar semana" } : null, dispute: week.mayDispute };
 }
+
+/** The table's own limit with large text: its figures grow up to this much, the rest of the page as the person asked. */
+export const TABLE_TEXT_LIMIT = 1.3;
+/** Day and total columns at the normal size, the gaps between the six columns and the row's side padding. */
+const FIXED_COLUMNS = 52 + 54;
+const GAPS = 5 * 4;
+const PADDING = 2 * 14;
+const CELL_SLACK = 2;
+
+/**
+ * One text size for the whole table (headings, hours, day and total): the person's, up to the table's limit, and only as far as
+ * the widest heading or hour (`widest`, measured at the normal size) still fits its column. Shrinking each text to its own cell
+ * left headings and hours at different sizes.
+ */
+export function tableScale(fontScale: number, tableWidth: number, widest: number): number {
+  const wanted = Math.min(Math.max(fontScale, 1), TABLE_TEXT_LIMIT);
+  if (tableWidth <= 0 || widest <= 0) return 1;
+  const fits = (tableWidth - PADDING - GAPS - 4 * CELL_SLACK) / (4 * widest + FIXED_COLUMNS);
+  return Math.max(1, Math.min(wanted, fits));
+}

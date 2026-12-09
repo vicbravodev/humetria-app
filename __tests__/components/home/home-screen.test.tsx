@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { authenticateAsync } from "expo-local-authentication";
 import { router } from "expo-router";
-import { StyleSheet } from "react-native";
 
 import HomeScreen from "../../../components/home/home-screen";
 import { useOffline } from "../../../hooks/use-offline";
@@ -10,6 +9,7 @@ import { useMarkFlags } from "../../../hooks/use-mark-flags";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { forgetDevice } from "../../../lib/auth";
+import { isRecord } from "../../../lib/guards";
 import { syncExitReminder } from "../../../lib/exit-reminder";
 import { syncGlances } from "../../../lib/glance";
 import { useFlash } from "../../../lib/flash";
@@ -133,7 +133,9 @@ describe("Hoy", () => {
     await fireEvent(screen.getByTestId("home-dock"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 150 } } });
 
     const scroll = screen.getByTestId("home-scroll");
-    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(150 + 12 + 16);
+    const style: unknown = scroll.props.contentContainerStyle;
+    const room = isRecord(style) ? style["paddingBottom"] : null;
+    expect(typeof room === "number" ? room : 0).toBeGreaterThanOrEqual(150 + 12 + 16);
   });
 
   it("puts the hours of the card on one line, never «14:2» over «9» (XXL text)", async () => {

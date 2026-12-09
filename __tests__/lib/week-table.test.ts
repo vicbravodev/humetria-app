@@ -1,5 +1,5 @@
 import type { Week, WeekDay, WeekMark } from "../../lib/week";
-import { weekAction, weekHead, weekRows } from "../../lib/week-table";
+import { tableScale, weekAction, weekHead, weekRows } from "../../lib/week-table";
 
 function mark(type: WeekMark["type"], time: string): WeekMark {
   return { id: `${type}-${time}`, type, time, clock: null, nextDay: false, corrected: false, offline: false, review: null, reviewNote: null };
@@ -110,5 +110,23 @@ describe("weekAction: the right step, fixed over the tabs", () => {
 
   it("offers nothing for a week already answered", () => {
     expect(weekAction({ ...WEEK, status: "confirmed", blocked: null, mayConfirm: false, mayDispute: false })).toBeNull();
+  });
+});
+
+describe("tableScale (one size for the whole table with large text)", () => {
+  it("follows the person's text up to the table's limit when the columns hold it", () => {
+    expect(tableScale(1.2, 600, 48)).toBe(1.2);
+    expect(tableScale(2, 900, 48)).toBe(1.3);
+  });
+
+  it("stops growing where the widest heading or hour no longer fits its column, the same for every text", () => {
+    // 4 columns of (48 s + 2), day and total 106 s, 20 of gaps, 28 of padding: 361 = 56 + (4·48 + 106) s → s ≈ 1.02.
+    expect(tableScale(1.3, 361, 48)).toBeCloseTo(1.02, 2);
+  });
+
+  it("never goes under the phone's normal size, and is 1 until the table is measured", () => {
+    expect(tableScale(1.3, 200, 48)).toBe(1);
+    expect(tableScale(1.3, 0, 0)).toBe(1);
+    expect(tableScale(0.85, 600, 48)).toBe(1);
   });
 });

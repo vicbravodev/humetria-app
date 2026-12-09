@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { createContext, useContext, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import Svg, { Path, Rect } from "react-native-svg";
@@ -7,16 +8,26 @@ import { durationLabel } from "../../lib/day";
 import { growFromLeft } from "../../lib/motion";
 import { fonts, radius, useTheme } from "../../lib/tokens";
 import type { Week } from "../../lib/week";
-import type { WeekRow, WorkRow } from "../../lib/week-table";
+import { tableScale, type WeekRow, type WorkRow } from "../../lib/week-table";
 
 const HEADS = ["Entrada", "Comida", "Regreso", "Salida"];
 const NAMES = ["entrada", "comida", "regreso", "salida"];
 const DAY_WIDTH = 52;
 const TOTAL_WIDTH = 54;
 
-/** The day and total columns grow with the text, as far as the table's own limit, so «mié 10» and «10:12» stay whole. */
+/**
+ * The table's one text size (`tableScale`) and whether even the normal size does not fit (a narrow phone): only then each
+ * text shrinks to its cell.
+ */
+const Scale = createContext<{ scale: number; tight: boolean }>({ scale: 1, tight: false });
+
+function useScale() {
+  return useContext(Scale);
+}
+
+/** The day and total columns grow with the table's text, so «mié 10» and «10:12» stay whole. */
 function useColumns(): { day: { width: number }; total: { width: number } } {
-  const scale = Math.min(Math.max(useWindowDimensions().fontScale, 1), TABLE_TEXT_LIMIT);
+  const { scale } = useScale();
   return { day: { width: Math.round(DAY_WIDTH * scale) }, total: { width: Math.round(TOTAL_WIDTH * scale) } };
 }
 
@@ -37,7 +48,8 @@ function rowLabel(row: WorkRow): string {
 /** The extra, apart from the day: striped in the company's color, its time on a little card. */
 function Extra({ minutes }: { minutes: number }) {
   const theme = useTheme();
-  const scale = Math.min(Math.max(useWindowDimensions().fontScale, 1), TABLE_TEXT_LIMIT);
+  const { scale: textScale } = useScale();
+  const scale = textScale;
   // Wide enough for «+0:02» on its card, at least, and wider with large text; longer extras grow, up to 70.
   const width = Math.round(Math.min(Math.max(46, 30 + minutes), 70) * scale);
   return (
@@ -50,33 +62,35 @@ function Extra({ minutes }: { minutes: number }) {
           return <Path key={String(index)} d={`M${String(x)} 20L${String(x + 20)} 0`} stroke={theme.acc} strokeWidth={3} />;
         })}
       </Svg>
-      <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} style={[styles.extraText, { color: theme.onSoft, backgroundColor: theme.card }]}>{`+${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`}</Text>
+      <Text maxFontSizeMultiplier={textScale} numberOfLines={1} style={[styles.extraText, { color: theme.onSoft, backgroundColor: theme.card }]}>{`+${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`}</Text>
     </View>
   );
 }
 
 function Cell({ value }: { value: string }) {
   const theme = useTheme();
+  const { scale, tight } = useScale();
   if (value === "falta") {
     return (
       <View style={styles.cell}>
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.falta, { backgroundColor: theme.warnBg, color: theme.warn }]}>falta</Text>
+        <Text maxFontSizeMultiplier={scale} numberOfLines={1} adjustsFontSizeToFit={tight} style={[styles.falta, { backgroundColor: theme.warnBg, color: theme.warn }]}>falta</Text>
       </View>
     );
   }
-  return <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.cell, styles.time, { color: value === "—" ? theme.ink3 : theme.ink }]}>{value}</Text>;
+  return <Text maxFontSizeMultiplier={scale} numberOfLines={1} adjustsFontSizeToFit={tight} style={[styles.cell, styles.time, { color: value === "—" ? theme.ink3 : theme.ink }]}>{value}</Text>;
 }
 
 function Row({ row, start, last, index }: { row: WeekRow; start: string; last: boolean; index: number }) {
   const theme = useTheme();
+  const { scale, tight } = useScale();
   const columns = useColumns();
   const under = { paddingLeft: columns.day.width + 4 };
   const line = last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line };
   if (row.kind === "rest") {
     return (
       <View accessible accessibilityLabel={`${row.label}, ${row.rest}`} style={[styles.rest, line]}>
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} style={[styles.day, styles.restDay, { minWidth: columns.day.width, color: theme.ink2 }]}>{row.label}</Text>
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.restText, { color: theme.ink3 }]}>{row.rest}</Text>
+        <Text maxFontSizeMultiplier={scale} numberOfLines={1} style={[styles.day, styles.restDay, { minWidth: columns.day.width, color: theme.ink2 }]}>{row.label}</Text>
+        <Text maxFontSizeMultiplier={scale} style={[styles.restText, { color: theme.ink3 }]}>{row.rest}</Text>
       </View>
     );
   }
@@ -93,9 +107,9 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
       style={({ pressed }) => [styles.row, line, pressed && Platform.OS === "ios" ? { backgroundColor: theme.fill } : null]}
     >
       <View style={styles.grid}>
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.day, columns.day, { color: theme.ink }]}>{row.label}</Text>
+        <Text maxFontSizeMultiplier={scale} numberOfLines={1} adjustsFontSizeToFit={tight} style={[styles.day, columns.day, { color: theme.ink }]}>{row.label}</Text>
         {row.cells.map((cell, index) => <Cell key={HEADS[index]} value={cell} />)}
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.total, columns.total, { color: warn ? theme.warn : theme.ink }]}>{row.total}</Text>
+        <Text maxFontSizeMultiplier={scale} numberOfLines={1} adjustsFontSizeToFit={tight} style={[styles.total, columns.total, { color: warn ? theme.warn : theme.ink }]}>{row.total}</Text>
       </View>
       <View style={[styles.barLine, under]}>
         <View style={[styles.track, { backgroundColor: theme.fill }]}>
@@ -106,33 +120,59 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
         </View>
         {row.extra > 0 ? <Extra minutes={row.extra} /> : null}
       </View>
-      {row.more === null ? null : <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.more, under, { color: theme.ink2 }]}>{row.more}</Text>}
-      {row.asked ? <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.asked, under, { color: theme.acc }]}>Corrección pedida</Text> : null}
+      {row.more === null ? null : <Text maxFontSizeMultiplier={scale} style={[styles.more, under, { color: theme.ink2 }]}>{row.more}</Text>}
+      {row.asked ? <Text maxFontSizeMultiplier={scale} style={[styles.asked, under, { color: theme.acc }]}>Corrección pedida</Text> : null}
     </Pressable>
   );
 }
 
 /** «El talonario»: the days in rows and each mark in its column, as the time card reads. */
 export function WeekTable({ week, rows }: { week: Week; rows: readonly WeekRow[] }) {
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState(0);
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  const widest = Math.max(0, ...Object.values(widths));
+  const measured = Object.keys(widths).length === MEASURED.length;
+  const scale = measured ? tableScale(fontScale, width, widest) : 1;
+  const tight = measured && width > 0 && !fitsAtOne(width, widest);
+  return (
+    <Scale.Provider value={{ scale, tight }}>
+      <Table week={week} rows={rows} onWidth={setWidth} onLabel={(label, at) => { setWidths((known) => (known[label] === at ? known : { ...known, [label]: at })); }} />
+    </Scale.Provider>
+  );
+}
+
+/** The headings and the widest hour, measured at the normal size: the widest decides how far the table's text can grow. */
+const MEASURED = [...HEADS, "00:00"];
+
+function fitsAtOne(width: number, widest: number): boolean {
+  return 4 * (widest + 2) + DAY_WIDTH + TOTAL_WIDTH + 20 + 28 <= width;
+}
+
+function Table({ week, rows, onWidth, onLabel }: { week: Week; rows: readonly WeekRow[]; onWidth: (width: number) => void; onLabel: (label: string, width: number) => void }) {
   const theme = useTheme();
   const columns = useColumns();
+  const { scale, tight } = useScale();
   return (
-    <View style={[styles.card, { backgroundColor: theme.card, borderRadius: radius.group }]}>
+    <View testID="week-table" onLayout={(event) => { onWidth(event.nativeEvent.layout.width); }} style={[styles.card, { backgroundColor: theme.card, borderRadius: radius.group }]}>
+      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.measure}>
+        {MEASURED.map((label) => (
+          <Text key={label} testID={`table-measure-${label}`} allowFontScaling={false} onLayout={(event) => { onLabel(label, event.nativeEvent.layout.width); }} style={label === "00:00" ? styles.time : styles.headText}>{label}</Text>
+        ))}
+      </View>
       <View style={[styles.grid, styles.head]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <View style={columns.day} />
-        {HEADS.map((head) => <Text key={head} maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.cell, styles.headText, { color: theme.ink2 }]}>{head}</Text>)}
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.headText, styles.totalHead, columns.total, { color: theme.ink2 }]}>Total</Text>
+        {HEADS.map((head) => <Text key={head} maxFontSizeMultiplier={scale} numberOfLines={1} adjustsFontSizeToFit={tight} style={[styles.cell, styles.headText, { color: theme.ink2 }]}>{head}</Text>)}
+        <Text maxFontSizeMultiplier={scale} style={[styles.headText, styles.totalHead, columns.total, { color: theme.ink2 }]}>Total</Text>
       </View>
       {rows.map((row, index) => <Row key={row.date} row={row} start={week.week.start} last={index === rows.length - 1} index={index} />)}
     </View>
   );
 }
 
-/** The table keeps its columns with large text: its figures grow up to this much, the rest of the page as the person asked. */
-const TABLE_TEXT_LIMIT = 1.3;
-
 const styles = StyleSheet.create({
   fromLeft: { transformOrigin: "left" },
+  measure: { position: "absolute", left: 0, top: 0, opacity: 0, alignItems: "flex-start" },
   card: { paddingTop: 12, paddingBottom: 4 },
   head: { paddingHorizontal: 14, paddingBottom: 8 },
   grid: { flexDirection: "row", alignItems: "center", gap: 4 },
