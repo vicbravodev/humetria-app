@@ -5,6 +5,7 @@ import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { warningFeel } from "../feel";
 import { DURATION, EASE_OUT, REDUCED_FADE, SPRINGS } from "../motion";
 import type { BrandedPalette } from "../brand";
+import { readableOn } from "../contrast";
 import { useTheme } from "../tokens";
 import { Icon, type IconName } from "./Icon";
 
@@ -61,6 +62,16 @@ export function Dialog({ title, body, buttons, icon, children }: DialogProps) {
     </Animated.View>
     </Modal>
   );
+}
+
+/**
+ * A button's text: on iPhone's filled capsule, its measured «on» color; otherwise a text button in the action's color (red when
+ * it erases), lifted until it reads at 4.5:1 on the card (round 5: a filled gray capsule inside the round card read as two
+ * outlines, and the action's blue gave 4.22:1 on the dark card).
+ */
+export function buttonColor(theme: BrandedPalette, look: DialogLook, button: DialogButton, android: boolean): string {
+  if (!android && button.primary === true) return button.danger === true ? look.onDanger : look.onPrimary;
+  return readableOn(button.danger === true ? theme.danger : theme.acc, look.card);
 }
 
 /** What the dialog is painted with: its card, the veil behind it and, in the dark on iPhone, the edge that lifts it. */
@@ -134,10 +145,7 @@ function Buttons({ buttons, android, look }: { buttons: readonly DialogButton[];
         ))}
       </View>
       {shown.map((button) => {
-        const filled = !android && button.primary === true;
-        // The step is the only capsule; the other is a text button, in the action's color (round 5: a filled gray capsule inside
-        // the round card read as two outlines, one inside the other).
-        const color = filled ? (button.danger === true ? look.onDanger : look.onPrimary) : button.danger === true ? theme.danger : theme.acc;
+        const color = buttonColor(theme, look, button, android);
         return (
           <Pressable
             key={button.label}

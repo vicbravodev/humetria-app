@@ -1,3 +1,4 @@
+import { readableOn } from "../../../lib/contrast";
 import { render, renderHook, screen } from "@testing-library/react-native";
 import { Platform } from "react-native";
 
@@ -20,6 +21,7 @@ describe("Button", () => {
     await render(<Button title="Corregir" kind="secondary" onPress={jest.fn()} />);
 
     expect(screen.getByRole("button", { name: "Corregir" })).toHaveStyle({ backgroundColor: result.current.fill });
-    expect(screen.getByText("Corregir")).toHaveStyle({ color: result.current.acc });
+    // The accent, lifted only as far as 4.5:1 on the gray fill demands (round 5).
+    expect(screen.getByText("Corregir")).toHaveStyle({ color: readableOn(result.current.acc, result.current.fill) });
   });
 });

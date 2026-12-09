@@ -1,3 +1,4 @@
+import { readableOn } from "../contrast";
 import { Platform, Pressable, StyleSheet, Text } from "react-native";
 import Animated from "react-native-reanimated";
 
@@ -36,7 +37,7 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
   const theme = useTheme();
   const android = Platform.OS === "android";
   const background = { prominent: theme.primary, secondary: android ? theme.secondaryContainer : theme.fill, plain: "transparent" }[kind];
-  const foreground = danger ? theme.danger : { prominent: theme.primaryForeground, secondary: android ? theme.onSecondaryContainer : glass ? theme.ink : theme.acc, plain: theme.primary }[kind];
+  const foreground = danger ? theme.danger : { prominent: theme.primaryForeground, secondary: android ? theme.onSecondaryContainer : glass ? theme.ink : readableOn(theme.acc, theme.fill), plain: theme.primary }[kind];
   const regular = kind === "prominent" ? (android ? 60 : 56) : kind === "secondary" ? 52 : MIN_TOUCH_TARGET;
   const height = small ? (android ? 40 : MIN_TOUCH_TARGET) : regular;
   const press = usePressScale();

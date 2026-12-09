@@ -2,7 +2,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react-native
 import { Platform, StyleSheet } from "react-native";
 
 import { brandPalette } from "../../../lib/brand";
-import { Dialog, dialogLook } from "../../../lib/components/Dialog";
+import { buttonColor, Dialog, dialogLook } from "../../../lib/components/Dialog";
+import { contrast } from "../../../lib/contrast";
 import { warningFeel } from "../../../lib/feel";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -110,5 +111,14 @@ describe("iPhone's secondary button (round 5: two outlines one inside the other)
 
     expect(screen.getByRole("button", { name: "Cancelar" })).toHaveStyle({ backgroundColor: "transparent" });
     expect(screen.getByRole("button", { name: "Salir" })).not.toHaveStyle({ backgroundColor: "transparent" });
+  });
+});
+
+describe("buttonColor (round 5: 4.22:1 in the dark)", () => {
+  it("lifts the text button's color until it reads at 4.5:1 on the dark card", () => {
+    const dark = brandPalette("dark", { light: { primary: "#1F4FA3", onPrimary: "#FFFFFF", soft: "#E8EEF8" }, dark: { primary: "#5B86D6", onPrimary: "#000000", soft: "#1E2A40" } }, "ios");
+    const look = dialogLook(dark, false);
+    expect(contrast(buttonColor(dark, look, { label: "Cancelar", onPress: jest.fn() }, false), look.card)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(buttonColor(dark, look, { label: "Quitar", danger: true, onPress: jest.fn() }, false), look.card)).toBeGreaterThanOrEqual(4.5);
   });
 });
