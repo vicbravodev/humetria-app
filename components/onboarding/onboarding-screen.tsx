@@ -1,94 +1,77 @@
 import { router } from "expo-router";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useOnboarding } from "../../hooks/use-onboarding";
 import { useSession } from "../../hooks/use-session";
-import { Badge, type BadgeTone } from "../../lib/components/Badge";
+import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
-import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
+import { Enter } from "../../lib/components/Motion";
 import { Screen } from "../../lib/components/Screen";
-import { Tile } from "../../lib/components/Tile";
-import type { Onboarding } from "../../lib/onboarding";
-import { DOCUMENT_STATUS, documentLine, missingData } from "../../lib/onboarding-words";
-import { fonts, useTheme } from "../../lib/tokens";
+import { onboardingNext, onboardingSteps, type OnboardingStep, type StepState } from "../../lib/onboarding-steps";
+import { radius, useTheme } from "../../lib/tokens";
 
-function Progress({ ready, total }: { ready: number; total: number }) {
+const ANDROID = Platform.OS === "android";
+
+/** The sign of a step: a green check, amber for what came back, a ring to do, a dashed ring for what waits on RH. */
+function Mark({ state }: { state: StepState }) {
   const theme = useTheme();
-  return (
-    <View style={styles.progress}>
-      <View style={styles.progressHead}>
-        <Text style={[styles.progressLabel, { color: theme.foreground }]}>Su expediente</Text>
-        <Text style={[styles.progressCount, { color: theme.mutedForeground }]}>{`${String(ready)} de ${String(total)} listos`}</Text>
-      </View>
-      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: total, now: ready }} style={[styles.track, { backgroundColor: theme.separator }]}>
-        <View style={[styles.fill, { backgroundColor: theme.primary, width: `${String(total === 0 ? 0 : Math.round((ready / total) * 100))}%` }]} />
-      </View>
-    </View>
-  );
+  switch (state) {
+    case "ok":
+      return (
+        <View style={[styles.mark, { backgroundColor: theme.ok }]}>
+          <Icon name={ICONS.done} color="#FFFFFF" size={14} />
+        </View>
+      );
+    case "warn":
+      return (
+        <View style={[styles.mark, { backgroundColor: theme.warnBg }]}>
+          <Icon name={ICONS.warn} color={theme.warn} size={15} />
+        </View>
+      );
+    case "todo":
+      return <View style={[styles.mark, styles.ring, { borderColor: theme.ink2 }]} />;
+    case "wait":
+      return <View style={[styles.mark, styles.ring, { borderColor: theme.ink3, borderStyle: "dashed" }]} />;
+  }
 }
 
-function Trailing({ label, tone, opens }: { label: string; tone: BadgeTone; opens: boolean }) {
+function Step({ step, last }: { step: OnboardingStep; last: boolean }) {
   const theme = useTheme();
+  const color = { ok: theme.ok, todo: theme.ink2, warn: theme.warn, wait: theme.ink3 }[step.state];
+  const content = (
+    <>
+      <Mark state={step.state} />
+      <View style={styles.words}>
+        <Text style={[styles.title, { color: theme.ink }]}>{step.title}</Text>
+        <Text style={[styles.line, { color }]}>{step.line}</Text>
+      </View>
+      {step.opens !== null && step.state !== "ok" ? <Icon name={ICONS.chevron} color={theme.ink3} size={16} /> : null}
+    </>
+  );
+  const rowStyle = [styles.row, last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }];
+  const opens = step.opens;
+  if (opens === null) return <View accessible style={rowStyle}>{content}</View>;
   return (
-    <View style={styles.trailing}>
-      <Badge label={label} tone={tone} />
-      {opens ? <Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} /> : null}
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${step.title}, ${step.line}`}
+      android_ripple={{ color: theme.line }}
+      onPress={() => {
+        router.push(opens);
+      }}
+      style={({ pressed }) => [rowStyle, pressed && !ANDROID ? { opacity: 0.6 } : null]}
+    >
+      {content}
+    </Pressable>
   );
 }
 
-function Documents({ onboarding }: { onboarding: Onboarding }) {
-  if (onboarding.documents.length === 0) return null;
-  return (
-    <ListGroup title="1 · Sus documentos">
-      {onboarding.documents.map((document, index) => {
-        const status = DOCUMENT_STATUS[document.status];
-        const opens = document.status === "pending" || document.status === "rejected";
-        const line = documentLine(document);
-        return (
-          <ListRow
-            key={document.id}
-            first={index === 0}
-            title={document.name}
-            {...(line === undefined ? {} : { subtitle: line })}
-            accessibilityLabel={`${document.name}, ${status.label}`}
-            leading={<Tile icon={ICONS.document} />}
-            trailing={<Trailing label={status.label} tone={status.tone} opens={opens} />}
-            {...(opens ? { onPress: () => {
-              router.push({ pathname: "/onboarding/document", params: { id: document.id } });
-            } } : {})}
-          />
-        );
-      })}
-    </ListGroup>
-  );
-}
-
-function Contract({ onboarding }: { onboarding: Onboarding }) {
-  const sheet = onboarding.contractSheet;
-  if (sheet === null) return null;
-  const state: { label: string; tone: BadgeTone } = sheet.acknowledged ? { label: "Firmado", tone: "success" } : sheet.sign !== null ? { label: "Por firmar", tone: "warning" } : { label: "En preparación", tone: "muted" };
-  const opens = sheet.acknowledged || sheet.sign !== null;
-  return (
-    <ListGroup title="3 · Su contrato">
-      <ListRow
-        first
-        title="Su contrato"
-        subtitle="Léalo y firme que lo recibió"
-        accessibilityLabel={`Su contrato, ${state.label}`}
-        leading={<Tile icon={ICONS.key} />}
-        trailing={<Trailing label={state.label} tone={state.tone} opens={opens} />}
-        {...(opens ? { onPress: () => {
-          router.push("/onboarding/contract");
-        } } : {})}
-      />
-    </ListGroup>
-  );
-}
-
-/** «Mi ingreso»: three steps of the file of a new person; a rejected document says why. */
+/** «Mi ingreso»: the data, each document and the contract in one list; the first thing to do waits at the bottom. */
 export default function OnboardingScreen() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useOnboarding(session);
 
@@ -102,39 +85,49 @@ export default function OnboardingScreen() {
       />
     );
   }
-  const missing = missingData(data);
-  const dataState: { label: string; tone: BadgeTone } = missing === 0 ? { label: "Completos", tone: "success" } : { label: `Faltan ${String(missing)}`, tone: "warning" };
+  const steps = onboardingSteps(data);
+  const next = onboardingNext(steps);
 
   return (
-    <Screen title="Mi ingreso" onBack={() => {
-      router.back();
-    }}>
-      <Progress ready={data.progress.ready} total={data.progress.total} />
-      <Documents onboarding={data} />
-      <ListGroup title="2 · Sus datos">
-        <ListRow
-          first
-          title="Sus datos"
-          subtitle="CURP, RFC, NSS, domicilio y beneficiarios"
-          accessibilityLabel={`Sus datos, ${dataState.label}`}
-          leading={<Tile icon={ICONS.person} />}
-          trailing={<Trailing label={dataState.label} tone={dataState.tone} opens />}
-          onPress={() => {
-            router.push("/onboarding/data");
-          }}
-        />
-      </ListGroup>
-      <Contract onboarding={data} />
-    </Screen>
+    <View style={styles.page}>
+      <Screen
+        title="Mi ingreso"
+        subtitle={`${String(data.progress.ready)} de ${String(data.progress.total)} listos. Recursos Humanos revisa cada documento.`}
+        onBack={() => {
+          router.back();
+        }}
+        onRefresh={refetch}
+      >
+        <Enter index={0}>
+          <View style={[styles.card, { backgroundColor: theme.card, borderRadius: ANDROID ? 20 : radius.card }]}>
+            {steps.map((step, index) => (
+              <Step key={step.key} step={step} last={index === steps.length - 1} />
+            ))}
+          </View>
+        </Enter>
+      </Screen>
+      {next === null ? null : (
+        <View style={[styles.foot, { bottom: insets.bottom + (ANDROID ? 16 : 8), left: ANDROID ? 16 : 20, right: ANDROID ? 16 : 20 }]}>
+          <Button
+            title={next.label}
+            onPress={() => {
+              router.push(next.opens);
+            }}
+          />
+        </View>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  progress: { gap: 8 },
-  progressHead: { flexDirection: "row", justifyContent: "space-between" },
-  progressLabel: { fontSize: 15, fontFamily: fonts.semibold },
-  progressCount: { fontSize: 15, fontFamily: fonts.regular },
-  track: { height: 8, borderRadius: 999, overflow: "hidden" },
-  fill: { height: 8, borderRadius: 999 },
-  trailing: { flexDirection: "row", alignItems: "center", gap: 6 },
+  page: { flex: 1 },
+  card: { paddingHorizontal: 16, paddingVertical: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingVertical: 8 },
+  mark: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  ring: { borderWidth: 2 },
+  words: { flex: 1 },
+  title: { fontSize: 16, lineHeight: 21, fontWeight: "500" },
+  line: { fontSize: 14, lineHeight: 19 },
+  foot: { position: "absolute" },
 });
