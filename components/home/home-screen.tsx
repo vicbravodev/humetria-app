@@ -123,7 +123,7 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
   const hours = weekHours(week.data, today);
   const lunch = day?.schedule?.lunchMinutes ?? null;
   // With the hours hidden, the exit time hides too: the hours worked could be read from it.
-  const summary = day === null || !visible ? null : daySummary(day, now, lunch, hours);
+  const summary = day === null || !visible ? null : daySummary(day, now, hours);
   const plan = day === null ? null : dayPlan(day, now);
 
   return (

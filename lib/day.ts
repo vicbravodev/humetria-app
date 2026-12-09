@@ -19,8 +19,12 @@ export interface DayMark {
 export interface Day {
   center: string | null;
   timezone: string;
-  /** `lunchMinutes`: how long the lunch lasts, where RH set it (null or absent: not set, the app never guesses one). */
-  schedule: { start: string | null; minutes: number; lunchMinutes?: number | null } | null;
+  /**
+   * `lunchMinutes`: how long the lunch lasts, where RH set it (null or absent: not set, the app never guesses one).
+   * `lunchCountedMinutes`: how much of it counts as worked (LFT 63 and 64): the half hour of a continuous day, all of it when
+   * the person cannot leave, none in a discontinuous one.
+   */
+  schedule: { start: string | null; minutes: number; lunchMinutes?: number | null; lunchCountedMinutes?: number | null } | null;
   marks: DayMark[];
   next: NextMark[];
 }
@@ -60,6 +64,33 @@ export function workedMinutes(marks: readonly DayMark[], now: Date): number {
   }
   if (openedAt !== null) total += Math.max(0, now.getTime() - openedAt);
   return Math.floor(total / 60_000);
+}
+
+/** The pauses of the day up to now: from each «Salir a comer» to its return (or now). */
+function pauseMinutes(marks: readonly DayMark[], now: Date): number {
+  let total = 0;
+  let pausedAt: number | null = null;
+  for (const mark of marks) {
+    const at = Date.parse(mark.at);
+    if (mark.type === "break_start") pausedAt = at;
+    else if (pausedAt !== null) {
+      total += at - pausedAt;
+      pausedAt = null;
+    }
+  }
+  if (pausedAt !== null) total += Math.max(0, now.getTime() - pausedAt);
+  return Math.floor(total / 60_000);
+}
+
+/** The part of the lunch taken so far that counts as worked, per the schedule's rule. */
+export function countedLunch(day: Day, now: Date): number {
+  const counted = day.schedule?.lunchCountedMinutes ?? 0;
+  return counted > 0 ? Math.min(counted, pauseMinutes(day.marks, now)) : 0;
+}
+
+/** The worked time of the day as the law counts it: the stretches between marks and the counted part of the lunch. */
+export function dayWorked(day: Day, now: Date): number {
+  return workedMinutes(day.marks, now) + countedLunch(day, now);
 }
 
 export function durationLabel(minutes: number): string {
@@ -134,7 +165,7 @@ function actions(state: DayState, day: Day, worked: number): [DayAction | null, 
 /** The day as Inicio shows it: what is happening and the probable next step big, the other small (PWA logic). */
 export function dayPlan(day: Day, now: Date): DayPlan {
   const state = stateOf(day.marks, day.next);
-  const worked = workedMinutes(day.marks, now);
+  const worked = dayWorked(day, now);
   const [primary, secondary] = actions(state, day, worked);
   const big = allowed(day.next, primary);
   const small = allowed(day.next, secondary);

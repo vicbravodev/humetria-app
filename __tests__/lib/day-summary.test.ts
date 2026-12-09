@@ -2,8 +2,9 @@ import type { Day } from "../../lib/day";
 import { daySummary, hoursClock, weekLine } from "../../lib/day-summary";
 
 const STRONG = { qr: false, zone: true, key: true };
-const day = (marks: Day["marks"], next: Day["next"]): Day => ({
-  center: "Centro", timezone: "America/Mexico_City", schedule: { start: "09:00", minutes: 480 }, marks, next,
+type Lunch = { lunchMinutes?: number | null; lunchCountedMinutes?: number | null };
+const day = (marks: Day["marks"], next: Day["next"], lunch: Lunch = { lunchMinutes: 60, lunchCountedMinutes: 0 }): Day => ({
+  center: "Centro", timezone: "America/Mexico_City", schedule: { start: "09:00", minutes: 480, ...lunch }, marks, next,
 });
 // 9:22 in Mexico City.
 const entry = { type: "start" as const, time: "09:22", at: "2026-12-09T15:22:00Z", evidence: STRONG };
@@ -14,38 +15,38 @@ const WEEK = { before: 1498, scheduled: 2400 };
 
 describe("daySummary", () => {
   it("before the entry: the entry time and the exit of the schedule, with the lunch RH set", () => {
-    const summary = daySummary(day([], ["start"]), new Date("2026-12-09T14:00:00Z"), 60, WEEK);
+    const summary = daySummary(day([], ["start"]), new Date("2026-12-09T14:00:00Z"), WEEK);
     expect(summary).toMatchObject({ head: "Entrada a las 9:00", sub: "Su horario de hoy", left: "9:00", right: "18:00", now: null, weekRow: true });
   });
 
   it("working before lunch: the exit counting the lunch of the schedule, and says so", () => {
     // 3 h 12 min worked at 12:34.
-    const summary = daySummary(day([entry], ["break_start", "end"]), new Date("2026-12-09T18:34:00Z"), 60, WEEK);
+    const summary = daySummary(day([entry], ["break_start", "end"]), new Date("2026-12-09T18:34:00Z"), WEEK);
     expect(summary).toMatchObject({ head: "Sale a las 18:22", sub: "Si come 1 h, como dice su horario", left: "9:22", right: "18:22" });
     expect(summary?.now).toBeCloseTo(192 / 540);
   });
 
   it("without a lunch set by RH it says the exit does not count it, never guesses one", () => {
-    const summary = daySummary(day([entry], ["break_start", "end"]), new Date("2026-12-09T18:34:00Z"), null, null);
+    const summary = daySummary(day([entry], ["break_start", "end"], { lunchMinutes: null }), new Date("2026-12-09T18:34:00Z"), null);
     expect(summary).toMatchObject({ head: "Sale a las 17:22", sub: "Sin contar su comida", weekRow: false });
   });
 
   it("at lunch: the exit if the person comes back on time, and the lunch on the ruler", () => {
     // At lunch since 14:01 (4 h 39 min worked), 14:25 now.
-    const summary = daySummary(day([entry, lunch], ["break_end", "end"]), new Date("2026-12-09T20:25:00Z"), 60, WEEK);
+    const summary = daySummary(day([entry, lunch], ["break_end", "end"]), new Date("2026-12-09T20:25:00Z"), WEEK);
     expect(summary).toMatchObject({ head: "Sale a las 18:22", sub: "Si regresa a las 15:01" });
     expect(summary?.segments.map((part) => part.kind)).toEqual(["work", "lunch"]);
   });
 
   it("once the day ended: when the person left and the week so far, the whole ruler, no «ahora»", () => {
-    const summary = daySummary(day([entry, lunch, back, exit], ["start"]), new Date("2026-12-10T01:00:00Z"), 60, WEEK);
+    const summary = daySummary(day([entry, lunch, back, exit], ["start"]), new Date("2026-12-10T01:00:00Z"), WEEK);
     expect(summary).toMatchObject({ head: "Salió a las 18:24", sub: "Esta semana: 33:00 de 40 h", now: null, left: "9:22", right: "18:24", weekRow: false });
     expect(summary?.segments.map((part) => part.kind)).toEqual(["work", "lunch", "work"]);
     expect(summary?.segments.at(-1)?.to).toBe(1);
   });
 
   it("says the day is done when the agreed hours are worked and the person is still in", () => {
-    const summary = daySummary(day([entry, lunch, back], ["break_start", "end"]), new Date("2026-12-10T00:30:00Z"), 60, WEEK);
+    const summary = daySummary(day([entry, lunch, back], ["break_start", "end"]), new Date("2026-12-10T00:30:00Z"), WEEK);
     expect(summary).toMatchObject({ head: "Ya cumplió su jornada", sub: "Puede marcar su salida" });
   });
 });
@@ -54,5 +55,29 @@ describe("week hours", () => {
   it("writes the week as a clock and adds today", () => {
     expect(hoursClock(1690)).toBe("28:10");
     expect(weekLine(WEEK, 192)).toBe("28:10 de 40 h");
+  });
+
+  describe("the lunch as the law counts it (LFT 63 and 64)", () => {
+    const continuous = { lunchMinutes: 60, lunchCountedMinutes: 30 };
+    const stays = { lunchMinutes: 60, lunchCountedMinutes: 60 };
+
+    it("before the entry: the half hour of a continuous day counts, so the exit comes 30 min sooner", () => {
+      const summary = daySummary(day([], ["start"], continuous), new Date("2026-12-09T14:00:00Z"), WEEK);
+      expect(summary).toMatchObject({ head: "Entrada a las 9:00", right: "17:30" });
+    });
+
+    it("working before lunch: the exit counts only the part of the lunch that is not paid", () => {
+      expect(daySummary(day([entry], ["break_start", "end"], continuous), new Date("2026-12-09T18:34:00Z"), WEEK)).toMatchObject({ head: "Sale a las 17:52", sub: "Si come 1 h; 30 min cuentan como trabajo" });
+      expect(daySummary(day([entry], ["break_start", "end"], stays), new Date("2026-12-09T18:34:00Z"), WEEK)).toMatchObject({ head: "Sale a las 17:22", sub: "Su comida de 1 h cuenta como trabajo" });
+    });
+
+    it("at lunch and after it, the exit stays where it was: the counted part is already work", () => {
+      expect(daySummary(day([entry, lunch], ["break_end", "end"], continuous), new Date("2026-12-09T20:25:00Z"), WEEK)).toMatchObject({ head: "Sale a las 17:52", sub: "Si regresa a las 15:01" });
+      expect(daySummary(day([entry, lunch, back], ["break_start", "end"], continuous), new Date("2026-12-09T22:00:00Z"), WEEK)).toMatchObject({ head: "Sale a las 17:52" });
+    });
+
+    it("the day ended: the worked time includes the counted lunch", () => {
+      expect(daySummary(day([entry, lunch, back, exit], ["start"], continuous), new Date("2026-12-10T01:00:00Z"), null)).toMatchObject({ sub: "Trabajó 8 h 32 min" });
+    });
   });
 });

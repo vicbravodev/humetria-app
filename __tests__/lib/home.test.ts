@@ -49,11 +49,14 @@ describe("fetchHome", () => {
     expect(marks?.map((mark) => mark.evidence)).toEqual([{ qr: true, zone: true, key: true }, null]);
   });
 
-  it("reads how long the lunch lasts where RH set it, and nothing where the server does not say it", async () => {
-    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60 }));
+  it("reads how long the lunch lasts and how much of it counts, where RH set it, and nothing where the server does not say it", async () => {
+    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 30 }));
     jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480 }));
+    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 90 }));
 
-    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60 });
-    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: null });
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 30 });
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: null, lunchCountedMinutes: null });
+    // Never more than the lunch itself.
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 60 });
   });
 });

@@ -1,4 +1,4 @@
-import { bandDate, bandLine, dayPlan, durationLabel, fullDate, greeting, longDate, shortStamp, workedMinutes, type DayMark } from "../../lib/day";
+import { bandDate, bandLine, dayPlan, dayWorked, durationLabel, fullDate, greeting, longDate, shortStamp, workedMinutes, type DayMark } from "../../lib/day";
 
 function mark(type: DayMark["type"], at: string, time: string): DayMark {
   return { type, at, time };
@@ -30,6 +30,30 @@ describe("workedMinutes", () => {
 
   it("is zero before the entry", () => {
     expect(workedMinutes([], new Date("2026-12-07T18:00:00Z"))).toBe(0);
+  });
+});
+
+describe("dayWorked: the lunch counts as the law says, as far as it was taken", () => {
+  const withLunch = (counted: number | null, marks: DayMark[]) => ({ ...day(marks, ["end"]), schedule: { ...schedule, lunchMinutes: 60, lunchCountedMinutes: counted } });
+
+  it("a continuous day adds the paid half hour of the lunch taken", () => {
+    expect(dayWorked(withLunch(30, [start, lunch, back]), new Date("2026-12-07T23:20:00Z"))).toBe(468);
+  });
+
+  it("adds what is counted while the lunch goes on, up to the counted part", () => {
+    expect(dayWorked(withLunch(30, [start, lunch]), new Date("2026-12-07T20:20:00Z"))).toBe(318);
+    expect(dayWorked(withLunch(30, [start, lunch]), new Date("2026-12-07T20:58:00Z"))).toBe(328);
+  });
+
+  it("adds only the lunch taken, when it was shorter than the counted part", () => {
+    const short = mark("break_end", "2026-12-07T20:20:00Z", "14:20");
+    expect(dayWorked(withLunch(60, [start, lunch, short]), new Date("2026-12-07T21:00:00Z"))).toBe(358);
+  });
+
+  it("adds nothing in a discontinuous day or without the rule", () => {
+    expect(dayWorked(withLunch(0, [start, lunch, back]), new Date("2026-12-07T23:20:00Z"))).toBe(438);
+    expect(dayWorked(withLunch(null, [start, lunch, back]), new Date("2026-12-07T23:20:00Z"))).toBe(438);
+    expect(dayWorked(day([start, lunch, back], ["end"]), new Date("2026-12-07T23:20:00Z"))).toBe(438);
   });
 });
 

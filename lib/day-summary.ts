@@ -1,9 +1,11 @@
 import type { Day } from "./day";
-import { dayPlan, durationLabel, workedMinutes } from "./day";
+import { countedLunch, dayPlan, durationLabel } from "./day";
 
 /*
  * «Su día» under the punch card of Hoy (canvas «La hora a la que sale»): when the person leaves, and the ruler of the day with
- * only the hours that matter (entry, now, exit), no axis. The lunch is counted only where RH set how long it lasts.
+ * only the hours that matter (entry, now, exit), no axis. The lunch is counted only where RH set how long it lasts, and the
+ * part of it the law counts as worked (LFT 63 and 64: the half hour of a continuous day, or all of it when the person cannot
+ * leave) does not push the exit later.
  */
 
 export interface RulerSegment {
@@ -69,11 +71,13 @@ function stretches(day: Day, until: number): { from: number; to: number; kind: "
   return out;
 }
 
-export function daySummary(day: Day, now: Date, lunchMinutes: number | null, week: WeekHours | null): DaySummary | null {
+export function daySummary(day: Day, now: Date, week: WeekHours | null): DaySummary | null {
   const plan = dayPlan(day, now);
   const schedule = day.schedule;
   const tz = day.timezone;
+  const lunchMinutes = schedule?.lunchMinutes ?? null;
   const lunch = lunchMinutes ?? 0;
+  const counted = Math.min(lunch, schedule?.lunchCountedMinutes ?? 0);
   if (plan.state === "none") return null;
 
   if (plan.state === "not_started") {
@@ -85,7 +89,7 @@ export function daySummary(day: Day, now: Date, lunchMinutes: number | null, wee
       segments: [],
       now: null,
       left: start,
-      right: start === null ? null : plusMinutes(start, schedule.minutes + lunch),
+      right: start === null ? null : plusMinutes(start, schedule.minutes + lunch - counted),
       weekRow: week !== null,
     };
   }
@@ -98,7 +102,7 @@ export function daySummary(day: Day, now: Date, lunchMinutes: number | null, wee
     const last = day.marks.at(-1);
     const end = last === undefined ? now.getTime() : Date.parse(last.at);
     const span = Math.max(1, end - begin);
-    const worked = workedMinutes(day.marks, now);
+    const worked = plan.worked;
     return {
       head: `Salió a las ${clock(last?.time ?? "")}`,
       sub: week === null ? `Trabajó ${durationLabel(worked)}` : `Esta semana: ${weekLine(week, worked)}`,
@@ -118,11 +122,20 @@ export function daySummary(day: Day, now: Date, lunchMinutes: number | null, wee
   if (plan.state === "on_break") {
     const since = last === undefined ? now.getTime() : Date.parse(last.at);
     const lasted = (now.getTime() - since) / MINUTE;
-    pending = lunchMinutes === null ? 0 : Math.max(0, lunchMinutes - lasted);
+    // The rest of the lunch, less what of it still counts as worked.
+    const ahead = lunchMinutes === null ? 0 : Math.max(0, lunchMinutes - lasted);
+    pending = ahead - Math.max(0, Math.min(ahead, counted - countedLunch(day, now)));
     sub = lunchMinutes === null ? "Si regresa ahora" : `Si regresa a las ${localTime(since + lunchMinutes * MINUTE, tz)}`;
   } else if (!tookLunch) {
-    pending = lunch;
-    sub = lunchMinutes === null ? "Sin contar su comida" : `Si come ${durationLabel(lunchMinutes)}, como dice su horario`;
+    pending = lunch - counted;
+    sub =
+      lunchMinutes === null
+        ? "Sin contar su comida"
+        : counted === 0
+          ? `Si come ${durationLabel(lunchMinutes)}, como dice su horario`
+          : counted >= lunchMinutes
+            ? `Su comida de ${durationLabel(lunchMinutes)} cuenta como trabajo`
+            : `Si come ${durationLabel(lunchMinutes)}; ${durationLabel(counted)} cuentan como trabajo`;
   } else {
     sub = "Si no hace otra pausa";
   }

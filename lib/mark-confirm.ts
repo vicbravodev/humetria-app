@@ -1,5 +1,5 @@
 import type { NextMark } from "../types/worker";
-import { type Day, durationLabel, workedMinutes } from "./day";
+import { type Day, durationLabel, dayWorked } from "./day";
 
 export interface Confirmation {
   title: string;
@@ -21,7 +21,7 @@ function clock(time: string): string {
  */
 export function beforeMarking(day: Day, type: NextMark, now: Date): Confirmation | null {
   const last = day.marks.at(-1);
-  const worked = workedMinutes(day.marks, now);
+  const worked = dayWorked(day, now);
   const planned = day.schedule?.minutes ?? null;
 
   if (type === "start" && last?.type === "end") {

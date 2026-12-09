@@ -89,7 +89,11 @@ function isHomeData(value: unknown): value is RawHome {
 function scheduleOf(schedule: Day["schedule"]): Day["schedule"] {
   if (schedule === null) return null;
   const lunch: unknown = schedule.lunchMinutes;
-  return { start: schedule.start, minutes: schedule.minutes, lunchMinutes: typeof lunch === "number" && lunch >= 0 ? lunch : null };
+  const counted: unknown = schedule.lunchCountedMinutes;
+  const lunchMinutes = typeof lunch === "number" && lunch >= 0 ? lunch : null;
+  // Never more than the lunch itself, and nothing without one.
+  const lunchCountedMinutes = lunchMinutes === null || typeof counted !== "number" || counted < 0 ? null : Math.min(counted, lunchMinutes);
+  return { start: schedule.start, minutes: schedule.minutes, lunchMinutes, lunchCountedMinutes };
 }
 
 export async function fetchHome(slug: string, sessionToken: string): Promise<HomeData> {
