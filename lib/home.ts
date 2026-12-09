@@ -85,6 +85,13 @@ function isHomeData(value: unknown): value is RawHome {
   );
 }
 
+/** The schedule as the app reads it: the lunch only when it is a number of minutes. */
+function scheduleOf(schedule: Day["schedule"]): Day["schedule"] {
+  if (schedule === null) return null;
+  const lunch: unknown = schedule.lunchMinutes;
+  return { start: schedule.start, minutes: schedule.minutes, lunchMinutes: typeof lunch === "number" && lunch >= 0 ? lunch : null };
+}
+
 export async function fetchHome(slug: string, sessionToken: string): Promise<HomeData> {
   const response = await apiFetch(`/companies/${encodeURIComponent(slug)}/home`, { sessionToken });
   if (!isHomeData(response)) throw new ApiError("invalid_response", 200);
@@ -92,6 +99,6 @@ export async function fetchHome(slug: string, sessionToken: string): Promise<Hom
   return {
     ...response,
     company: companyOf(response.company, response.company.name),
-    day: day === null ? null : { ...day, marks: day.marks.map((mark) => ({ ...mark, evidence: evidenceOf(mark.evidence) })) },
+    day: day === null ? null : { ...day, schedule: scheduleOf(day.schedule), marks: day.marks.map((mark) => ({ ...mark, evidence: evidenceOf(mark.evidence) })) },
   };
 }

@@ -90,7 +90,7 @@ export default function AccountScreen() {
   }
 
   return (
-    <Screen title="Cuenta" top={<LogoChip company={data.company} tint={theme.band} onTint={theme.onBand} outlined />}>
+    <Screen title="Cuenta" top={<LogoChip company={data.company} outlined />}>
       <ListGroup>
         <ListRow
           first

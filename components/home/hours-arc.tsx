@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect } from "react";
+import { StyleSheet } from "react-native";
 import Animated, { ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
@@ -34,10 +34,12 @@ const WIDTH = 7;
 interface HoursArcProps {
   fill: ArcFill;
   label: string;
-  /** The color of the text and of the hours, on the band. */
+  /** The color of the hours on the band. */
   color: string;
-  /** The hours inside the arch, or the step to see them. */
-  children: ReactNode;
+  /** The part still to fill. */
+  track: string;
+  /** Its width; the height follows the symbol's proportion. */
+  size?: number;
 }
 
 /** The hours run along the arch from where they were to where they are: from the foot when Hoy opens, a stretch after a mark. */
@@ -62,35 +64,31 @@ function WorkedPath({ worked, color }: { worked: number; color: string }) {
 }
 
 /** The hours fill the h of the symbol toward the agreed day; at lunch, the time away shows after them, paler. */
-export function HoursArc({ fill, label, color, children }: HoursArcProps) {
+export function HoursArc({ fill, label, color, track, size = 132 }: HoursArcProps) {
   const worked = fill.worked * ARCH_LENGTH;
-  const track = `${color}3D`;
   const pause = fill.pause;
 
   return (
-    <View style={styles.box}>
-      <Svg accessibilityRole="image" accessibilityLabel={label} width={212} height={201} viewBox="0 2 64 61">
-        <Path d={STEM} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
-        <Path d={ARCH} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
-        {pause !== null && pause.to > pause.from ? (
-          <Path
-            testID="arc-pause"
-            d={ARCH}
-            fill="none"
-            stroke={`${color}8C`}
-            strokeWidth={WIDTH}
-            strokeLinecap="round"
-            strokeDasharray={[0, pause.from * ARCH_LENGTH, (pause.to - pause.from) * ARCH_LENGTH, ARCH_LENGTH * 2]}
-          />
-        ) : null}
-        {worked > 0 ? <WorkedPath worked={worked} color={color} /> : null}
-      </Svg>
-      <View style={styles.inside}>{children}</View>
-    </View>
+    <Svg accessibilityRole="image" accessibilityLabel={label} width={size} height={Math.round((size * 61) / 64)} viewBox="0 2 64 61" style={styles.svg}>
+      <Path d={STEM} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
+      <Path d={ARCH} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
+      {pause !== null && pause.to > pause.from ? (
+        <Path
+          testID="arc-pause"
+          d={ARCH}
+          fill="none"
+          stroke={color}
+          strokeOpacity={0.45}
+          strokeWidth={WIDTH}
+          strokeLinecap="round"
+          strokeDasharray={[0, pause.from * ARCH_LENGTH, (pause.to - pause.from) * ARCH_LENGTH, ARCH_LENGTH * 2]}
+        />
+      ) : null}
+      {worked > 0 ? <WorkedPath worked={worked} color={color} /> : null}
+    </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { width: 212, height: 201, alignSelf: "center" },
-  inside: { position: "absolute", left: 0, right: 0, top: 96, alignItems: "center" },
+  svg: { overflow: "visible", flexShrink: 0 },
 });

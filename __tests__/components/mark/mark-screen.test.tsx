@@ -57,6 +57,7 @@ jest.mock("../../../lib/mark-flow");
 jest.mock("expo-local-authentication", () => ({
   ...jest.requireActual<object>("expo-local-authentication"),
   supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
+  isEnrolledAsync: jest.fn(() => Promise.resolve(true)),
 }));
 jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../../lib/live-day", () => ({ askLiveDay: jest.fn(() => Promise.resolve()) }));

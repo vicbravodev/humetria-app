@@ -27,6 +27,7 @@ export interface BrandedPalette extends Palette {
   onBand: string;
   /** The part of the h still to fill, on the band. */
   bandTrack: string;
+  dark: boolean;
 }
 
 export type Platform = "ios" | "android";
@@ -114,7 +115,7 @@ function iosPalette(scheme: "light" | "dark", brand: CompanyColors): BrandedPale
   const onBand = scheme === "light" ? picked.onColor : "#FFFFFF";
   const { primary } = fidelityPalettes(picked.color);
   const onSoft = scheme === "light" ? tone.primary : primary(88);
-  return { ...withAliases({ ...IOS[scheme], acc: tone.primary, onAcc: tone.onPrimary, soft: tone.soft, onSoft }), band, onBand, bandTrack: mix(band, onBand, 0.22) };
+  return { ...withAliases({ ...IOS[scheme], acc: tone.primary, onAcc: tone.onPrimary, soft: tone.soft, onSoft }), band, onBand, bandTrack: mix(band, onBand, 0.22), dark: scheme === "dark" };
 }
 
 /**
@@ -133,7 +134,7 @@ function androidPalette(scheme: "light" | "dark", brand: CompanyColors): Branded
       line: neutralVariant(80), acc: primary(40), onAcc: "#FFFFFF", soft: secondary(90), onSoft: secondary(10), nav: neutral(94),
       glass: neutral(94), glassEdge: neutralVariant(80), ...signals,
     };
-    return { ...withAliases(roles), band, onBand, bandTrack: mix(band, onBand, 0.16) };
+    return { ...withAliases(roles), band, onBand, bandTrack: mix(band, onBand, 0.16), dark: false };
   }
   const band = primary(27);
   const onBand = primary(92);
@@ -142,7 +143,7 @@ function androidPalette(scheme: "light" | "dark", brand: CompanyColors): Branded
     line: neutralVariant(30), acc: primary(80), onAcc: primary(20), soft: secondary(30), onSoft: secondary(90), nav: neutral(12),
     glass: neutral(17), glassEdge: neutralVariant(30), ...signals,
   };
-  return { ...withAliases(roles), band, onBand, bandTrack: mix(band, onBand, 0.2) };
+  return { ...withAliases(roles), band, onBand, bandTrack: mix(band, onBand, 0.2), dark: true };
 }
 
 /** The look of the company on this platform, in the light or the dark look; Humetría's jade when the company set no color. */

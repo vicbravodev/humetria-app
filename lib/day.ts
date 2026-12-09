@@ -19,7 +19,8 @@ export interface DayMark {
 export interface Day {
   center: string | null;
   timezone: string;
-  schedule: { start: string | null; minutes: number } | null;
+  /** `lunchMinutes`: how long the lunch lasts, where RH set it (null or absent: not set, the app never guesses one). */
+  schedule: { start: string | null; minutes: number; lunchMinutes?: number | null } | null;
   marks: DayMark[];
   next: NextMark[];
 }
@@ -68,7 +69,7 @@ export function durationLabel(minutes: number): string {
   return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
 }
 
-function clock(time: string): string {
+export function clock(time: string): string {
   return time.replace(/^0(\d)/, "$1");
 }
 
@@ -216,4 +217,9 @@ export function bandLine(day: Day, now: Date): string {
 export function bandDate(at: Date, timezone: string): string {
   const weekday = localField(at, timezone, "weekday");
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${localField(at, timezone, "day")} ${localField(at, timezone, "month").slice(0, 3)}`;
+}
+
+/** «2026-12-09»: the local date of a moment where the center is. */
+export function localDate(at: Date, timezone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }

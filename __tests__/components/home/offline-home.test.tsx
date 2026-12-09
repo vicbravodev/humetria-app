@@ -71,7 +71,7 @@ describe("Inicio and the marks without a connection", () => {
     useOffline.setState({ marks: [mark(1, "queued"), mark(4, "queued")] });
     await renderHome();
 
-    expect(await screen.findByText("Sin señal: 2 marcas se envían solas")).toBeTruthy();
+    expect(await screen.findByText(/Sus 2 marcas quedaron guardadas y firmadas en el teléfono; se envían solas al volver la red\./)).toBeTruthy();
     expect(screen.queryByText("Marcas no aceptadas")).toBeNull();
   });
 

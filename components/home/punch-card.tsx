@@ -70,7 +70,7 @@ export function PunchCard({ cells, flagged }: PunchCardProps) {
     rows.at(-1)?.push(cell);
   });
   return (
-    <View accessibilityLabel="Tarjeta de hoy" style={[styles.card, { backgroundColor: theme.card }, theme.page === "#000000" || Platform.OS === "android" ? null : styles.shadow]}>
+    <View accessibilityLabel="Tarjeta de hoy" style={[styles.card, { backgroundColor: theme.card }, theme.dark || Platform.OS === "android" ? null : styles.shadow]}>
       <View style={styles.head}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>Marcas de hoy</Text>
         {flagged > 0 ? <Text style={[styles.flagged, { color: theme.warn }]}>{flagged === 1 ? "1 marca señalada" : `${String(flagged)} marcas señaladas`}</Text> : null}

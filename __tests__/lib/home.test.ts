@@ -9,12 +9,12 @@ const COLORS = {
 };
 const LOGO = { url: "https://humetria.test/logo.png", width: 120, height: 32 };
 
-function home(company: Record<string, unknown>, marks: unknown[] = []) {
+function home(company: Record<string, unknown>, marks: unknown[] = [], schedule: unknown = null) {
   return {
     now: "2026-12-07T15:00:00Z",
     company,
     person: { firstName: "Ximena", fullName: "Ximena Chávez Rosales" },
-    day: { center: "Oficinas Querétaro", timezone: "America/Mexico_City", schedule: null, marks, next: ["break_start", "end"] },
+    day: { center: "Oficinas Querétaro", timezone: "America/Mexico_City", schedule, marks, next: ["break_start", "end"] },
     sections: [],
   };
 }
@@ -47,5 +47,13 @@ describe("fetchHome", () => {
     const marks = (await fetchHome("alba", "s-1")).day?.marks;
 
     expect(marks?.map((mark) => mark.evidence)).toEqual([{ qr: true, zone: true, key: true }, null]);
+  });
+
+  it("reads how long the lunch lasts where RH set it, and nothing where the server does not say it", async () => {
+    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60 }));
+    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480 }));
+
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60 });
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: null });
   });
 });

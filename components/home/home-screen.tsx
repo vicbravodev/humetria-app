@@ -1,59 +1,92 @@
 import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect } from "react";
-import { Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useHome } from "../../hooks/use-home";
+import { todayFlags, useMarkFlags } from "../../hooks/use-mark-flags";
 import { useOffline } from "../../hooks/use-offline";
 import { usePunch } from "../../hooks/use-punch";
 import { useSession } from "../../hooks/use-session";
+import { useWeek } from "../../hooks/use-week";
 import { ApiError } from "../../lib/api";
 import { Button } from "../../lib/components/Button";
 import { FlashBanner } from "../../lib/components/FlashBanner";
+import { ICONS } from "../../lib/components/Icon";
 import { LoadState } from "../../lib/components/LoadState";
+import { Note } from "../../lib/components/Note";
 import { PullRefresh } from "../../lib/components/PullRefresh";
-import { bandDate, type Day, dayPlan } from "../../lib/day";
+import { type MenuItem, ThumbButton } from "../../lib/components/ThumbButton";
+import { mondayOf } from "../../lib/calendar";
+import { bandDate, type Day, dayPlan, durationLabel, localDate } from "../../lib/day";
+import { dayCard, type Flagged } from "../../lib/day-card";
+import { daySummary, weekLine, type WeekHours } from "../../lib/day-summary";
 import { syncExitReminder } from "../../lib/exit-reminder";
 import { dayGlance, syncGlances } from "../../lib/glance";
-import { dayTimeline } from "../../lib/timeline";
 import { useTheme } from "../../lib/tokens";
+import type { Week } from "../../lib/week";
 import type { HomeData, NextMark } from "../../types/worker";
 import { AgreementCard } from "./agreement-card";
-import { DayBand } from "./day-band";
-import { MarkTimeline } from "./mark-timeline";
+import { DayBand, useHoursVisible } from "./day-band";
+import { DaySummaryCard } from "./day-summary-card";
 import { OfflineHome } from "./offline-home";
 import { OfflineQueue } from "./offline-queue";
+import { PunchCard } from "./punch-card";
+
+/** Over the tabs: iPhone's floating bar, Android's navigation bar. */
+const TABS_HEIGHT = Platform.OS === "android" ? 80 : 74;
 
 function mark(type: NextMark) {
   router.push({ pathname: "/mark", params: { type } });
 }
 
-/** Going back to work after the exit opens the day again: asked once, so a stray touch never does it. */
-function confirmBack() {
-  Alert.alert("¿Regresó a trabajar?", "Se registrará una nueva entrada y su jornada se abrirá de nuevo.", [
-    { text: "Cancelar", style: "cancel" },
-    { text: "Sí, regresé", onPress: () => { mark("start"); } },
-  ]);
+function correct(date: string) {
+  router.push({ pathname: "/correction", params: { start: mondayOf(date), date } });
 }
 
-/** The action under the band: the probable next step big, the other as a link; after the exit, only the way back, small. */
-function Actions({ day, now }: { day: Day; now: Date }) {
+/** The week before today, from Mi semana of this week: what was worked and what was agreed. */
+function weekHours(week: Week | undefined, today: string): WeekHours | null {
+  if (week === undefined) return null;
+  const before = week.days.filter((day) => day.date < today).reduce((total, day) => total + day.workedMinutes, 0);
+  const scheduled = week.days.reduce((total, day) => total + day.scheduledMinutes, 0);
+  return scheduled > 0 ? { before, scheduled } : null;
+}
+
+/** «El regreso de las 15:01 quedó fuera de la zona y Recursos Humanos lo verá señalado. ¿Fue un error? Pida una corrección.» */
+function flaggedText(flag: Flagged): string {
+  const what = { outside_zone: "quedó fuera de la zona", away_center: "se tomó fuera de su centro", no_location: "se tomó sin ubicación" }[flag.reason];
+  const article = flag.label === "salida" || flag.label === "comida" || flag.label === "pausa" || flag.label === "entrada" ? "La" : "El";
+  const subject = flag.label === "comida" ? "salida a comer" : flag.label;
+  const adjective = article === "La" ? "señalada" : "señalado";
+  return `${article} ${subject} de las ${flag.time} ${what} y Recursos Humanos ${article === "La" ? "la" : "lo"} verá ${adjective}. ¿Fue un error? `;
+}
+
+/** The step where the thumb reaches: the probable next one, the others in the menu; after the exit, only the way back. */
+function Dock({ day, now, today, visible }: { day: Day; now: Date; today: string; visible: boolean }) {
   const plan = dayPlan(day, now);
+  const insets = useSafeAreaInsets();
+  const bottom = insets.bottom + TABS_HEIGHT + 12;
   const { primary, secondary } = plan;
+  if (plan.state === "finished") {
+    return (
+      <View style={[styles.dock, { bottom }]}>
+        {secondary === null ? null : <Button title="Regresé a trabajar" kind="secondary" onPress={() => { mark("start"); }} />}
+      </View>
+    );
+  }
+  if (primary === null) return null;
+  const menu: MenuItem[] = [
+    ...(secondary === null ? [] : [{ label: secondary.label, icon: secondary.type === "end" ? ICONS.exit : ICONS.pause, onPress: () => { mark(secondary.type); } }]),
+    ...(plan.state === "not_started" ? [] : [{ label: "Pedir una corrección", icon: ICONS.document, onPress: () => { correct(today); } }]),
+  ];
+  const last = day.marks.at(-1);
+  const away = last === undefined ? 0 : Math.max(0, Math.floor((now.getTime() - Date.parse(last.at)) / 60_000));
+  // With the hours hidden, the button keeps them hidden too.
+  const sub = !visible ? null : plan.state === "working" ? `Lleva ${durationLabel(plan.worked)}` : plan.state === "on_break" ? `Lleva ${durationLabel(away)} de comida` : null;
   return (
-    <View style={styles.actions}>
-      {primary !== null ? <Button title={primary.label} onPress={() => { mark(primary.type); }} /> : null}
-      {secondary !== null ? (
-        <Button
-          title={secondary.label}
-          kind="plain"
-          onPress={() => {
-            if (plan.state === "finished") confirmBack();
-            else mark(secondary.type);
-          }}
-        />
-      ) : null}
+    <View style={[styles.dock, { bottom }]}>
+      <ThumbButton label={primary.label} sub={sub} onPress={() => { mark(primary.type); }} menu={menu} />
     </View>
   );
 }
@@ -65,11 +98,16 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
   // The agreement pending, from the screen of Marcar: only for a company that keeps attendance in the app.
   const punch = usePunch(data.day === null ? null : session);
   const queued = useOffline((state) => state.marks).filter((item) => item.state === "queued");
+  const flags = useMarkFlags();
+  const visible = useHoursVisible();
   const now = new Date(data.now);
   const { day } = data;
   const timezone = day?.timezone ?? "America/Mexico_City";
+  const today = localDate(now, timezone);
+  const week = useWeek(day === null ? null : session, today);
   const phone = queued.map((item) => ({ type: item.item.type, at: item.createdAt }));
   const lightText = theme.onBand.toLowerCase() === "#ffffff";
+  const agreement = punch.data?.agreement ?? null;
 
   // The clock and the battery sit on the band: in its text color while Hoy is in front, as the phone's elsewhere.
   useFocusEffect(
@@ -81,28 +119,48 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
     }, [lightText]),
   );
 
+  const card = day === null ? null : dayCard(day, phone, todayFlags(flags, today));
+  const hours = weekHours(week.data, today);
+  const lunch = day?.schedule?.lunchMinutes ?? null;
+  // With the hours hidden, the exit time hides too: the hours worked could be read from it.
+  const summary = day === null || !visible ? null : daySummary(day, now, lunch, hours);
+  const plan = day === null ? null : dayPlan(day, now);
+
   return (
-    <View style={styles.page}>
-      <ScrollView
-        style={{ backgroundColor: Platform.OS === "android" ? theme.surface : theme.card }}
-        refreshControl={<PullRefresh onRefresh={onRefresh} />}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
-      >
-        <DayBand company={data.company} date={bandDate(now, timezone)} place={day?.center ?? data.company.name} day={day} now={now} waiting={queued.length} />
+    <View style={[styles.page, { backgroundColor: theme.page }]}>
+      <ScrollView refreshControl={<PullRefresh onRefresh={onRefresh} />} contentContainerStyle={{ paddingBottom: insets.bottom + TABS_HEIGHT + 96 }}>
+        <DayBand company={data.company} date={bandDate(now, timezone)} place={day?.center ?? data.company.name} day={day} now={now} lunchMinutes={lunch} />
         <View style={styles.body}>
+          {card === null ? null : <PunchCard cells={card.cells} flagged={card.flagged.length} />}
+          {queued.length > 0 ? (
+            <Note kind="warn" icon="offline" lead="Sin señal.">
+              {queued.length === 1
+                ? "Su marca quedó guardada y firmada en el teléfono; se envía sola al volver la red."
+                : `Sus ${String(queued.length)} marcas quedaron guardadas y firmadas en el teléfono; se envían solas al volver la red.`}
+            </Note>
+          ) : null}
           <FlashBanner />
-          {day === null ? null : punch.data?.agreement ? <AgreementCard /> : <Actions day={day} now={now} />}
-          {day === null ? null : <MarkTimeline rows={dayTimeline(day, phone)} />}
+          {agreement === null ? null : <AgreementCard />}
+          {summary === null ? null : <DaySummaryCard summary={summary} week={hours === null || plan === null ? null : weekLine(hours, plan.worked)} />}
+          {card?.flagged.map((flag) => (
+            <Note key={`${flag.label}-${flag.time}`} kind="warn">
+              <Text style={[styles.flagged, { color: theme.warn }]}>
+                {flaggedText(flag)}
+                <Text accessibilityRole="link" style={styles.link} onPress={() => { correct(today); }}>Pida una corrección</Text>.
+              </Text>
+            </Note>
+          ))}
           <OfflineQueue />
         </View>
       </ScrollView>
       {/* Under the clock and the battery, the band's color stays put: what scrolls passes beneath it, not over them. */}
       <View pointerEvents="none" style={[styles.statusBar, { height: insets.top, backgroundColor: theme.band }]} />
+      {day === null || agreement !== null ? null : <Dock day={day} now={now} today={today} visible={visible} />}
     </View>
   );
 }
 
-/** Hoy: the company's band with the hours, the next step, and the marks of the day with what proved each. */
+/** Hoy: the company's band with the h and the hours, the punch card of the day, when the person leaves, and the next step. */
 export default function HomeScreen() {
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useHome(session);
@@ -124,6 +182,8 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   statusBar: { position: "absolute", top: 0, left: 0, right: 0 },
-  body: { paddingHorizontal: 20, paddingTop: 16, gap: 18 },
-  actions: { gap: 4 },
+  body: { marginTop: -40, paddingHorizontal: 16, gap: 12 },
+  dock: { position: "absolute", left: Platform.OS === "android" ? 16 : 20, right: Platform.OS === "android" ? 16 : 20 },
+  flagged: { fontSize: Platform.OS === "android" ? 14 : 15, lineHeight: 20 },
+  link: { fontWeight: "600", textDecorationLine: "underline" },
 });

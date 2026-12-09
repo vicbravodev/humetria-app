@@ -1,40 +1,42 @@
 import { Image, StyleSheet, Text, View } from "react-native";
 
-import { fonts } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import type { HomeCompany } from "../../types/worker";
 
 const LOGO_HEIGHT = 22;
 const MAX_WIDTH = 150;
 
 /**
- * The company's logo on a white chip, so any logo reads on any color; without a logo, its initials on its color and its name.
- * The chip is always white, so it uses the logo for light backgrounds.
+ * The company on its band: its logo on a white chip, so any logo reads on any color; without a logo, its initials in a circle
+ * of the band's text color and its name, on a pill the band shows through (canvas «chip de empresa»).
  */
-export function LogoChip({ company, tint, onTint, outlined = false }: { company: HomeCompany; tint: string; onTint: string; outlined?: boolean }) {
+export function LogoChip({ company, outlined = false }: { company: HomeCompany; outlined?: boolean }) {
+  const theme = useTheme();
   const { logo } = company;
-  const chip = outlined ? [styles.chip, styles.outlined] : styles.chip;
   if (logo !== null && logo.height > 0) {
     const width = Math.min(MAX_WIDTH, (logo.width / logo.height) * LOGO_HEIGHT);
     return (
-      <View style={chip}>
+      <View style={[styles.chip, styles.white, outlined ? styles.outlined : null]}>
         <Image accessibilityLabel={company.name} source={{ uri: logo.url }} resizeMode="contain" style={{ width, height: LOGO_HEIGHT }} />
       </View>
     );
   }
   return (
-    <View style={chip} accessibilityLabel={company.name} accessible>
-      <View style={[styles.initials, { backgroundColor: tint }]}>
-        <Text style={[styles.initialsText, { color: onTint }]}>{company.initials}</Text>
+    <View style={[styles.chip, styles.pill, { backgroundColor: theme.dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.55)" }]} accessibilityLabel={company.name} accessible>
+      <View style={[styles.initials, { backgroundColor: theme.onBand }]}>
+        <Text style={[styles.initialsText, { color: theme.band }]}>{company.initials}</Text>
       </View>
-      <Text numberOfLines={1} style={styles.name}>{company.name}</Text>
+      <Text numberOfLines={1} style={[styles.name, { color: theme.onBand }]}>{company.name}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: "row", alignItems: "center", gap: 8, height: 36, paddingHorizontal: 12, borderRadius: 18, backgroundColor: "#FFFFFF", alignSelf: "flex-start", maxWidth: 220 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 8, height: 34, borderRadius: 17, alignSelf: "flex-start", maxWidth: 230 },
+  white: { paddingHorizontal: 12, backgroundColor: "#FFFFFF" },
+  pill: { paddingLeft: 4, paddingRight: 12 },
   outlined: { borderWidth: StyleSheet.hairlineWidth, borderColor: "#C9D4D0" },
-  initials: { minWidth: 22, height: 22, borderRadius: 6, paddingHorizontal: 3, alignItems: "center", justifyContent: "center" },
-  initialsText: { fontSize: 13, fontFamily: fonts.semibold },
-  name: { fontSize: 14, color: "#14211F", fontFamily: fonts.semibold, flexShrink: 1 },
+  initials: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 3, alignItems: "center", justifyContent: "center" },
+  initialsText: { fontSize: 12, fontWeight: "700" },
+  name: { fontSize: 14, fontWeight: "500", flexShrink: 1 },
 });
