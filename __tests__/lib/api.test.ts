@@ -5,6 +5,7 @@ import {
   apiFetch,
   apiFetchText,
   apiUrl,
+  onSessionRejected,
   DEFAULT_API_BASE_URL,
   resolveApiBaseUrl,
 } from "../../lib/api";
@@ -136,5 +137,59 @@ describe("apiFetchText", () => {
 
     fetchSpy.mockRejectedValue(new TypeError("offline"));
     await expect(apiFetchText("/x", "s-1")).rejects.toMatchObject({ code: "network_error", status: 0 });
+  });
+});
+
+describe("onSessionRejected", () => {
+  let fetchSpy: jest.SpiedFunction<typeof fetch>;
+  const heard = jest.fn();
+  let stop: () => void;
+
+  beforeEach(() => {
+    fetchSpy = jest.spyOn(globalThis, "fetch");
+    heard.mockClear();
+    stop = onSessionRejected(heard);
+  });
+
+  afterEach(() => {
+    stop();
+    fetchSpy.mockRestore();
+  });
+
+  it("says which session the server ended, so the app can ask to enter again at once (Victor, 2026-12-09)", async () => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code: "session_expired" }), { status: 401 }));
+
+    await expect(apiFetch("/home", { sessionToken: "tok-1" })).rejects.toMatchObject({ code: "session_expired" });
+
+    expect(heard).toHaveBeenCalledWith("tok-1");
+  });
+
+  it("hears it from a printed page too", async () => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code: "session_expired" }), { status: 401 }));
+
+    await expect(apiFetchText("/actas/1/print", "tok-2")).rejects.toMatchObject({ status: 401 });
+
+    expect(heard).toHaveBeenCalledWith("tok-2");
+  });
+
+  it.each([
+    ["a refusal that is not about the session", 403, "proof_required", "tok-1"],
+    ["a key the server no longer knows (the device is forgotten instead)", 401, "key_unusable", "tok-1"],
+    ["a 401 without a session (entering)", 401, "signature_invalid", undefined],
+  ])("stays quiet for %s", async (_case, status, code, sessionToken) => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code }), { status }));
+
+    await expect(apiFetch("/x", sessionToken === undefined ? {} : { sessionToken })).rejects.toBeInstanceOf(ApiError);
+
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("stops telling a listener that left", async () => {
+    stop();
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code: "session_expired" }), { status: 401 }));
+
+    await expect(apiFetch("/home", { sessionToken: "tok-1" })).rejects.toBeInstanceOf(ApiError);
+
+    expect(heard).not.toHaveBeenCalled();
   });
 });

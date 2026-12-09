@@ -324,6 +324,18 @@ describe("Hoy", () => {
     expect(forgetDevice).toHaveBeenCalled();
   });
 
+  it("forgets the device key when its company no longer exists", async () => {
+    mockedFetch.mockRejectedValue(new ApiError("company_gone", 401));
+    await renderHome();
+
+    await fireEvent.press(await screen.findByText("Volver a entrar"));
+
+    await waitFor(() => {
+      expect(useSession.getState().session).toBeNull();
+    });
+    expect(forgetDevice).toHaveBeenCalled();
+  });
+
   it("shows a notice left by a mark for 4 seconds", async () => {
     jest.useFakeTimers({ doNotFake: ["Date"] });
     useFlash.setState({ message: { title: "Canceló la verificación.", body: "No se registró ninguna marca." } });

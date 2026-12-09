@@ -9,6 +9,7 @@ import {
   useSession,
 } from "../hooks/use-session";
 import { useBrand } from "../hooks/use-brand";
+import { ApiError, apiFetch } from "../lib/api";
 import type { WorkerSession } from "../types/worker";
 
 jest.mock("expo-secure-store", () => {
@@ -167,6 +168,51 @@ describe("useSession", () => {
     await useSession.getState().loadFromStorage();
 
     expect(useSession.getState().session).toBeNull();
+  });
+});
+
+describe("a session the server ended", () => {
+  let fetchSpy: jest.SpiedFunction<typeof fetch>;
+
+  beforeEach(() => {
+    fetchSpy = jest.spyOn(globalThis, "fetch");
+    useSession.setState({ expired: false });
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  // Victor (2026-12-09): with the app open, the hours froze and it let him move around without a session until he closed it.
+  it("ends at once when any call gets the 401, keeping the company's look and saying why", async () => {
+    useBrand.setState({ company: { name: "Alba", initials: "A", logo: null, logoDark: null, colors: null }, colors: null });
+    await useSession.getState().setSession(session);
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code: "session_expired" }), { status: 401 }));
+
+    await expect(apiFetch("/home", { sessionToken: "tok-123" })).rejects.toBeInstanceOf(ApiError);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(useSession.getState().session).toBeNull();
+    expect(useSession.getState().expired).toBe(true);
+    expect(await readStoredSession()).toBeNull();
+    expect(useBrand.getState().company?.name).toBe("Alba");
+  });
+
+  it("keeps a newer session when an old call comes back late", async () => {
+    await useSession.getState().setSession({ ...session, token: "tok-new" });
+
+    await useSession.getState().expire("tok-123");
+
+    expect(useSession.getState().session?.token).toBe("tok-new");
+    expect(useSession.getState().expired).toBe(false);
+  });
+
+  it("forgets why once the person enters again", async () => {
+    useSession.setState({ expired: true });
+
+    await useSession.getState().setSession(session);
+
+    expect(useSession.getState().expired).toBe(false);
   });
 });
 

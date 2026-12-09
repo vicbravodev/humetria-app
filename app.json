@@ -2,7 +2,7 @@
   "expo": {
     "name": "Humetría",
     "slug": "humetria",
-    "version": "1.1.0",
+    "version": "1.1.1",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,6 +17,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "mx.humetria.app",
+      "buildNumber": "2",
       "appleTeamId": "2U3D87N9YL",
       "associatedDomains": [
         "applinks:humetria.com.mx"
@@ -33,6 +34,7 @@
     },
     "android": {
       "package": "mx.humetria.app",
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#FBFDFC",
         "foregroundImage": "./assets/android-icon-foreground.png",

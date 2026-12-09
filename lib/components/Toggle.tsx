@@ -21,9 +21,19 @@ export function Toggle({ label, value, disabled = false, onChange }: ToggleProps
   if (Platform.OS === "ios") {
     return (
       <Host matchContents>
-        <SwiftToggle label={label} isOn={value} onIsOnChange={onChange} modifiers={[labelsHidden(), tint(theme.primary), disable(disabled)]} />
+        <SwiftToggle label={label} isOn={value} onIsOnChange={onChange} modifiers={[labelsHidden(), tint(theme.acc), disable(disabled)]} />
       </Host>
     );
   }
-  return <Switch accessibilityLabel={label} value={value} disabled={disabled} trackColor={{ true: theme.primary }} onValueChange={onChange} />;
+  // Android paints the knob with the app's own accent unless told: with a company's color it read as two brands at once.
+  return (
+    <Switch
+      accessibilityLabel={label}
+      value={value}
+      disabled={disabled}
+      trackColor={{ true: theme.acc, false: theme.fill }}
+      thumbColor={value ? theme.onAcc : theme.ink2}
+      onValueChange={onChange}
+    />
+  );
 }

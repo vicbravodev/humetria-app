@@ -1,6 +1,6 @@
 import { authenticateAsync } from "expo-local-authentication";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
 import { useSession } from "../../hooks/use-session";
@@ -21,6 +21,9 @@ async function confirmIdentity(): Promise<boolean> {
 export default function PasskeyLogin() {
   const router = useRouter();
   const setSession = useSession((state) => state.setSession);
+  // Read once: the session ended with the app open, so the key is asked for right away and only this once.
+  const [ended] = useState(() => useSession.getState().expired);
+  const asked = useRef(false);
 
   // undefined while SecureStore is being read.
   const [device, setDevice] = useState<StoredDevice | null | undefined>(undefined);
@@ -35,7 +38,7 @@ export default function PasskeyLogin() {
     });
   }, [router]);
 
-  async function enter({ slug, deviceKeyId, hardware }: StoredDevice) {
+  const enter = useCallback(async ({ slug, deviceKeyId, hardware }: StoredDevice) => {
     setLoading(true);
     setError(null);
     try {
@@ -56,7 +59,14 @@ export default function PasskeyLogin() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [router, setSession]);
+
+  useEffect(() => {
+    if (!ended || asked.current || device == null) return;
+    asked.current = true;
+    useSession.getState().forgetExpired();
+    void enter(device);
+  }, [ended, device, enter]);
 
   const footer = keyUnusable ? (
     <Button title="Abrir mi invitación" kind="secondary" onPress={() => { router.replace("/link-entry"); }} />
@@ -65,7 +75,11 @@ export default function PasskeyLogin() {
   ) : null;
 
   return (
-    <EntryPage title="Entre con su llave" subtitle="El teléfono le pedirá su rostro, su huella o su código." footer={footer}>
+    <EntryPage
+      title="Entre con su llave"
+      subtitle={ended ? "Su sesión terminó tras un rato sin uso. Confirme que es usted para seguir." : "El teléfono le pedirá su rostro, su huella o su código."}
+      footer={footer}
+    >
       {device === null ? <EntryProblem problem="Este teléfono aún no está registrado. Abra su enlace de invitación." /> : null}
       <EntryProblem problem={error} />
     </EntryPage>
