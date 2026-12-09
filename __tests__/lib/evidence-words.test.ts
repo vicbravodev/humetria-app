@@ -1,6 +1,6 @@
 import { AuthenticationType } from "expo-local-authentication";
 
-import { biometricName, evidenceChips } from "../../lib/evidence-words";
+import { biometricKind, biometricName, evidenceChips } from "../../lib/evidence-words";
 
 jest.mock("expo-local-authentication", () => ({ AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2, IRIS: 3 } }));
 
@@ -17,6 +17,22 @@ describe("biometricName", () => {
 
   it("says the phone's code where it has no biometrics", () => {
     expect(biometricName("ios", [])).toBe("Código");
+  });
+
+  it("says PIN on Android, and the code on iPhone, when the sensor is there but nothing is enrolled in it", () => {
+    expect(biometricName("android", [AuthenticationType.FINGERPRINT], false)).toBe("PIN");
+    expect(biometricName("ios", [AuthenticationType.FACIAL_RECOGNITION], false)).toBe("Código");
+  });
+});
+
+describe("biometricKind", () => {
+  it("picks the icon of the way the phone confirms: face, finger or code", () => {
+    expect(biometricKind("Face ID")).toBe("face");
+    expect(biometricKind("Rostro")).toBe("face");
+    expect(biometricKind("Huella")).toBe("finger");
+    expect(biometricKind("Touch ID")).toBe("finger");
+    expect(biometricKind("PIN")).toBe("code");
+    expect(biometricKind("Código")).toBe("code");
   });
 });
 
