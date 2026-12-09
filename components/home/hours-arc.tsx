@@ -40,8 +40,17 @@ const WIDTH = ARC_WIDTH;
 export function drawnLength(share: number): number {
   if (share >= 1) return ARCH_LENGTH;
   if (share <= 0) return 0;
+  const end = share * ARCH_LENGTH;
+  // In the last width of the arch the discount fades out, so the stroke closes on the track's tip smoothly (round 6).
+  const left = ARCH_LENGTH - end;
+  const tip = left >= WIDTH ? WIDTH / 2 : (WIDTH / 2) * (left / WIDTH);
   // The first minutes still show: a dot, the tip alone.
-  return Math.max(0.01, share * ARCH_LENGTH - WIDTH / 2);
+  return Math.max(0.01, end - tip);
+}
+
+/** The lunch's stretch after the hours, `from` to `to` (shares): its round tip counted in, as the worked stroke's. */
+export function pauseLength(from: number, to: number): number {
+  return Math.max(0.01, (to - from) * ARCH_LENGTH - WIDTH / 2);
 }
 
 interface HoursArcProps {
@@ -94,7 +103,7 @@ export function HoursArc({ fill, label, color, track, size = 132 }: HoursArcProp
           strokeOpacity={0.45}
           strokeWidth={WIDTH}
           strokeLinecap="round"
-          strokeDasharray={[0, pause.from * ARCH_LENGTH, (pause.to - pause.from) * ARCH_LENGTH, ARCH_LENGTH * 2]}
+          strokeDasharray={[0, pause.from * ARCH_LENGTH, pauseLength(pause.from, pause.to), ARCH_LENGTH * 2]}
         />
       ) : null}
       {worked > 0 ? <WorkedPath worked={worked} color={color} /> : null}
