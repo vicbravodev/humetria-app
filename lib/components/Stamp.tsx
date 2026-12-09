@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, type LayoutAnimation, useReducedMotion, withSpring, withTiming } from "react-native-reanimated";
-import Svg, { Circle, Defs, Path, Text as SvgText, TextPath } from "react-native-svg";
+import Svg, { Circle, Defs, G, Path, Text as SvgText, TextPath } from "react-native-svg";
 
 import { DURATION, EASE_OUT, REDUCED_FADE, SPRING } from "../motion";
 import { fonts } from "../tokens";
@@ -43,14 +43,20 @@ interface StampProps {
   label?: string;
 }
 
+/*
+ * The stamp's −3° lives in the drawing (the SVG group and the time), not on the view: a turned view left a turned square of
+ * another green behind the stamp on Android. The view turns only while it falls, from −9° (−12° in all) back to 0.
+ */
+const TILT = -3;
+
 /** It falls on the paper: from 1.25 and −12° to its −3°, with the festive spring (iOS bouncy; Android's expressive one). */
 function fall(): LayoutAnimation {
   "worklet";
   return {
-    initialValues: { opacity: 0, transform: [{ scale: 1.25 }, { rotate: "-12deg" }] },
+    initialValues: { opacity: 0, transform: [{ scale: 1.25 }, { rotate: "-9deg" }] },
     animations: {
       opacity: withTiming(1, { duration: DURATION.tap }),
-      transform: [{ scale: withSpring(1, SPRING.festive) }, { rotate: withSpring("-3deg", SPRING.festive) }],
+      transform: [{ scale: withSpring(1, SPRING.festive) }, { rotate: withSpring("0deg", SPRING.festive) }],
     },
   };
 }
@@ -59,10 +65,10 @@ function fall(): LayoutAnimation {
 function settle(): LayoutAnimation {
   "worklet";
   return {
-    initialValues: { opacity: 0, transform: [{ scale: 1.04 }, { rotate: "-3deg" }] },
+    initialValues: { opacity: 0, transform: [{ scale: 1.04 }] },
     animations: {
       opacity: withTiming(1, { duration: DURATION.change, easing: EASE_OUT }),
-      transform: [{ scale: withTiming(1, { duration: DURATION.change, easing: EASE_OUT }) }, { rotate: withTiming("-3deg", { duration: DURATION.change }) }],
+      transform: [{ scale: withTiming(1, { duration: DURATION.change, easing: EASE_OUT }) }],
     },
   };
 }
@@ -93,6 +99,7 @@ export function Stamp({ time, top, bottom, ink, size = 236, flagged = false, ani
           <Path id="stamp-top" d={arcTop} />
           <Path id="stamp-bottom" d={arcBottom} />
         </Defs>
+        <G transform={`rotate(${String(TILT)} ${String(g.center)} ${String(g.center)})`}>
         <Circle testID="stamp-ring" cx={g.center} cy={g.center} r={g.outer} fill="none" stroke={ink} strokeWidth={3} {...(flagged ? { strokeDasharray: [7, 6] } : {})} />
         <Circle cx={g.center} cy={g.center} r={g.inner} fill="none" stroke={ink} strokeWidth={1.5} />
         <Circle cx={g.center - middle} cy={g.center} r={2.4} fill={ink} />
@@ -105,9 +112,10 @@ export function Stamp({ time, top, bottom, ink, size = 236, flagged = false, ani
         <SvgText fill={ink} fontFamily={fonts.semibold} fontSize={g.label} letterSpacing={1} textAnchor="middle">
           <TextPath href="#stamp-bottom" startOffset={arcLength(g.bottom) / 2}>{bottom}</TextPath>
         </SvgText>
+        </G>
       </Svg>
       {/* The time, in Humetría's letter: centered on the stamp, a little under its middle as the canvas draws it. */}
-      <View style={[StyleSheet.absoluteFill, styles.middle, { paddingTop: (g.baseline - g.center) * 2 - g.time * 0.3 }]}>
+      <View testID="stamp-time" style={[StyleSheet.absoluteFill, styles.middle, styles.tilt, { paddingTop: (g.baseline - g.center) * 2 - g.time * 0.3 }]}>
         <Text style={[styles.time, { color: ink, fontSize: g.time, lineHeight: g.time * 1.1 }]}>{time}</Text>
       </View>
     </Animated.View>
@@ -115,7 +123,8 @@ export function Stamp({ time, top, bottom, ink, size = 236, flagged = false, ani
 }
 
 const styles = StyleSheet.create({
-  box: { alignSelf: "center", transform: [{ rotate: "-3deg" }] },
+  box: { alignSelf: "center" },
+  tilt: { transform: [{ rotate: `${String(TILT)}deg` }] },
   middle: { alignItems: "center", justifyContent: "center" },
   time: { fontFamily: fonts.extrabold, letterSpacing: -1.5, fontVariant: ["tabular-nums"] },
 });

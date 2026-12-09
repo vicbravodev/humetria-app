@@ -9,6 +9,13 @@ describe("Stamp", () => {
     expect(screen.getByRole("image", { name: "SALIDA A COMER, ALBA DEL BAJÍO · 9 DIC 2026, 14:01" })).toBeTruthy();
   });
 
+  it("tilts its drawing, not its view: a turned view left a square of another green behind it on Android", async () => {
+    await render(<Stamp time="14:01" top="SALIDA A COMER" bottom="ALBA DEL BAJÍO · 9 DIC 2026" ink="#FFFFFF" animated={false} />);
+
+    expect(screen.getByRole("image")).not.toHaveStyle({ transform: [{ rotate: "-3deg" }] });
+    expect(screen.getByTestId("stamp-time")).toHaveStyle({ transform: [{ rotate: "-3deg" }] });
+  });
+
   it("draws a flagged mark with a dashed ring", async () => {
     await render(<Stamp time="15:01" top="REGRESO · SEÑALADO" bottom="LIMONAR · 9 DIC 2026" ink="#1F2A00" flagged />);
 
