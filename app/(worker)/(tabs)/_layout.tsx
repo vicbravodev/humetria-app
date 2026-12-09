@@ -24,8 +24,10 @@ export default function TabsLayout() {
     if (company !== undefined) void useBrand.getState().remember(company);
   }, [company]);
 
+  // Android: the four labels always show (Material 3's navigation bar, canvas «barra con 4 etiquetas»); the active one sits
+  // on the company's soft tone.
   return (
-    <NativeTabs tintColor={theme.primary}>
+    <NativeTabs tintColor={theme.primary} labelVisibilityMode="labeled" indicatorColor={theme.soft}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Hoy</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "clock", selected: "clock.fill" }} md="schedule" />
