@@ -13,12 +13,16 @@ import { Segmented } from "../../lib/components/Segmented";
 import { Sheet } from "../../lib/components/Sheet";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { errorMessage } from "../../lib/error-messages";
-import { useFlash } from "../../lib/flash";
 import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { Note } from "../../lib/components/Note";
 import { availableDays, LEAVE_REFUSALS, previewWords } from "../../lib/vacation-words";
-import { previewLeave, requestLeave, type Vacations } from "../../lib/vacations";
+import { previewLeave, requestLeave, type LeaveRequest, type Vacations } from "../../lib/vacations";
 import type { WorkerSession } from "../../types/worker";
 import { MonthCalendar } from "./month-calendar";
+import { SentScreen } from "./sent-screen";
+
+/** The requests whose days are taken: waiting or approved. */
+const TAKES_DAYS = ["requested", "approved"];
 
 type Kind = "vacation" | "leave";
 
@@ -68,6 +72,7 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
   const [month, setMonth] = useState(vacations.today.slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sent, setSent] = useState<LeaveRequest | null>(null);
   const leaveTypeId = kind === "leave" ? typeId : null;
   const { data: preview, error: previewError } = usePreview(session, range, leaveTypeId);
   const shown = preview?.kind === "preview" ? previewWords(preview.preview, range, vacations, leaveTypeId) : null;
@@ -85,8 +90,7 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
         return;
       }
       void queryClient.invalidateQueries({ queryKey: ["vacations"] });
-      useFlash.getState().show({ title: "Solicitud enviada", body: "Le avisaremos cuando la respondan." });
-      router.back();
+      setSent(result.request);
     } catch (error) {
       setNotice(errorMessage(error));
     } finally {
@@ -94,7 +98,10 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
     }
   }
 
+  if (sent !== null) return <SentScreen request={sent} before={vacations} />;
+
   const days = availableDays(vacations);
+  const asked = vacations.requests.data.filter((request) => TAKES_DAYS.includes(request.status));
   return (
     <Sheet title="Pedir días" onClose={() => {
       router.back();
@@ -108,19 +115,14 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
         <DateCell label="Primer día" value={range.start} active={range.start === null || range.end !== null} />
         <DateCell label="Último día" value={range.end} active={range.start !== null && range.end === null} />
       </View>
-      <MonthCalendar month={month} range={range} holidays={vacations.holidays} today={vacations.today} onMonth={setMonth} onPick={(date) => {
+      <MonthCalendar month={month} range={range} asked={asked} holidays={vacations.holidays} today={vacations.today} onMonth={setMonth} onPick={(date) => {
         setRange(pickDay(range, date));
       }} />
       {shown !== null ? (
-        <View accessibilityRole="summary" style={[styles.preview, { backgroundColor: theme.accent }]}>
-          <Text style={[styles.previewTitle, { color: theme.foreground }]}>{shown.title}</Text>
-          {shown.body === "" ? null : <Text style={[styles.previewBody, { color: theme.foreground }]}>{shown.body}</Text>}
-        </View>
+        <Note kind="info" icon="umbrella" lead={`${shown.title}.`}>{shown.body}</Note>
       ) : null}
-      {refused !== null || previewError !== null ? (
-        <Text style={[styles.box, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{refused ?? errorMessage(previewError)}</Text>
-      ) : null}
-      {notice !== null ? <Text accessibilityRole="alert" style={[styles.box, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
+      {refused !== null || previewError !== null ? <Note kind="warn">{refused ?? errorMessage(previewError)}</Note> : null}
+      {notice !== null ? <Note kind="warn">{notice}</Note> : null}
       <Button title="Enviar solicitud" disabled={!ready} onPress={() => void send()} />
     </Sheet>
   );

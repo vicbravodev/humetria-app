@@ -1,5 +1,5 @@
 import type { LeavePreview, Vacations } from "../../lib/vacations";
-import { availableDays, balanceNote, dayChips, dateSpan, holidaysIn, previewWords, requestSubtitle, LEAVE_REFUSALS } from "../../lib/vacation-words";
+import { availableDays, balanceNote, dayChips, sentWords, dateSpan, holidaysIn, previewWords, requestSubtitle, LEAVE_REFUSALS } from "../../lib/vacation-words";
 
 const BASE: Vacations = {
   today: "2026-12-07",
@@ -86,5 +86,30 @@ describe("LEAVE_REFUSALS", () => {
   it("says the portal's words", () => {
     expect(LEAVE_REFUSALS["in_the_past"]).toBe("La fecha de inicio ya pasó. Elija una fecha de hoy en adelante.");
     expect(LEAVE_REFUSALS["overlaps"]).toBe("Ya tiene una solicitud en esas fechas. Cancélela o elija otras fechas.");
+  });
+});
+
+describe("sentWords", () => {
+  const sent = { id: "r", type: null, startsOn: "2026-12-28", endsOn: "2026-12-31", workingDays: 4, status: "requested", statusLabel: "Pendiente", hadBalance: true, rejectionReason: null, canCancel: true };
+
+  it("stamps the vacation days asked, and says what is left while they wait", () => {
+    expect(sentWords(sent, { ...BASE, periods: [{ year: 2026, granted: 23, available: 23, enjoyBy: "2027-04-28", mayPrescribe: false }], waiting: 5 })).toEqual({
+      time: "4 días",
+      top: "VACACIONES · SOLICITADAS",
+      bottom: "28 AL 31 DIC 2026",
+      label: "Sello: vacaciones solicitadas, 4 días, del 28 al 31 de diciembre de 2026",
+      body: "Le avisamos cuando responda. Mientras, esos 4 días cuentan como «en espera» y le quedan 14 libres.",
+    });
+  });
+
+  it("stamps a leave by its name, without the balance", () => {
+    const words = sentWords({ ...sent, type: "Permiso con goce", startsOn: "2026-12-30", endsOn: "2027-01-04", workingDays: 1 }, BASE);
+
+    expect(words).toMatchObject({ time: "1 día", top: "PERMISO · SOLICITADO", bottom: "30 DIC AL 4 ENE 2027", body: "Le avisamos cuando responda." });
+    expect(words.label).toBe("Sello: permiso con goce solicitado, 1 día, del 30 de diciembre de 2026 al 4 de enero de 2027");
+  });
+
+  it("says one day once", () => {
+    expect(sentWords({ ...sent, startsOn: "2026-12-28", endsOn: "2026-12-28", workingDays: 1 }, BASE).bottom).toBe("28 DIC 2026");
   });
 });

@@ -9,6 +9,8 @@ interface MonthCalendarProps {
   range: DateRange;
   holidays: readonly string[];
   today: string;
+  /** The days of the requests that wait or were approved: outlined, so the person does not ask them twice. */
+  asked?: readonly { startsOn: string; endsOn: string }[];
   onPick: (date: string) => void;
   onMonth: (month: string) => void;
 }
@@ -22,21 +24,28 @@ function Day({ date, column, props }: { date: string; column: number; props: Mon
   const edge = date === range.start || date === range.end;
   const inside = range.start !== null && range.end !== null && date > range.start && date < range.end;
   const holiday = holidays.includes(date);
-  const color = edge ? theme.primaryForeground : inside ? theme.primary : past || column >= 5 || holiday ? theme.mutedForeground : theme.foreground;
+  const taken = (props.asked ?? []).some((span) => date >= span.startsOn && date <= span.endsOn);
+  const color = edge ? theme.onAcc : inside ? theme.onSoft : past || column >= 5 || holiday ? theme.ink2 : theme.ink;
+  const label = `${dayName(date)}${holiday ? ", festivo" : ""}${taken ? ", ya pedido" : ""}`;
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={holiday ? `${dayName(date)}, festivo` : dayName(date)}
+      accessibilityLabel={label}
       accessibilityState={{ disabled: past, selected: edge || inside }}
       disabled={past}
       onPress={() => {
         onPick(date);
       }}
-      style={[styles.day, edge ? { backgroundColor: theme.primary } : inside ? { backgroundColor: theme.accent } : null, past ? styles.past : null]}
+      style={[
+        styles.day,
+        edge ? { backgroundColor: theme.acc } : inside ? { backgroundColor: theme.soft, borderRadius: 6 } : null,
+        taken && !edge && !inside ? { borderWidth: 1.5, borderColor: theme.line, borderRadius: 10 } : null,
+        past ? styles.past : null,
+      ]}
     >
-      <Text style={[styles.number, { color, fontFamily: edge || inside ? fonts.semibold : fonts.regular }]}>{date.slice(8).replace(/^0/, "")}</Text>
-      {holiday ? <View style={[styles.dot, { backgroundColor: theme.warningForeground }]} /> : null}
+      <Text style={[styles.number, { color, fontFamily: edge || inside ? fonts.semibold : fonts.medium }]}>{date.slice(8).replace(/^0/, "")}</Text>
+      {holiday ? <View style={[styles.dot, { backgroundColor: theme.warnLine }]} /> : null}
     </Pressable>
   );
 }
@@ -74,6 +83,20 @@ export function MonthCalendar(props: MonthCalendarProps) {
           {week.map((date, column) => (date === null ? <View key={`blank-${String(column)}`} style={styles.day} /> : <Day key={date} date={date} column={column} props={props} />))}
         </View>
       ))}
+      <View style={styles.legend} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendDot, { backgroundColor: theme.warnLine }]} />
+          <Text style={[styles.legendText, { color: theme.ink2 }]}>Día de descanso obligatorio</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendBox, { backgroundColor: theme.soft }]} />
+          <Text style={[styles.legendText, { color: theme.ink2 }]}>Lo que pide</Text>
+        </View>
+        <View style={styles.legendItem}>
+          <View style={[styles.legendBox, { borderWidth: 1.5, borderColor: theme.line }]} />
+          <Text style={[styles.legendText, { color: theme.ink2 }]}>Ya pedidos</Text>
+        </View>
+      </View>
     </View>
   );
 }
@@ -81,13 +104,18 @@ export function MonthCalendar(props: MonthCalendarProps) {
 const styles = StyleSheet.create({
   calendar: { gap: 4 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 17, fontFamily: fonts.semibold },
+  title: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
   arrows: { flexDirection: "row" },
   arrow: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
   week: { flexDirection: "row" },
-  letter: { flex: 1, textAlign: "center", fontSize: 13, fontFamily: fonts.semibold },
-  day: { flex: 1, height: MIN_TOUCH_TARGET, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  number: { fontSize: 16 },
-  dot: { position: "absolute", bottom: 5, width: 4, height: 4, borderRadius: 999 },
+  letter: { flex: 1, textAlign: "center", fontSize: 12, lineHeight: 16, fontWeight: "500" },
+  day: { flex: 1, height: MIN_TOUCH_TARGET, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  number: { fontSize: 16, lineHeight: 20, fontVariant: ["tabular-nums"] },
+  dot: { position: "absolute", bottom: 3, width: 6, height: 6, borderRadius: 3 },
+  legend: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 4, marginTop: 8 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendBox: { width: 14, height: 10, borderRadius: 3 },
+  legendText: { fontSize: 13, lineHeight: 18 },
   past: { opacity: 0.4 },
 });
