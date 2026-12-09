@@ -104,7 +104,7 @@ export function DoneStep({ result, qrRead, center, company, position, zones, lun
   const date = stampDate(last.date);
   const time = clock(last.time);
   const lunch = last.type === "break_start" && lunchMinutes !== null && lunchMinutes > 0 ? ` Su comida es de ${durationLabel(lunchMinutes)}.` : "";
-  const next = nextLine(result.next);
+  const next = nextLine(result.next, last.type);
   const android = Platform.OS === "android";
 
   return (

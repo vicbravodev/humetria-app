@@ -57,4 +57,8 @@ describe("the mark just taken, as the web says it", () => {
   ] satisfies [NextMark[], string | null][])("after it, next %j reads «%s»", (next, line) => {
     expect(nextLine(next)).toBe(line);
   });
+
+  it("after coming back from lunch offers only the exit, not a second lunch", () => {
+    expect(nextLine(["break_start", "end"], "break_end")).toBe("Siguiente: marcar su salida");
+  });
 });

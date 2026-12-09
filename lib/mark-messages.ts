@@ -87,9 +87,11 @@ const NEXT_WORDS: Partial<Record<PunchMark["type"], string>> = {
   break_end: "regresar de comer",
 };
 
-export function nextLine(next: readonly PunchMark["type"][]): string | null {
+export function nextLine(next: readonly PunchMark["type"][], marked: PunchMark["type"] | null = null): string | null {
   const onBreak = next.includes("break_end");
-  const words = next.flatMap((type) => {
+  // Back from lunch, another pause stays in the button's menu; the line names only the exit.
+  const offered = marked === "break_end" ? next.filter((type) => type !== "break_start") : next;
+  const words = offered.flatMap((type) => {
     if (type === "end") return [onBreak ? "terminar su jornada" : "marcar su salida"];
     const word = NEXT_WORDS[type];
     return word === undefined ? [] : [word];
