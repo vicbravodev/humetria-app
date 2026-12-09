@@ -1,11 +1,14 @@
 import { Stack } from "expo-router";
 
+import { useTheme } from "../../lib/tokens";
+
 /** The tabs, and what opens over them: marking is a step of Inicio, not a tab. */
 export default function WorkerLayout() {
+  const background = useTheme().background;
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background } }}>
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="mark" options={{ presentation: "transparentModal", animation: "fade" }} />
+      <Stack.Screen name="mark" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
       <Stack.Screen name="mark-offline" options={{ presentation: "fullScreenModal" }} />
       <Stack.Screen name="agreement" options={{ presentation: "fullScreenModal" }} />
       <Stack.Screen name="correction" options={{ presentation: "modal" }} />
