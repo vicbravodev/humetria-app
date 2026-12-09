@@ -17,6 +17,8 @@ interface TraceSheetProps {
   onClear: () => void;
   onNoTrace: () => void;
   onSign: () => void;
+  /** The sheet lowered: back to the text. */
+  onClose: () => void;
 }
 
 /** What opens the key, said under «Firmar con mi llave». */
@@ -27,12 +29,12 @@ export function useKeyOpens(): string {
 }
 
 /** Step 2 of 2: a sheet over the paper with the pad on its line, «Borrar», «No puedo trazar» and «Firmar con mi llave». */
-export function TraceSheet({ drawing, onChange, signer, canSign, onClear, onNoTrace, onSign }: TraceSheetProps) {
+export function TraceSheet({ drawing, onChange, signer, canSign, onClear, onNoTrace, onSign, onClose }: TraceSheetProps) {
   const theme = useTheme();
   const opens = useKeyOpens();
 
   return (
-    <BottomSheet scrim>
+    <BottomSheet scrim onDismiss={onClose}>
       <View style={styles.head}>
         <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>Trace su firma</Text>
         <Text style={[styles.step, { color: theme.ink2 }]}>2 de 2</Text>

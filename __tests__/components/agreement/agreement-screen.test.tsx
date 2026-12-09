@@ -209,6 +209,16 @@ describe("Firmar el acuerdo", () => {
     expect(screen.getByRole("header", { name: "Trace su firma" })).toBeTruthy();
   });
 
+  it("lowers the sheet back to the text, as dragging it down does", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Bajar la hoja" }));
+
+    expect(screen.queryByRole("header", { name: "Trace su firma" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Firmar el acuerdo" })).toBeTruthy();
+  });
+
   it("goes back to Inicio to mark once signed", async () => {
     await renderAgreement();
 

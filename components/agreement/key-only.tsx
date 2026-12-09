@@ -17,7 +17,7 @@ export function KeyOnly({ name, busy, onSign, onTrace }: KeyOnlyProps) {
   const theme = useTheme();
 
   return (
-    <BottomSheet scrim>
+    <BottomSheet scrim onDismiss={onTrace}>
       <View style={styles.middle}>
         <View style={[styles.tile, { backgroundColor: theme.soft }]}>
           <Icon name={ICONS.key} color={theme.onSoft} size={30} />

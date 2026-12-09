@@ -120,6 +120,9 @@ function Signing({ session, initial, company, now, timezone }: SigningProps) {
             setStep("no_trace");
           }}
           onSign={() => void sign(drawing)}
+          onClose={() => {
+            setStep("read");
+          }}
         />
       ) : null}
       {step === "no_trace" ? (

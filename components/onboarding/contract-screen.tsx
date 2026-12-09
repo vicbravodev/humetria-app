@@ -123,6 +123,7 @@ function ContractSigning({ session, sign }: { session: WorkerSession; sign: Sign
           onClear={() => { setDrawing(EMPTY); }}
           onNoTrace={() => { setStep("no_trace"); }}
           onSign={() => void receive(stroke)}
+          onClose={() => { setStep("read"); }}
         />
       ) : null}
       {step === "no_trace" ? <KeyOnly name={session.name} busy={busy} onSign={() => void receive(null)} onTrace={() => { setStep("trace"); }} /> : null}
