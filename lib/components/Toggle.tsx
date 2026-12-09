@@ -25,5 +25,15 @@ export function Toggle({ label, value, disabled = false, onChange }: ToggleProps
       </Host>
     );
   }
-  return <Switch accessibilityLabel={label} value={value} disabled={disabled} trackColor={{ true: theme.primary }} onValueChange={onChange} />;
+  // Android paints the knob with the app's own accent unless told: with a company's color it read as two brands at once.
+  return (
+    <Switch
+      accessibilityLabel={label}
+      value={value}
+      disabled={disabled}
+      trackColor={{ true: theme.primary, false: theme.containerHigh }}
+      thumbColor={value ? theme.primaryForeground : theme.mutedForeground}
+      onValueChange={onChange}
+    />
+  );
 }

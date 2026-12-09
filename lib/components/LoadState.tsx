@@ -46,7 +46,7 @@ export function LoadState({ error, onRetry, onBack, absent }: LoadStateProps) {
   const missing = absent !== undefined && error instanceof ApiError && error.status === 404;
 
   async function leave() {
-    if (error instanceof ApiError && error.code === "key_unusable") await forgetDevice();
+    if (error instanceof ApiError && (error.code === "key_unusable" || error.code === "company_gone")) await forgetDevice();
     await clearSession();
   }
 

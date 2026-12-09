@@ -86,7 +86,10 @@ function isHomeData(value: unknown): value is RawHome {
 }
 
 export async function fetchHome(slug: string, sessionToken: string): Promise<HomeData> {
-  const response = await apiFetch(`/companies/${encodeURIComponent(slug)}/home`, { sessionToken });
+  const response = await apiFetch(`/companies/${encodeURIComponent(slug)}/home`, { sessionToken }).catch((error: unknown) => {
+    // The company of the session is gone (or was never in this server): the session is over, not a page to retry.
+    throw error instanceof ApiError && error.status === 404 ? new ApiError("company_gone", 401) : error;
+  });
   if (!isHomeData(response)) throw new ApiError("invalid_response", 200);
   const { day } = response;
   return {

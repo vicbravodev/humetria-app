@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import type { ReactNode } from "react";
 
 import { Toggle } from "../../../lib/components/Toggle";
+import { colors } from "../../../lib/palette";
 
 interface SwiftToggleProps {
   label?: string;
@@ -48,5 +49,16 @@ describe("Toggle", () => {
     expect(screen.queryByLabelText(/^swiftui/)).toBeNull();
     await fireEvent(screen.getByLabelText("Recordarme"), "valueChange", false);
     expect(onChange).toHaveBeenCalledWith(false);
+  });
+
+  it("dresses the Android knob in the company's colors too, not the app's own accent", async () => {
+    Platform.OS = "android";
+    const { rerender } = await render(<Toggle label="Recordarme" value onChange={onChange} />);
+    const light = colors.light;
+
+    expect(screen.getByLabelText("Recordarme").props.thumbTintColor).toBe(light.primaryForeground);
+
+    await rerender(<Toggle label="Recordarme" value={false} onChange={onChange} />);
+    expect(screen.getByLabelText("Recordarme").props.thumbTintColor).toBe(light.mutedForeground);
   });
 });
