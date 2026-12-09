@@ -114,6 +114,20 @@ describe("Pedir días", () => {
     expect(router.back).toHaveBeenCalled();
   });
 
+  it("keeps the stamp when sending renewed the session with Face ID (a new token)", async () => {
+    jest.mocked(requestLeave).mockImplementation(async (session, _ask, onRenewed) => {
+      await onRenewed({ ...session, token: "s-2" });
+      return { kind: "sent", request: SENT };
+    });
+    await renderRequest();
+    await pickRange();
+    await screen.findByText(/^Son 3 días laborables\./);
+    await fireEvent.press(screen.getByRole("button", { name: "Enviar solicitud" }));
+
+    expect(await screen.findByRole("header", { name: "Solicitud enviada" })).toBeTruthy();
+    expect(useSession.getState().session?.token).toBe("s-2");
+  });
+
   it("outlines the days already asked for, and explains the marks under the month", async () => {
     jest.mocked(fetchVacations).mockResolvedValue({ ...VACATIONS, requests: { data: [{ ...SENT, startsOn: "2026-12-14", endsOn: "2026-12-18" }], page: 1, lastPage: 1, total: 1 } });
     await renderRequest();
