@@ -63,7 +63,7 @@ export function Sheet({ title, onClose, action, children }: SheetProps) {
         <Pressable accessibilityRole="button" hitSlop={8} style={styles.cancel} onPress={onClose}>
           <Text maxFontSizeMultiplier={BAR_TEXT_LIMIT} numberOfLines={1} style={[styles.cancelText, { color: theme.acc }]}>Cancelar</Text>
         </Pressable>
-        <Text accessibilityRole="header" maxFontSizeMultiplier={BAR_TEXT_LIMIT} numberOfLines={1} style={[styles.title, { color: theme.ink }]}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={BAR_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.title, { color: theme.ink }]}>
           {title}
         </Text>
         {action === undefined ? (

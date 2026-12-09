@@ -58,3 +58,12 @@ describe("Sheet's iPhone bar with XXL text (round 5: «Cancelar» stuck to the t
     }
   });
 });
+
+it("shrinks a long title on iPhone before cutting it, so the day's number stays (round 6)", async () => {
+  jest.replaceProperty(Platform, "OS", "ios");
+  await renderSheet(jest.fn(), jest.fn());
+
+  const title = screen.getByText("Corregir martes 1");
+  expect(title.props.adjustsFontSizeToFit).toBe(true);
+  expect(title.props.minimumFontScale).toBe(0.7);
+});
