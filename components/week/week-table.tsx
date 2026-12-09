@@ -37,8 +37,9 @@ function rowLabel(row: WorkRow): string {
 /** The extra, apart from the day: striped in the company's color, its time on a little card. */
 function Extra({ minutes }: { minutes: number }) {
   const theme = useTheme();
-  // Wide enough for «+0:02» on its card, at least; longer extras grow, up to 70.
-  const width = Math.min(Math.max(46, 30 + minutes), 70);
+  const scale = Math.min(Math.max(useWindowDimensions().fontScale, 1), TABLE_TEXT_LIMIT);
+  // Wide enough for «+0:02» on its card, at least, and wider with large text; longer extras grow, up to 70.
+  const width = Math.round(Math.min(Math.max(46, 30 + minutes), 70) * scale);
   return (
     <View testID="extra" style={[styles.extra, { width }]}>
       <Svg width={width} height={20} style={StyleSheet.absoluteFill}>
@@ -49,7 +50,7 @@ function Extra({ minutes }: { minutes: number }) {
           return <Path key={String(index)} d={`M${String(x)} 20L${String(x + 20)} 0`} stroke={theme.acc} strokeWidth={3} />;
         })}
       </Svg>
-      <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.extraText, { color: theme.onSoft, backgroundColor: theme.card }]}>{`+${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`}</Text>
+      <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} style={[styles.extraText, { color: theme.onSoft, backgroundColor: theme.card }]}>{`+${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`}</Text>
     </View>
   );
 }
@@ -59,7 +60,7 @@ function Cell({ value }: { value: string }) {
   if (value === "falta") {
     return (
       <View style={styles.cell}>
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.falta, { backgroundColor: theme.warnBg, color: theme.warn }]}>falta</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.falta, { backgroundColor: theme.warnBg, color: theme.warn }]}>falta</Text>
       </View>
     );
   }
@@ -74,7 +75,7 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
   if (row.kind === "rest") {
     return (
       <View accessible accessibilityLabel={`${row.label}, ${row.rest}`} style={[styles.rest, line]}>
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.day, styles.restDay, columns.day, { color: theme.ink2 }]}>{row.label}</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} style={[styles.day, styles.restDay, { minWidth: columns.day.width, color: theme.ink2 }]}>{row.label}</Text>
         <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.restText, { color: theme.ink3 }]}>{row.rest}</Text>
       </View>
     );
@@ -152,6 +153,7 @@ const styles = StyleSheet.create({
   more: { marginTop: 4, paddingLeft: DAY_WIDTH + 4, fontSize: 12, lineHeight: 16 },
   asked: { marginTop: 4, paddingLeft: DAY_WIDTH + 4, fontSize: 12, lineHeight: 16, fontWeight: "600" },
   rest: { flexDirection: "row", alignItems: "center", minHeight: 40, paddingHorizontal: 14, gap: 4 },
-  restDay: { fontWeight: "500" },
+  // «sáb–dom» is wider than a day's column: the rest row has no columns to keep, so its label takes what it needs.
+  restDay: { fontWeight: "500", width: undefined, flexShrink: 0 },
   restText: { flex: 1, fontSize: 14, lineHeight: 18 },
 });
