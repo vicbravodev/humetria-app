@@ -21,7 +21,7 @@ import { type MenuItem, ThumbButton } from "../../lib/components/ThumbButton";
 import { mondayOf } from "../../lib/calendar";
 import { bandDate, type Day, dayPlan, durationLabel, localDate } from "../../lib/day";
 import { dayCard, type Flagged } from "../../lib/day-card";
-import { daySummary, weekLine, type WeekHours } from "../../lib/day-summary";
+import { daySummary, scheduleSummary, weekLine, type WeekHours } from "../../lib/day-summary";
 import { syncExitReminder } from "../../lib/exit-reminder";
 import { dayGlance, syncGlances } from "../../lib/glance";
 import { useTheme } from "../../lib/tokens";
@@ -127,8 +127,9 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
   const lunch = day?.schedule?.lunchMinutes ?? null;
   const plan = day === null ? null : dayPlan(day, now);
   // With the hours hidden, the exit time hides too: the hours worked could be read from it. Before the entry nothing has been
-  // worked: the schedule of today shows, without the week's hours.
-  const summary = day === null ? null : visible ? daySummary(day, now, hours) : plan?.state === "not_started" ? daySummary(day, now, null) : null;
+  // worked: the schedule of today shows, without the week's hours. Once started, the agreed schedule stays, empty (Victor,
+  // 2026-12-09: «Mantener la barra del horario»), and fills when the person confirms or marks.
+  const summary = day === null ? null : visible ? daySummary(day, now, hours) : plan?.state === "not_started" ? daySummary(day, now, null) : scheduleSummary(day);
 
   return (
     <View style={[styles.page, { backgroundColor: theme.page }]}>

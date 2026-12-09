@@ -1,5 +1,5 @@
 import type { Day } from "../../lib/day";
-import { daySummary, hoursClock, weekLine } from "../../lib/day-summary";
+import { daySummary, hoursClock, scheduleSummary, weekLine } from "../../lib/day-summary";
 
 const STRONG = { qr: false, zone: true, key: true };
 type Lunch = { lunchMinutes?: number | null; lunchCountedMinutes?: number | null; lunchRule?: "continuous" | "on_site" | "discontinuous" | null };
@@ -87,5 +87,22 @@ describe("week hours", () => {
     it("the day ended: the worked time includes the counted lunch", () => {
       expect(daySummary(day([entry, lunch, back, exit], ["start"], continuous), new Date("2026-12-10T01:00:00Z"), null)).toMatchObject({ sub: "Trabajó 8 h 32 min" });
     });
+  });
+});
+
+describe("scheduleSummary (hours hidden: Victor, 2026-12-09, «Mantener la barra del horario»)", () => {
+  it("keeps the agreed schedule from start to end, with nothing filled, no «ahora» and no exit time", () => {
+    expect(scheduleSummary(day([entry, lunch], ["break_end", "end"]))).toEqual({
+      head: "De 9:00 a 18:00", sub: "Su horario de hoy", segments: [], now: null, left: "9:00", right: "18:00", weekRow: false,
+    });
+  });
+
+  it("says the length of the day when the schedule has no start time", () => {
+    const loose: Day = { center: "Centro", timezone: "America/Mexico_City", schedule: { start: null, minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 0 }, marks: [entry], next: ["end"] };
+    expect(scheduleSummary(loose)).toMatchObject({ head: "Su jornada: 8 h", left: null, right: null });
+  });
+
+  it("is nothing without a schedule", () => {
+    expect(scheduleSummary({ center: "Centro", timezone: "America/Mexico_City", schedule: null, marks: [entry], next: ["end"] })).toBeNull();
   });
 });

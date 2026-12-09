@@ -181,6 +181,9 @@ describe("Hoy", () => {
 
     await screen.findByText("Trabajando desde las 9:02");
     expect(screen.queryByLabelText("3:10")).toBeNull();
+    // The agreed schedule stays, empty, without the exit time (Victor, 2026-12-09: «Mantener la barra del horario»).
+    expect(screen.getByText("Su horario de hoy")).toBeTruthy();
+    expect(screen.queryByText(/^Sale a las/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Ver mis horas" }));
 
     expect(await screen.findByLabelText("3:10")).toBeTruthy();

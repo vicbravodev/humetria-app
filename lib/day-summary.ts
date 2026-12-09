@@ -71,6 +71,33 @@ function stretches(day: Day, until: number): { from: number; to: number; kind: "
   return out;
 }
 
+/** The agreed schedule's start and end of today, with the part of the lunch the law does not count. */
+function scheduleEnds(day: Day): { start: string | null; end: string | null } | null {
+  const schedule = day.schedule;
+  if (schedule === null) return null;
+  const lunch = schedule.lunchMinutes ?? 0;
+  const start = schedule.start === null ? null : clock(schedule.start);
+  return { start, end: start === null ? null : plusMinutes(start, schedule.minutes + lunch - countedOf(schedule, lunch)) };
+}
+
+/**
+ * With the hours hidden (Victor, 2026-12-09: «Mantener la barra del horario»): the agreed schedule stays, start to end, with
+ * nothing filled, no «ahora» and no exit time, so it tells nothing of what was worked. It fills once the person confirms.
+ */
+export function scheduleSummary(day: Day): DaySummary | null {
+  const ends = scheduleEnds(day);
+  if (ends === null || day.schedule === null) return null;
+  return {
+    head: ends.start === null || ends.end === null ? `Su jornada: ${durationLabel(day.schedule.minutes)}` : `De ${ends.start} a ${ends.end}`,
+    sub: "Su horario de hoy",
+    segments: [],
+    now: null,
+    left: ends.start,
+    right: ends.end,
+    weekRow: false,
+  };
+}
+
 export function daySummary(day: Day, now: Date, week: WeekHours | null): DaySummary | null {
   const plan = dayPlan(day, now);
   const schedule = day.schedule;
