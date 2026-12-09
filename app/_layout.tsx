@@ -3,6 +3,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 
+import { useFreshUpdate } from "../hooks/use-fresh-update";
 import { keepPortrait } from "../hooks/use-turnable";
 import { useSession } from "../hooks/use-session";
 import { restoreBrand } from "../hooks/use-brand";
@@ -19,6 +20,7 @@ export default function RootLayout() {
   const [hydrated, setHydrated] = useState(false);
   const session = useSession((state) => state.session);
   const loadFromStorage = useSession((state) => state.loadFromStorage);
+  useFreshUpdate();
 
   useEffect(() => {
     // The person's appearance and the company's look before the first screen, so neither flashes in another.
