@@ -207,6 +207,9 @@ describe("Corregir un día", () => {
       mockLeave?.onLeave({ data: { action: { type: "GO_BACK" } } });
     });
     await fireEvent.press(screen.getByRole("button", { name: "Descartar" }));
+    // The guard is lifted before the close runs again, so it does not ask a second time.
+    expect(mockLeave?.prevent).toBe(false);
     expect(mockDispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
+    expect(screen.queryByText("¿Descartar la corrección?")).toBeNull();
   });
 });

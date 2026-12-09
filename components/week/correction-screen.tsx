@@ -95,10 +95,12 @@ function CorrectionForm({ session, week, day }: { session: WorkerSession; week: 
   const [sent, setSent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
+  const [discarded, setDiscarded] = useState<(() => void) | null>(null);
   const navigation = useNavigation();
   const touched = reason.trim() !== "" || JSON.stringify(draft) !== JSON.stringify(opened);
-  // Closing with something written asks first, whether by «Cancelar», the swipe down or Android's back.
-  usePreventRemove(touched && !sent, ({ data }) => {
+  // Closing with something written asks first, whether by «Cancelar», the swipe down or Android's back. Once discarded, the
+  // guard is lifted first and the close runs after: run at once, it would meet the guard again and ask again.
+  usePreventRemove(touched && !sent && discarded === null, ({ data }) => {
     setLeaving(() => () => {
       navigation.dispatch(data.action);
     });
@@ -106,6 +108,9 @@ function CorrectionForm({ session, week, day }: { session: WorkerSession; week: 
   useEffect(() => {
     if (sent) router.back();
   }, [sent]);
+  useEffect(() => {
+    discarded?.();
+  }, [discarded]);
   const problem = draftProblem(draft);
   const changes = correctionChanges(day.date, draft);
   const ready = problem === null && changes.length > 0 && reason.trim().length >= MIN_REASON && !busy;
@@ -160,7 +165,7 @@ function CorrectionForm({ session, week, day }: { session: WorkerSession; week: 
         body="Lo que escribió no se envía a RH."
         buttons={[
           { label: "Seguir corrigiendo", onPress: () => { setLeaving(null); } },
-          { label: "Descartar", danger: true, primary: true, onPress: leaving },
+          { label: "Descartar", danger: true, primary: true, onPress: () => { setDiscarded(() => leaving); setLeaving(null); } },
         ]}
       />
     )}
