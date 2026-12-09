@@ -7,6 +7,7 @@ import { useColorScheme } from "react-native";
 import { keepPortrait } from "../hooks/use-turnable";
 import { useSession } from "../hooks/use-session";
 import { restoreBrand } from "../hooks/use-brand";
+import { listenToAppFocus } from "../lib/app-focus";
 import { restoreLook } from "../lib/appearance";
 import { forgetPreviousInstall } from "../lib/fresh-install";
 import { defineArrivalReminder } from "../lib/arrival";
@@ -14,6 +15,7 @@ import { navigationTheme } from "../lib/navigation-theme";
 import { defineOfflineDelivery } from "../lib/offline/background";
 import { useTheme } from "../lib/tokens";
 
+listenToAppFocus();
 defineOfflineDelivery();
 defineArrivalReminder();
 void keepPortrait();

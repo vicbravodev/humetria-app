@@ -28,7 +28,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockedRead.mockResolvedValue(device);
   mockedAuthenticate.mockResolvedValue({ success: true });
-  useSession.setState({ session: null });
+  useSession.setState({ session: null, expired: false });
 });
 
 describe("PasskeyLogin", () => {
@@ -122,5 +122,39 @@ describe("PasskeyLogin", () => {
 
     expect(forgetDevice).toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith("/link-entry");
+  });
+
+  it("after a session ended with the app open, says so and asks for the key at once", async () => {
+    useSession.setState({ expired: true });
+    mockedSignIn.mockResolvedValue({
+      person: { firstName: "María", fullName: "María López" },
+      session: { token: "s-3", idleMinutes: 30, expiresAt: "2026-12-07T20:00:00Z" },
+    });
+    await render(<PasskeyLogin />);
+
+    expect(await screen.findByText("Su sesión terminó tras un rato sin uso. Confirme que es usted para seguir.")).toBeTruthy();
+    await waitFor(() => {
+      expect(mockReplace).toHaveBeenCalledWith("/(worker)");
+    });
+    expect(authenticateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks only once: a cancel leaves the button, not the prompt again", async () => {
+    useSession.setState({ expired: true });
+    mockedAuthenticate.mockResolvedValue({ success: false, error: "user_cancel" });
+    await render(<PasskeyLogin />);
+
+    expect(await screen.findByText("No pudimos confirmar su identidad.")).toBeTruthy();
+    expect(useSession.getState().expired).toBe(false);
+    expect(authenticateAsync).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(BUTTON)).toBeTruthy();
+  });
+
+  it("waits for the person on an ordinary opening", async () => {
+    await render(<PasskeyLogin />);
+
+    expect(await screen.findByText(BUTTON)).toBeTruthy();
+    expect(authenticateAsync).not.toHaveBeenCalled();
+    expect(mockedSignIn).not.toHaveBeenCalled();
   });
 });
