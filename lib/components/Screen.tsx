@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   back: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, borderRadius: 999, alignItems: "center", justifyContent: "center", marginBottom: -spacing.sm },
   // The system's letter, as the platform's large title (Humetría's letter is only for figures).
   title: type.largeTitle,
-  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  titleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 },
   titleText: { flexShrink: 1 },
   subtitle: { fontSize: 15, lineHeight: 20 },
   hidden: { position: "absolute", width: 1, height: 1, opacity: 0 },

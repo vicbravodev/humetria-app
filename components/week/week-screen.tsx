@@ -76,7 +76,7 @@ function VacationsButton() {
     <Pressable
       accessibilityRole="button"
       onPress={() => { router.push("/vacations"); }}
-      style={[styles.vacations, { backgroundColor: android ? theme.soft : theme.fill, height: android ? 40 : 36, borderRadius: android ? 20 : 18 }]}
+      style={[styles.vacations, { backgroundColor: android ? theme.soft : theme.fill, minHeight: android ? 40 : 36, borderRadius: android ? 20 : 18 }]}
     >
       <Icon name={ICONS.umbrella} color={android ? theme.onSoft : theme.acc} size={18} />
       <Text style={[styles.vacationsText, { color: android ? theme.onSoft : theme.acc }]}>Vacaciones</Text>
@@ -214,16 +214,16 @@ const styles = StyleSheet.create({
   days: { gap: 10 },
   nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 10 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  rangeBox: { alignItems: "center" },
-  range: { fontSize: 16, lineHeight: 21, fontWeight: "600" },
-  state: { fontSize: 13, lineHeight: 17, fontWeight: "500" },
-  summary: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", marginHorizontal: 4, marginTop: 8 },
+  rangeBox: { flex: 1, alignItems: "center", paddingHorizontal: 8 },
+  range: { fontSize: 16, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  state: { fontSize: 13, lineHeight: 17, fontWeight: "500", textAlign: "center" },
+  summary: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: 12, marginHorizontal: 4, marginTop: 8 },
   worked: { fontFamily: fonts.extrabold, fontSize: 40, lineHeight: 44, letterSpacing: -1, fontVariant: ["tabular-nums"] },
   of: { fontSize: 14, lineHeight: 19, marginTop: 2 },
-  summaryRight: { alignItems: "flex-end" },
+  summaryRight: { flexShrink: 1, alignItems: "flex-end" },
   missing: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, fontVariant: ["tabular-nums"] },
   extra: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, fontVariant: ["tabular-nums"] },
-  vacations: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14 },
+  vacations: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 6 },
   vacationsText: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
   hint: { fontSize: 14, lineHeight: 19, textAlign: "center" },
   dock: { position: "absolute", gap: 8, paddingTop: 8 },

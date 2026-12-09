@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import Svg, { Path, Rect } from "react-native-svg";
 
@@ -13,6 +13,12 @@ const HEADS = ["Entrada", "Comida", "Regreso", "Salida"];
 const NAMES = ["entrada", "comida", "regreso", "salida"];
 const DAY_WIDTH = 52;
 const TOTAL_WIDTH = 54;
+
+/** The day and total columns grow with the text, as far as the table's own limit, so «mié 10» and «10:12» stay whole. */
+function useColumns(): { day: { width: number }; total: { width: number } } {
+  const scale = Math.min(Math.max(useWindowDimensions().fontScale, 1), TABLE_TEXT_LIMIT);
+  return { day: { width: Math.round(DAY_WIDTH * scale) }, total: { width: Math.round(TOTAL_WIDTH * scale) } };
+}
 
 /** What the screen reader says for a row: the marks in words, not dashes. */
 function rowLabel(row: WorkRow): string {
@@ -57,16 +63,18 @@ function Cell({ value }: { value: string }) {
       </View>
     );
   }
-  return <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.cell, styles.time, { color: value === "—" ? theme.ink3 : theme.ink }]}>{value}</Text>;
+  return <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.cell, styles.time, { color: value === "—" ? theme.ink3 : theme.ink }]}>{value}</Text>;
 }
 
 function Row({ row, start, last, index }: { row: WeekRow; start: string; last: boolean; index: number }) {
   const theme = useTheme();
+  const columns = useColumns();
+  const under = { paddingLeft: columns.day.width + 4 };
   const line = last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line };
   if (row.kind === "rest") {
     return (
       <View accessible accessibilityLabel={`${row.label}, ${row.rest}`} style={[styles.rest, line]}>
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.day, styles.restDay, { color: theme.ink2 }]}>{row.label}</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.day, styles.restDay, columns.day, { color: theme.ink2 }]}>{row.label}</Text>
         <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.restText, { color: theme.ink3 }]}>{row.rest}</Text>
       </View>
     );
@@ -84,11 +92,11 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
       style={({ pressed }) => [styles.row, line, pressed && Platform.OS === "ios" ? { backgroundColor: theme.fill } : null]}
     >
       <View style={styles.grid}>
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.day, { color: theme.ink }]}>{row.label}</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.day, columns.day, { color: theme.ink }]}>{row.label}</Text>
         {row.cells.map((cell, index) => <Cell key={HEADS[index]} value={cell} />)}
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.total, { color: warn ? theme.warn : theme.ink }]}>{row.total}</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.total, columns.total, { color: warn ? theme.warn : theme.ink }]}>{row.total}</Text>
       </View>
-      <View style={styles.barLine}>
+      <View style={[styles.barLine, under]}>
         <View style={[styles.track, { backgroundColor: theme.fill }]}>
           <Animated.View entering={growFromLeft(index)} style={[styles.met, styles.fromLeft, { width: `${String(Math.round(row.share * 100))}%`, backgroundColor: theme.acc }]} />
           {row.missing ? (
@@ -97,8 +105,8 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
         </View>
         {row.extra > 0 ? <Extra minutes={row.extra} /> : null}
       </View>
-      {row.more === null ? null : <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.more, { color: theme.ink2 }]}>{row.more}</Text>}
-      {row.asked ? <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.asked, { color: theme.acc }]}>Corrección pedida</Text> : null}
+      {row.more === null ? null : <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.more, under, { color: theme.ink2 }]}>{row.more}</Text>}
+      {row.asked ? <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.asked, under, { color: theme.acc }]}>Corrección pedida</Text> : null}
     </Pressable>
   );
 }
@@ -106,12 +114,13 @@ function Row({ row, start, last, index }: { row: WeekRow; start: string; last: b
 /** «El talonario»: the days in rows and each mark in its column, as the time card reads. */
 export function WeekTable({ week, rows }: { week: Week; rows: readonly WeekRow[] }) {
   const theme = useTheme();
+  const columns = useColumns();
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderRadius: radius.group }]}>
       <View style={[styles.grid, styles.head]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <View style={{ width: DAY_WIDTH }} />
+        <View style={columns.day} />
         {HEADS.map((head) => <Text key={head} maxFontSizeMultiplier={TABLE_TEXT_LIMIT} numberOfLines={1} adjustsFontSizeToFit style={[styles.cell, styles.headText, { color: theme.ink2 }]}>{head}</Text>)}
-        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.headText, styles.totalHead, { color: theme.ink2 }]}>Total</Text>
+        <Text maxFontSizeMultiplier={TABLE_TEXT_LIMIT} style={[styles.headText, styles.totalHead, columns.total, { color: theme.ink2 }]}>Total</Text>
       </View>
       {rows.map((row, index) => <Row key={row.date} row={row} start={week.week.start} last={index === rows.length - 1} index={index} />)}
     </View>
