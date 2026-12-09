@@ -92,6 +92,8 @@ describe("Pedir días", () => {
   });
 
   it("sends the request and stamps it before going back", async () => {
+    // Read again after sending: the 3 days now wait, as Vacaciones will show.
+    jest.mocked(fetchVacations).mockResolvedValueOnce(VACATIONS).mockResolvedValue({ ...VACATIONS, waiting: 3 });
     await renderRequest();
     await pickRange();
     await screen.findByText(/^Son 3 días laborables\./);

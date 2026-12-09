@@ -102,6 +102,13 @@ describe("sentWords", () => {
     });
   });
 
+  it("says the free days as Vacaciones will show them, once the balance after sending has been read", () => {
+    const before = { ...BASE, periods: [{ year: 2026, granted: 23, available: 23, enjoyBy: "2027-04-28", mayPrescribe: false }], waiting: 0 };
+    const after = { ...before, waiting: 3 };
+
+    expect(sentWords({ ...sent, workingDays: 3 }, before, after).body).toBe("Le avisamos cuando responda. Mientras, esos 3 días cuentan como «en espera» y le quedan 20 libres.");
+  });
+
   it("stamps a leave by its name, without the balance", () => {
     const words = sentWords({ ...sent, type: "Permiso con goce", startsOn: "2026-12-30", endsOn: "2027-01-04", workingDays: 1 }, BASE);
 

@@ -12,10 +12,10 @@ import type { LeaveRequest, Vacations } from "../../lib/vacations";
 const ANDROID = Platform.OS === "android";
 
 /** «Solicitud enviada»: the days asked fall as a stamp on the company's band, and who answers next. */
-export function SentScreen({ request, before }: { request: LeaveRequest; before: Vacations }) {
+export function SentScreen({ request, before, after }: { request: LeaveRequest; before: Vacations; after: Vacations | null }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const words = sentWords(request, before);
+  const words = sentWords(request, before, after);
   return (
     <View style={[styles.page, { backgroundColor: theme.page }]}>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 96 }} bounces={false}>

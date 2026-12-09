@@ -132,12 +132,13 @@ export interface SentWords {
  * «Solicitud enviada»: the stamp of the days asked and what follows. `before` is the balance as it was before sending: the
  * days just asked are now waiting too, still in the balance until someone approves them.
  */
-export function sentWords(request: LeaveRequest, before: Vacations): SentWords {
+/** `after`: the balance read once the request was sent, the same Vacaciones shows; without it, the one before less the days. */
+export function sentWords(request: LeaveRequest, before: Vacations, after: Vacations | null = null): SentWords {
   const days = count(request.workingDays, "día", "días");
   const vacation = request.type === null;
   const what = request.type === null ? "vacaciones solicitadas" : `${request.type.toLowerCase()} solicitado`;
   const span = dateSpan(request.startsOn, request.endsOn);
-  const free = Math.max(0, dayChips(before).free - request.workingDays);
+  const free = after === null ? Math.max(0, dayChips(before).free - request.workingDays) : dayChips(after).free;
   return {
     time: days,
     top: vacation ? "VACACIONES · SOLICITADAS" : "PERMISO · SOLICITADO",

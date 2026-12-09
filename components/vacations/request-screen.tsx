@@ -16,7 +16,7 @@ import { errorMessage } from "../../lib/error-messages";
 import { spacing, useTheme } from "../../lib/tokens";
 import { Note } from "../../lib/components/Note";
 import { availableDays, LEAVE_REFUSALS, previewWords } from "../../lib/vacation-words";
-import { previewLeave, requestLeave, type LeaveRequest, type Vacations } from "../../lib/vacations";
+import { fetchVacations, previewLeave, requestLeave, type LeaveRequest, type Vacations } from "../../lib/vacations";
 import type { WorkerSession } from "../../types/worker";
 import { MonthCalendar } from "./month-calendar";
 import { SentScreen } from "./sent-screen";
@@ -72,7 +72,7 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
   const [month, setMonth] = useState(vacations.today.slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [sent, setSent] = useState<LeaveRequest | null>(null);
+  const [sent, setSent] = useState<{ request: LeaveRequest; after: Vacations | null } | null>(null);
   const leaveTypeId = kind === "leave" ? typeId : null;
   const { data: preview, error: previewError } = usePreview(session, range, leaveTypeId);
   const shown = preview?.kind === "preview" ? previewWords(preview.preview, range, vacations, leaveTypeId) : null;
@@ -89,8 +89,13 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
         setNotice(LEAVE_REFUSALS[result.reason] ?? "No se pudo enviar la solicitud. Intente de nuevo.");
         return;
       }
+      // The balance as Vacaciones will show it (the session may have been renewed while sending).
+      const now = useSession.getState().session ?? session;
+      const after = await queryClient
+        .query({ queryKey: ["vacations", now.slug, now.token, 1], queryFn: () => fetchVacations(now.slug, now.token, 1), staleTime: 0 })
+        .catch(() => null);
       void queryClient.invalidateQueries({ queryKey: ["vacations"] });
-      setSent(result.request);
+      setSent({ request: result.request, after });
     } catch (error) {
       setNotice(errorMessage(error));
     } finally {
@@ -98,7 +103,7 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
     }
   }
 
-  if (sent !== null) return <SentScreen request={sent} before={vacations} />;
+  if (sent !== null) return <SentScreen request={sent.request} before={vacations} after={sent.after} />;
 
   const days = availableDays(vacations);
   const asked = vacations.requests.data.filter((request) => TAKES_DAYS.includes(request.status));
