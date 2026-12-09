@@ -24,17 +24,19 @@ interface ButtonProps {
   small?: boolean;
   /** What a screen reader says when the words alone do not say which (one card among several). */
   accessibilityLabel?: string;
+  /** iOS: the secondary step over a camera or a photo is glass; on the page it is the gray fill with the accent's words. */
+  glass?: boolean;
 }
 
 /**
  * The platform's buttons: a full capsule for the main step (iOS prominent, Material filled), a tinted one beside it
  * (glass / tonal) and plain text for the small step.
  */
-export function Button({ title, onPress, kind = "prominent", disabled = false, danger = false, icon, small = false, accessibilityLabel }: ButtonProps) {
+export function Button({ title, onPress, kind = "prominent", disabled = false, danger = false, icon, small = false, accessibilityLabel, glass = false }: ButtonProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
-  const background = { prominent: theme.primary, secondary: android ? theme.secondaryContainer : theme.accent, plain: "transparent" }[kind];
-  const foreground = danger ? theme.danger : { prominent: theme.primaryForeground, secondary: android ? theme.onSecondaryContainer : theme.foreground, plain: theme.primary }[kind];
+  const background = { prominent: theme.primary, secondary: android ? theme.secondaryContainer : theme.fill, plain: "transparent" }[kind];
+  const foreground = danger ? theme.danger : { prominent: theme.primaryForeground, secondary: android ? theme.onSecondaryContainer : glass ? theme.ink : theme.acc, plain: theme.primary }[kind];
   const regular = kind === "prominent" ? (android ? 60 : 56) : kind === "secondary" ? 52 : MIN_TOUCH_TARGET;
   const height = small ? (android ? 40 : MIN_TOUCH_TARGET) : regular;
   const press = usePressScale();
@@ -70,8 +72,8 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
     );
   }
 
-  // On iOS the step beside the main one is glass, as the system's own.
-  if (kind === "secondary" && !android) {
+  // Over a camera the step beside the main one is glass, as the system's own (canvas: gray fill on the page).
+  if (kind === "secondary" && !android && glass) {
     return (
       <AnimatedPressable accessibilityRole="button" {...(accessibilityLabel === undefined ? {} : { accessibilityLabel })} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} {...feel} style={[disabled ? styles.dim : null, press.style]}>
         <Glass style={[styles.button, { minHeight: height }]}>{content}</Glass>

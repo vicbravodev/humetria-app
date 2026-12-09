@@ -41,7 +41,7 @@ export default function ScanInvitation() {
       />
       <Text style={[styles.aim, { paddingTop: insets.top + 24 }]}>Apunte al código QR de su invitación</Text>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 16 }]}>
-        <Button title="Cancelar" kind="secondary" onPress={() => { router.back(); }} />
+        <Button title="Cancelar" kind="secondary" glass onPress={() => { router.back(); }} />
       </View>
     </View>
   );

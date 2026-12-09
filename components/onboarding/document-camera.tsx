@@ -45,7 +45,7 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
       <Text style={[styles.aim, { paddingTop: insets.top + spacing.md }]}>Encuadre la hoja completa, con buena luz</Text>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.md }]}>
         <Button title="Tomar foto" disabled={busy} onPress={() => void take()} />
-        <Button title="Cancelar" kind="secondary" onPress={onCancel} />
+        <Button title="Cancelar" kind="secondary" glass onPress={onCancel} />
       </View>
     </View>
   );

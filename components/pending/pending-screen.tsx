@@ -4,6 +4,8 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 import { useHome } from "../../hooks/use-home";
 import { useSession } from "../../hooks/use-session";
+import { useWeek } from "../../hooks/use-week";
+import { localDate } from "../../lib/day";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { LoadState } from "../../lib/components/LoadState";
@@ -14,7 +16,9 @@ import {
   pendingTasks,
   type PendingTask,
   type TaskIcon,
+  type WeekTotals,
 } from "../../lib/pending-tasks";
+import type { Week } from "../../lib/week";
 import { radius, spacing, useTheme } from "../../lib/tokens";
 import { useHoursVisible } from "../home/day-band";
 
@@ -100,11 +104,23 @@ function Rest({ color }: { color: string }) {
   );
 }
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** What last week worked and agreed, while it waits to be confirmed. */
+function waitingTotals(week: Week | undefined): WeekTotals | null {
+  if (week?.status !== "pending") return null;
+  return week.days.reduce((sum, day) => ({ worked: sum.worked + day.workedMinutes, scheduled: sum.scheduled + day.scheduledMinutes }), { worked: 0, scheduled: 0 });
+}
+
 export default function PendingScreen() {
   const theme = useTheme();
   const session = useSession((state) => state.session);
   const hours = useHoursVisible();
   const { data, error, refetch } = useHome(session);
+  // Last week's hours go on its card only when it is the one week that waits and the hours may show.
+  const oneWeek = data !== undefined && hours && pendingItems(data.sections).some((item) => item.key === "attendance" && item.pending === 1);
+  const lastWeek = data === undefined ? null : localDate(new Date(Date.parse(data.now) - WEEK_MS), data.day?.timezone ?? "America/Mexico_City");
+  const week = useWeek(oneWeek ? session : null, lastWeek);
 
   if (data === undefined)
     return <LoadState error={error} onRetry={() => void refetch()} />;
@@ -114,6 +130,7 @@ export default function PendingScreen() {
     data.day,
     new Date(data.now),
     hours,
+    oneWeek ? waitingTotals(week.data) : null,
   );
 
   if (tasks.length === 0) {

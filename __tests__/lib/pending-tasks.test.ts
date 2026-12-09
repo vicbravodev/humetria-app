@@ -63,6 +63,16 @@ describe("pendingTasks", () => {
     expect(two).toMatchObject({ head: "Confirmar 2 semanas", body: "La más nueva: del 30 nov al 6 dic" });
   });
 
+  it("adds last week's hours to its card when they may show (canvas «36:01 de 40 h · faltan 3:59»)", () => {
+    const items = [item("attendance", 1, null, "Del 30 nov al 6 dic")];
+    const short = { worked: 2161, scheduled: 2400 };
+
+    expect(pendingTasks(items, null, NOW, true, short)[0]?.body).toBe("30 nov al 6 dic · 36:01 de 40 h · faltan 3:59");
+    expect(pendingTasks(items, null, NOW, true, { worked: 2410, scheduled: 2400 })[0]?.body).toBe("30 nov al 6 dic · 40:10 de 40 h");
+    expect(pendingTasks(items, null, NOW, false, short)[0]?.body).toBe("Del 30 nov al 6 dic");
+    expect(pendingTasks([item("attendance", 2, null, "Del 30 nov al 6 dic")], null, NOW, true, short)[0]?.body).toBe("La más nueva: del 30 nov al 6 dic");
+  });
+
   it("counts the documents of Mi ingreso", () => {
     const [one] = pendingTasks([item("onboarding", 1)], null, NOW, true);
     const [three] = pendingTasks([item("onboarding", 3)], null, NOW, true);

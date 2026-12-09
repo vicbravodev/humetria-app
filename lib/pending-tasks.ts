@@ -1,5 +1,5 @@
 import { dayPlan, type Day } from "./day";
-import { daySummary } from "./day-summary";
+import { daySummary, hoursClock } from "./day-summary";
 import type { PendingItem } from "./pending";
 
 export type TaskIcon = "clock" | "calendar" | "folder" | "umbrella" | "external";
@@ -17,6 +17,19 @@ export interface PendingTask {
   primary: boolean;
   tone: "brand" | "warn";
   opens: { in: "mark"; type: "end" } | { in: "app"; route: TaskRoute } | { in: "web"; url: string };
+}
+
+/** The week that waits, in minutes: what was worked and what was agreed. */
+export interface WeekTotals {
+  worked: number;
+  scheduled: number;
+}
+
+/** «36:01 de 40 h · faltan 3:59». */
+function totalsLine({ worked, scheduled }: WeekTotals): string {
+  const agreed = scheduled % 60 === 0 ? String(scheduled / 60) : hoursClock(scheduled);
+  const line = `${hoursClock(worked)} de ${agreed} h`;
+  return worked < scheduled ? `${line} · faltan ${hoursClock(scheduled - worked)}` : line;
 }
 
 function plural(count: number, one: string, many: string): string {
@@ -43,7 +56,7 @@ function dayTask(day: Day | null, now: Date, hours: boolean): PendingTask | null
   };
 }
 
-function sectionTask(item: PendingItem): PendingTask {
+function sectionTask(item: PendingItem, week: WeekTotals | null): PendingTask {
   if (item.opens.in === "web") {
     return { key: item.key, icon: "external", kicker: "En el navegador", head: item.label, body: item.description, action: "Abrir", primary: false, tone: "brand", opens: item.opens };
   }
@@ -56,7 +69,7 @@ function sectionTask(item: PendingItem): PendingTask {
         icon: "calendar",
         kicker: "Su semana",
         head: plural(item.pending, "Confirmar la semana pasada", "Confirmar # semanas"),
-        body: item.pending === 1 ? item.description : `La más nueva: ${range}`,
+        body: item.pending > 1 ? `La más nueva: ${range}` : week === null ? item.description : `${range.replace(/^del /, "")} · ${totalsLine(week)}`,
         action: "Revisar y confirmar",
         tone: "warn",
         opens: { in: "app", route: "/week" },
@@ -87,9 +100,11 @@ function sectionTask(item: PendingItem): PendingTask {
 
 /**
  * Pendientes as cards: today's exit first, then what the app does, then what opens in the browser. `hours`: whether the hours
- * may show now (Hoy hides them until a recent proof); without them the exit says only when the person came in.
+ * may show now (Hoy hides them until a recent proof); without them the exit says only when the person came in, and the week
+ * to confirm only its dates. `lastWeek`: the hours of the week that waits, when it is the only one.
  */
-export function pendingTasks(items: readonly PendingItem[], day: Day | null, now: Date, hours: boolean): PendingTask[] {
+export function pendingTasks(items: readonly PendingItem[], day: Day | null, now: Date, hours: boolean, lastWeek: WeekTotals | null = null): PendingTask[] {
   const today = dayTask(day, now, hours);
-  return [...(today === null ? [] : [today]), ...items.map(sectionTask)];
+  const week = hours ? lastWeek : null;
+  return [...(today === null ? [] : [today]), ...items.map((item) => sectionTask(item, week))];
 }

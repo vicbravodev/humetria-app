@@ -6,6 +6,7 @@ import { Linking } from "react-native";
 import PendingScreen from "../../../components/pending/pending-screen";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
+import { fetchWeek, type Week } from "../../../lib/week";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -19,6 +20,11 @@ jest.mock("expo-router", () => ({ router: { push: jest.fn() } }));
 jest.mock("../../../lib/api", () => ({
   ...jest.requireActual<typeof import("../../../lib/api")>("../../../lib/api"),
   apiFetch: jest.fn(),
+}));
+
+jest.mock("../../../lib/week", () => ({
+  ...jest.requireActual<typeof import("../../../lib/week")>("../../../lib/week"),
+  fetchWeek: jest.fn(),
 }));
 
 const mockedFetch = jest.mocked(apiFetch);
@@ -56,7 +62,7 @@ async function renderPending() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useSession.setState({ session: { slug: "acme", name: "María López", token: "s-1" } });
+  useSession.setState({ session: { slug: "acme", name: "María López", token: "s-1" }, verifiedAt: null });
   mockedFetch.mockResolvedValue(
     home([
       section("disclosure", "Política por leer", 1, "https://humetria.com.mx/me/acme/disclosure"),
@@ -67,7 +73,27 @@ beforeEach(() => {
   );
 });
 
+function lastWeek(status: Week["status"]): Week {
+  const day = (date: string, worked: number) => ({ date, marks: [], workedMinutes: worked, scheduledMinutes: 480, restDay: false, missingEnd: false, absence: null, required: true, uncovered: false });
+  return {
+    week: { start: "2026-11-30", end: "2026-12-06" }, status, answeredAt: null, disputeReason: null, resolution: null, digest: "d".repeat(64), blocked: null,
+    days: [day("2026-11-30", 480), day("2026-12-01", 480), day("2026-12-02", 480), day("2026-12-03", 480), day("2026-12-04", 241)],
+    requests: [], summary: { ordinaryMinutes: 0, overtimeMinutes: 0 }, mayConfirm: true, mayDispute: true, previous: "2026-11-23", next: null,
+  };
+}
+
 describe("Pendientes", () => {
+  it("puts last week's hours on its card while they may show", async () => {
+    useSession.setState({ verifiedAt: Date.now() });
+    jest.mocked(fetchWeek).mockResolvedValue(lastWeek("pending"));
+    mockedFetch.mockResolvedValue(home([{ ...section("attendance", "Confirme su semana", 1), description: "Del 30 nov al 6 dic" }]));
+    await renderPending();
+
+    expect(await screen.findByText("30 nov al 6 dic · 36:01 de 40 h · faltan 3:59")).toBeTruthy();
+    expect(fetchWeek).toHaveBeenCalledWith("acme", "s-1", "2026-12-02");
+  });
+
+
   it("leaves the company's logo to Hoy and Cuenta: the title alone on top", async () => {
     await renderPending();
 
