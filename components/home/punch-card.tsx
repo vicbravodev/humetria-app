@@ -60,7 +60,7 @@ function Cell({ cell, biometric, onPlaced }: CellProps) {
       {state === "queued" ? <Animated.View exiting={FadeOut.duration(DURATION.change)} pointerEvents="none" style={[styles.edge, { borderColor: theme.ink2 }]} /> : null}
       <Text style={[styles.label, { color: labelColor }]}>{cell.label}</Text>
       <Animated.View key={shown} entering={enterCell()}>
-        <Text style={[figures.cell, styles.time, cell.time === null && styles.word, { color: timeColor }]}>{shown}</Text>
+        <Text testID="card-time" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.6} style={[figures.cell, styles.time, cell.time === null && styles.word, { color: timeColor }]}>{shown}</Text>
       </Animated.View>
       {cell.proof.length > 0 ? (
         <Animated.View key={cell.proof.join()} entering={FadeIn.duration(DURATION.change)} style={styles.proof}>

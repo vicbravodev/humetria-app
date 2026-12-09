@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect } from "react";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { type LayoutChangeEvent, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useHome } from "../../hooks/use-home";
@@ -62,15 +62,16 @@ function flaggedText(flag: Flagged): string {
 }
 
 /** The step where the thumb reaches: the probable next one, the others in the menu; after the exit, only the way back. */
-function Dock({ day, now, today, visible }: { day: Day; now: Date; today: string; visible: boolean }) {
+function Dock({ day, now, today, visible, onHeight }: { day: Day; now: Date; today: string; visible: boolean; onHeight: (height: number) => void }) {
   const plan = dayPlan(day, now);
   const insets = useSafeAreaInsets();
   // Inside the tabs the safe area already ends at the bar: the step floats 12 pt over it, as the canvas.
-  const bottom = insets.bottom + 12;
+  const bottom = insets.bottom + DOCK_GAP;
   const { primary, secondary } = plan;
+  const measure = (event: LayoutChangeEvent) => { onHeight(event.nativeEvent.layout.height); };
   if (plan.state === "finished") {
     return (
-      <View style={[styles.dock, { bottom }]}>
+      <View testID="home-dock" onLayout={measure} style={[styles.dock, { bottom }]}>
         {secondary === null ? null : <Button title="Regresé a trabajar" kind="secondary" onPress={() => { mark("start"); }} />}
       </View>
     );
@@ -85,7 +86,7 @@ function Dock({ day, now, today, visible }: { day: Day; now: Date; today: string
   // With the hours hidden, the button keeps them hidden too.
   const sub = !visible ? null : plan.state === "working" ? `Lleva ${durationLabel(plan.worked)}` : plan.state === "on_break" ? `Lleva ${durationLabel(away)} de comida` : null;
   return (
-    <View style={[styles.dock, { bottom }]}>
+    <View testID="home-dock" onLayout={measure} style={[styles.dock, { bottom }]}>
       <ThumbButton label={primary.label} sub={sub} onPress={() => { mark(primary.type); }} menu={menu} />
     </View>
   );
@@ -98,6 +99,8 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
   // The agreement pending, from the screen of Marcar: only for a company that keeps attendance in the app.
   const punch = usePunch(data.day === null ? null : session);
   const queued = useOffline((state) => state.marks).filter((item) => item.state === "queued");
+  // The step at the bottom floats over the page: the page ends as far under it as the step is tall (larger with large text).
+  const [dock, setDock] = useState(0);
   const flags = useMarkFlags();
   const visible = useHoursVisible();
   const now = new Date(data.now);
@@ -129,7 +132,7 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
 
   return (
     <View style={[styles.page, { backgroundColor: theme.page }]}>
-      <ScrollView refreshControl={<PullRefresh onRefresh={onRefresh} />} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
+      <ScrollView testID="home-scroll" refreshControl={<PullRefresh onRefresh={onRefresh} />} contentContainerStyle={{ paddingBottom: insets.bottom + Math.max(96, dock + DOCK_GAP + 16) }}>
         <DayBand company={data.company} date={bandDate(now, timezone)} place={day?.center ?? data.company.name} day={day} now={now} lunchMinutes={lunch} />
         <View style={styles.body}>
           {card === null ? null : <PunchCard cells={card.cells} flagged={card.flagged.length} />}
@@ -157,7 +160,7 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
       </ScrollView>
       {/* Under the clock and the battery, the band's color stays put: what scrolls passes beneath it, not over them. */}
       <View pointerEvents="none" style={[styles.statusBar, { height: insets.top, backgroundColor: theme.band }]} />
-      {day === null || agreement !== null ? null : <Dock day={day} now={now} today={today} visible={visible} />}
+      {day === null || agreement !== null ? null : <Dock day={day} now={now} today={today} visible={visible} onHeight={setDock} />}
     </View>
   );
 }
@@ -185,6 +188,9 @@ export default function HomeScreen() {
   }
   return <Today data={data} onRefresh={refetch} />;
 }
+
+/** How far the step floats over the tab bar. */
+const DOCK_GAP = 12;
 
 const styles = StyleSheet.create({
   page: { flex: 1 },

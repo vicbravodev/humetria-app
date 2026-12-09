@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { authenticateAsync } from "expo-local-authentication";
 import { router } from "expo-router";
+import { StyleSheet } from "react-native";
 
 import HomeScreen from "../../../components/home/home-screen";
 import { useOffline } from "../../../hooks/use-offline";
@@ -123,6 +124,26 @@ describe("Hoy", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Salir a comer" }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "break_start" } });
+  });
+
+  it("leaves room under the content for the step at the bottom as tall as it is, so it never covers a note (large text)", async () => {
+    await renderHome();
+    await screen.findByText("Marcas de hoy");
+
+    await fireEvent(screen.getByTestId("home-dock"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 150 } } });
+
+    const scroll = screen.getByTestId("home-scroll");
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(150 + 12 + 16);
+  });
+
+  it("puts the hours of the card on one line, never «14:2» over «9» (XXL text)", async () => {
+    await renderHome();
+    await screen.findByText("Marcas de hoy");
+
+    for (const time of screen.getAllByTestId("card-time")) {
+      expect(time.props.numberOfLines).toBe(1);
+      expect(time.props.adjustsFontSizeToFit).toBe(true);
+    }
   });
 
   it("keeps the other step in «…» beside the big button, with the correction", async () => {
