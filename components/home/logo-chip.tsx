@@ -34,7 +34,7 @@ export function LogoChip({ company, outlined = false, onPaper = false }: { compa
 }
 
 const styles = StyleSheet.create({
-  chip: { flexDirection: "row", alignItems: "center", gap: 8, height: 34, borderRadius: 17, alignSelf: "flex-start", maxWidth: 230 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 8, height: 34, borderRadius: 17, overflow: "hidden", alignSelf: "flex-start", maxWidth: 230 },
   white: { paddingHorizontal: 12, backgroundColor: "#FFFFFF" },
   pill: { paddingLeft: 4, paddingRight: 12 },
   paper: { paddingLeft: 0 },

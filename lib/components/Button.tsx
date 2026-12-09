@@ -98,7 +98,7 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
 }
 
 const styles = StyleSheet.create({
-  button: { borderRadius: 999, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
+  button: { borderRadius: 999, overflow: "hidden", flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
   dim: { opacity: 0.6 },
   text: { fontSize: 17 },
   smallText: { fontSize: 15 },
