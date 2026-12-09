@@ -62,7 +62,9 @@ describe("Toggle", () => {
     // The company's tone, as every control of the app (v3), never Humetría's teal under a client's color.
     expect(screen.getByLabelText("Recordarme").props.thumbTintColor).toBe(theme.onAcc);
 
+    // Off, Material's outline tones: the track has to read against the white card (the fill tone vanished on it).
     await rerender(<Toggle label="Recordarme" value={false} onChange={onChange} />);
-    expect(screen.getByLabelText("Recordarme").props.thumbTintColor).toBe(theme.ink2);
+    expect(screen.getByLabelText("Recordarme").props.thumbTintColor).toBe(theme.ink3);
+    expect(screen.getByLabelText("Recordarme").props.trackTintColor).toBe(theme.line);
   });
 });

@@ -5,6 +5,7 @@ import { router } from "expo-router";
 
 import HomeScreen from "../../../components/home/home-screen";
 import { useOffline } from "../../../hooks/use-offline";
+import { useMarkFlags } from "../../../hooks/use-mark-flags";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { forgetDevice } from "../../../lib/auth";
@@ -262,6 +263,19 @@ describe("Hoy", () => {
 
     expect(await screen.findByText("Jornada terminada · salió a las 9:05")).toBeTruthy();
     expect(screen.queryByText(/Jornada completa/)).toBeNull();
+  });
+
+  it("puts the amber note of a flagged mark right under the card, before the day's summary", async () => {
+    useSession.setState({ verifiedAt: NOW });
+    useMarkFlags.setState({ date: "2026-12-07", flags: { "start@9:02": { reason: "outside_zone", meters: 600 } } });
+    await renderHome();
+
+    await screen.findByText(/La entrada de las 9:02 quedó fuera de la zona/);
+    // In the order of the screen: the note first, then the summary.
+    const [first, second] = screen.getAllByText(/quedó fuera de la zona|^Sale a las/);
+    expect(first).toHaveTextContent(/quedó fuera de la zona/);
+    expect(second).toHaveTextContent(/^Sale a las/);
+    useMarkFlags.setState({ date: null, flags: {} });
   });
 
   it("leaves vacations out of Hoy: they live in Semana", async () => {

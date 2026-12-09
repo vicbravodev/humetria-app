@@ -133,6 +133,15 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
         <DayBand company={data.company} date={bandDate(now, timezone)} place={day?.center ?? data.company.name} day={day} now={now} lunchMinutes={lunch} />
         <View style={styles.body}>
           {card === null ? null : <PunchCard cells={card.cells} flagged={card.flagged.length} />}
+          {/* Right under the card, as the canvas: below the summary it fell behind the step at the bottom. */}
+          {card?.flagged.map((flag) => (
+            <Note key={`${flag.label}-${flag.time}`} kind="warn">
+              <Text style={[styles.flagged, { color: theme.warn }]}>
+                {flaggedText(flag)}
+                <Text accessibilityRole="link" style={styles.link} onPress={() => { correct(today); }}>Pida una corrección</Text>.
+              </Text>
+            </Note>
+          ))}
           {queued.length > 0 ? (
             <Note kind="warn" icon="offline" lead="Sin señal.">
               {queued.length === 1
@@ -143,14 +152,6 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
           <FlashBanner />
           {agreement === null ? null : <AgreementCard />}
           {summary === null ? null : <DaySummaryCard summary={summary} week={!visible || hours === null || plan === null ? null : weekLine(hours, plan.worked)} />}
-          {card?.flagged.map((flag) => (
-            <Note key={`${flag.label}-${flag.time}`} kind="warn">
-              <Text style={[styles.flagged, { color: theme.warn }]}>
-                {flaggedText(flag)}
-                <Text accessibilityRole="link" style={styles.link} onPress={() => { correct(today); }}>Pida una corrección</Text>.
-              </Text>
-            </Note>
-          ))}
           <OfflineQueue />
         </View>
       </ScrollView>

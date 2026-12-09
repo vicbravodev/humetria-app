@@ -31,8 +31,9 @@ export function Toggle({ label, value, disabled = false, onChange }: ToggleProps
       accessibilityLabel={label}
       value={value}
       disabled={disabled}
-      trackColor={{ true: theme.acc, false: theme.fill }}
-      thumbColor={value ? theme.onAcc : theme.ink2}
+      // Off: Material's outline tones, so the track reads on a white card (the fill tone vanished there).
+      trackColor={{ true: theme.acc, false: theme.line }}
+      thumbColor={value ? theme.onAcc : theme.ink3}
       onValueChange={onChange}
     />
   );
