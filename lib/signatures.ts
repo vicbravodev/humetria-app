@@ -104,9 +104,26 @@ export function shortDate(at: string): string {
   return `${String(day)} ${(MONTHS[month - 1] ?? "").slice(0, 3)}`;
 }
 
-/** «ACT-2026-7F3K92QD · 7 dic». */
-export function actaLine(acta: Acta): string {
-  return `${acta.folio} · ${shortDate(acta.signedAt)}`;
+export type DocumentIcon = "signature" | "calendar" | "document" | "clock";
+
+/** The sign and the line under an acta in Mis firmas: what kind it is and its day («Acuerdo · 1 dic»). */
+export function actaLine(acta: Acta): { icon: DocumentIcon; line: string } {
+  const day = shortDate(acta.signedAt);
+  switch (acta.kind) {
+    case "attendance.agreement":
+      return { icon: "signature", line: `Acuerdo · ${day}` };
+    case "attendance.week":
+      return { icon: "calendar", line: `Semana · firmada el ${day}` };
+    case "onboarding.contract":
+      return { icon: "document", line: `Contrato · acuse del ${day}` };
+    default:
+      return { icon: "document", line: `${acta.kindLabel} · ${day}` };
+  }
+}
+
+/** «Corrección · pedida el 2 dic». */
+export function correctionLine(correction: SignedCorrection): string {
+  return `Corrección · pedida el ${shortDate(correction.requestedAt)}`;
 }
 
 function shortDay(date: string): { day: number; month: string } {

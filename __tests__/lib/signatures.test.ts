@@ -3,6 +3,7 @@ import {
   actaHow,
   actaTitle,
   actaLine,
+  correctionLine,
   correctionTitle,
   documentSections,
   fetchActas,
@@ -65,8 +66,15 @@ describe("the lists of Mis firmas", () => {
 });
 
 describe("the words of Mis firmas", () => {
-  it("names an acta by its folio and its day", () => {
-    expect(actaLine(ACTA)).toBe("ACT-2026-7F3K92QD · 7 dic");
+  it("says of each acta what kind it is and its day, as the canvas lists them", () => {
+    expect(actaLine({ ...ACTA, kind: "attendance.agreement" })).toEqual({ icon: "signature", line: "Acuerdo · 7 dic" });
+    expect(actaLine({ ...ACTA, kind: "attendance.week" })).toEqual({ icon: "calendar", line: "Semana · firmada el 7 dic" });
+    expect(actaLine({ ...ACTA, kind: "onboarding.contract" })).toEqual({ icon: "document", line: "Contrato · acuse del 7 dic" });
+    expect(actaLine({ ...ACTA, kind: "disclosure.policy", kindLabel: "Política" })).toEqual({ icon: "document", line: "Política · 7 dic" });
+  });
+
+  it("says when a correction was asked", () => {
+    expect(correctionLine(CORRECTION)).toBe("Corrección · pedida el 7 dic");
   });
 
   it("names the week of a week's answer as a person reads it, not as a date of the database", () => {

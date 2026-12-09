@@ -1,13 +1,13 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../../lib/api";
 import { Badge } from "../../lib/components/Badge";
 import { Button } from "../../lib/components/Button";
-import { Icon, ICONS } from "../../lib/components/Icon";
+import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Screen } from "../../lib/components/Screen";
@@ -15,6 +15,7 @@ import { Segmented } from "../../lib/components/Segmented";
 import {
   actaLine,
   actaTitle,
+  correctionLine,
   correctionTitle,
   CORRECTION_STATUS,
   documentSections,
@@ -25,9 +26,9 @@ import {
   markName,
   markSections,
   markTime,
-  shortDate,
   todayDate,
   type Acta,
+  type DocumentIcon,
   type DocumentItem,
   type Page,
 } from "../../lib/signatures";
@@ -66,18 +67,32 @@ function openActaDetail(acta: Acta) {
   });
 }
 
+const TILE: Record<DocumentIcon, IconName> = { signature: ICONS.signature, calendar: ICONS.calendar, document: ICONS.document, clock: ICONS.clock };
+
+/** The kind of a document, at the start of its row, in the company's soft tone. */
+function KindTile({ icon }: { icon: DocumentIcon }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.tile, { backgroundColor: theme.soft }]}>
+      <Icon name={TILE[icon]} color={theme.onSoft} size={20} />
+    </View>
+  );
+}
+
 function DocumentRow({ item, first }: { item: DocumentItem; first: boolean }) {
   const theme = useTheme();
   if (item.kind === "acta") {
     const { acta } = item;
     const title = actaTitle(acta);
+    const { icon, line } = actaLine(acta);
     return (
       <ListRow
         first={first}
         title={title}
-        subtitle={actaLine(acta)}
-        accessibilityLabel={`${title}, ${actaLine(acta)}`}
-        trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
+        subtitle={line}
+        leading={<KindTile icon={icon} />}
+        accessibilityLabel={`${title}, ${line}`}
+        trailing={<Icon name={ICONS.chevron} color={theme.ink3} size={16} />}
         onPress={() => {
           openActaDetail(acta);
         }}
@@ -89,7 +104,8 @@ function DocumentRow({ item, first }: { item: DocumentItem; first: boolean }) {
     <ListRow
       first={first}
       title={correctionTitle(item.correction)}
-      subtitle={shortDate(item.correction.requestedAt)}
+      subtitle={correctionLine(item.correction)}
+      leading={<KindTile icon="clock" />}
       trailing={status === undefined ? undefined : <Badge label={status.label} tone={status.tone} />}
     />
   );
@@ -164,7 +180,7 @@ export default function SignaturesScreen() {
   const [tab, setTab] = useState<Tab>("documents");
 
   return (
-    <Screen title="Mis firmas" subtitle="Todo lo que firmó con la llave de este teléfono." onBack={back}>
+    <Screen title="Mis firmas" subtitle="Lo que firmó con la llave de este teléfono." onBack={back}>
       <Segmented options={TABS} value={tab} onChange={setTab} />
       {session === null ? null : tab === "documents" ? <Documents session={session} /> : <Marks session={session} />}
     </Screen>
@@ -173,6 +189,7 @@ export default function SignaturesScreen() {
 
 const styles = StyleSheet.create({
   list: { gap: 18 },
+  tile: { width: 38, height: 38, borderRadius: Platform.OS === "android" ? 19 : 10, alignItems: "center", justifyContent: "center" },
   empty: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular, textAlign: "center", marginTop: spacing.lg },
   time: { fontSize: 17, fontFamily: fonts.regular, fontVariant: ["tabular-nums"] },
 });
