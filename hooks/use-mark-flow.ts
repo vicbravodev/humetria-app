@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 
 import { ApiError } from "../lib/api";
-import { nearestZone } from "../lib/geo";
+import { distanceLabel, nearestZone } from "../lib/geo";
 import { errorMessage } from "../lib/error-messages";
 import { askLiveDay } from "../lib/live-day";
 import { useFlash } from "../lib/flash";
@@ -21,7 +21,7 @@ export type MarkPhase =
   /** `location`: the search going on, no reading at all, the reading found; null for a remote person (no search). */
   | { kind: "verifying"; withCode: boolean; location: "searching" | "none" | Position | null; signed: boolean }
   | { kind: "done"; result: Extract<MarkResult, { ok: true }>; position: Position | null }
-  | { kind: "refused"; message: string };
+  | { kind: "refused"; message: string; retry: boolean };
 
 const QR_PROBLEMS = {
   other_company: "Este código es de otra empresa. Escanee el de la pantalla de su centro.",
@@ -35,6 +35,17 @@ function rememberFlag(result: Extract<MarkResult, { ok: true }>, position: Posit
   if (reason === null || last === undefined) return;
   const near = position === null ? null : nearestZone(position, zones);
   useMarkFlags.getState().remember(last.date, last.type, last.time, { reason, meters: near?.meters ?? null });
+}
+
+/** What another try can fix: the place, the reading, the code on the screen. The order of the day cannot. */
+const RETRIABLE = new Set(["outside_zone", "accuracy_too_low", "no_location", "qr_required", "qr_invalid", "qr_expired", "qr_other_center"]);
+
+/** «Su teléfono lo ubicó a 556 m de la zona.»: the distance the phone read, before the server's words, when the place was the reason. */
+function whereRead(reason: string, position: Position | null, zones: PunchScreen["zones"]): string {
+  if (reason !== "outside_zone" && reason !== "accuracy_too_low") return "";
+  const near = position === null ? null : nearestZone(position, zones);
+  if (near === null || near.inside) return "";
+  return `Su teléfono lo ubicó a ${distanceLabel(near.meters)} de la zona. `;
 }
 
 /** One mark, step by step: the question when it is easy to get wrong, the center's code, the verification and the result. */
@@ -84,7 +95,7 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
         return;
       }
       failureFeel();
-      setPhase({ kind: "refused", message: refusalMessage(result.reason, result.center) });
+      setPhase({ kind: "refused", message: `${whereRead(result.reason, position, punch.zones)}${refusalMessage(result.reason, result.center)}`, retry: RETRIABLE.has(result.reason) });
     } catch (error) {
       if (error instanceof ApiError && error.code === "cancelled") {
         warningFeel();
@@ -98,7 +109,7 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
         return;
       }
       failureFeel();
-      setPhase({ kind: "refused", message: errorMessage(error) });
+      setPhase({ kind: "refused", message: errorMessage(error), retry: true });
     }
   }
 

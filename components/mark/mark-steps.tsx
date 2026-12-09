@@ -107,15 +107,17 @@ export function VerifyingStep({ markName, withCode, location, signed, zones }: V
   );
 }
 
-export function RefusedStep({ message, onBack }: { message: string; onBack: () => void }) {
+/** The server said no: why, in its words (with the distance the phone read), another try where it can help, and back. */
+export function RefusedStep({ message, onRetry, onBack }: { message: string; onRetry?: () => void; onBack: () => void }) {
   const theme = useTheme();
   return (
     <Sheet>
       <Shake style={styles.words}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>No se registró la marca</Text>
-        <Text style={[styles.body, { color: theme.foreground }]}>{message}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>No se registró la marca</Text>
+        <Text style={[styles.body, { color: theme.ink }]}>{message}</Text>
       </Shake>
-      <Button title="Volver" onPress={onBack} />
+      {onRetry === undefined ? null : <Button title="Intentar otra vez" onPress={onRetry} />}
+      <Button title="Volver" kind={onRetry === undefined ? "prominent" : "plain"} onPress={onBack} />
     </Sheet>
   );
 }

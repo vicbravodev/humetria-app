@@ -491,6 +491,19 @@ describe("Marcar", () => {
     expect(router.back).toHaveBeenCalled();
   });
 
+  it("says how far from the zone the phone read it, and lets the person try again (canvas DsMarcar)", async () => {
+    serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.595, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+    jest.mocked(takeMark).mockResolvedValue({ ok: false, reason: "outside_zone", next: ["start"], agreement: null, center: null });
+    await renderMark("start");
+
+    expect(await screen.findByText(/^Su teléfono lo ubicó a 556 m de la zona\./)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Intentar otra vez" }));
+
+    await waitFor(() => {
+      expect(takeMark).toHaveBeenCalledTimes(2);
+    });
+  });
+
   it("goes back to Inicio saying nothing was marked when the person cancels the confirmation", async () => {
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     jest.mocked(takeMark).mockRejectedValue(new ApiError("cancelled", 0));
