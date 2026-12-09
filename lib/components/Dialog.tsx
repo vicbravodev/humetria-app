@@ -2,6 +2,7 @@ import { type ReactNode, useEffect } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 
+import { warningFeel } from "../feel";
 import { DURATION, EASE_OUT, REDUCED_FADE, SPRINGS } from "../motion";
 import { useTheme } from "../tokens";
 import { Icon, type IconName } from "./Icon";
@@ -32,6 +33,11 @@ export function Dialog({ title, body, buttons, icon, children }: DialogProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
   const appear = useAppear(android);
+  // Canvas DsMovimiento: a dialog vibrates only when it asks to erase something (a danger step), with the warning.
+  const erases = buttons.some((button) => button.danger === true);
+  useEffect(() => {
+    if (erases) warningFeel();
+  }, [erases]);
   return (
     <Animated.View entering={FadeIn.duration(DURATION.change)} style={[StyleSheet.absoluteFill, styles.scrim, { backgroundColor: android ? "rgba(0,0,0,0.32)" : "rgba(0,0,0,0.28)" }]}>
       <Animated.View
