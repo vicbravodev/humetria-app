@@ -58,13 +58,19 @@ beforeEach(() => {
   jest.mocked(fetchVacations).mockResolvedValue(VACATIONS);
 });
 
-describe("Mis vacaciones", () => {
+describe("Vacaciones", () => {
   it("shows the days available, the period and the days waiting", async () => {
     await renderVacations();
 
-    expect(await screen.findByText("9 días")).toBeTruthy();
+    expect(await screen.findByText("9")).toBeTruthy();
+    expect(screen.getByText("Vacaciones")).toBeTruthy();
+    expect(screen.getByText("días de vacaciones")).toBeTruthy();
     expect(fetchVacations).toHaveBeenCalledWith("alba", "s-1", 1);
-    expect(screen.getByText("Periodo 2026, de 14 días otorgados. Disfrútelos antes del 15 de junio de 2027. 3 días en espera de respuesta: todavía no se descuentan.")).toBeTruthy();
+    expect(screen.getByRole("image", { name: "9 días: 6 libres y 3 en espera" })).toBeTruthy();
+    // The legend repeats the chips' words, so a screen reader hears them once.
+    expect(screen.getByText("6 libres", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText("3 en espera", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText("Periodo 2026, de 14 días otorgados. Disfrútelos antes del 15 de junio de 2027.")).toBeTruthy();
   });
 
   it("lists the requests with their state and opens one", async () => {

@@ -15,7 +15,7 @@ import {
   type PendingTask,
   type TaskIcon,
 } from "../../lib/pending-tasks";
-import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
+import { radius, spacing, useTheme } from "../../lib/tokens";
 import { useHoursVisible } from "../home/day-band";
 
 const ANDROID = Platform.OS === "android";
@@ -167,13 +167,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   words: { flex: 1 },
-  kicker: { fontSize: 13, lineHeight: 17, fontFamily: fonts.medium },
-  head: { fontSize: 17, lineHeight: 22, fontFamily: fonts.semibold },
+  kicker: { fontSize: 13, lineHeight: 17, fontWeight: "500" },
+  head: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
   body: {
     marginTop: 2,
     fontSize: 14,
     lineHeight: 19,
-    fontFamily: fonts.regular,
   },
   empty: {
     alignItems: "center",
@@ -192,13 +191,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 22,
     lineHeight: 28,
-    fontFamily: ANDROID ? fonts.regular : fonts.bold,
+    fontWeight: ANDROID ? "400" : "700",
     textAlign: "center",
   },
   emptyText: {
     fontSize: 15,
     lineHeight: 20,
-    fontFamily: fonts.regular,
     textAlign: "center",
   },
 });

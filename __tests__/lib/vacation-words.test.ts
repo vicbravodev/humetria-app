@@ -1,5 +1,5 @@
 import type { LeavePreview, Vacations } from "../../lib/vacations";
-import { availableDays, balanceNote, dateSpan, holidaysIn, previewWords, requestSubtitle, LEAVE_REFUSALS } from "../../lib/vacation-words";
+import { availableDays, balanceNote, dayChips, dateSpan, holidaysIn, previewWords, requestSubtitle, LEAVE_REFUSALS } from "../../lib/vacation-words";
 
 const BASE: Vacations = {
   today: "2026-12-07",
@@ -26,11 +26,21 @@ describe("the balance", () => {
     expect(balanceNote(BASE)).toBe("Periodo 2026, de 14 días otorgados. Disfrútelos antes del 15 de junio de 2027.");
   });
 
-  it("says the order of use with several periods, and the days waiting", () => {
+  it("says the order of use with several periods; the days waiting go in the chips", () => {
     const two = { ...BASE, periods: [...BASE.periods, { year: 2027, granted: 16, available: 16, enjoyBy: "2028-06-15", mayPrescribe: false }], waiting: 3 };
 
     expect(availableDays(two)).toBe(25);
-    expect(balanceNote(two)).toBe("Se usan primero los del periodo más antiguo. 3 días en espera de respuesta: todavía no se descuentan.");
+    expect(balanceNote(two)).toBe("Se usan primero los del periodo más antiguo.");
+  });
+
+  it("splits the days into free and waiting, one chip each", () => {
+    expect(dayChips({ ...BASE, waiting: 3 })).toEqual({ total: 9, free: 6, waiting: 3, label: "9 días: 6 libres y 3 en espera" });
+    expect(dayChips(BASE)).toEqual({ total: 9, free: 9, waiting: 0, label: "9 días libres" });
+    expect(dayChips({ ...BASE, periods: [{ year: 2026, granted: 14, available: 1, enjoyBy: "2027-06-15", mayPrescribe: false }] }).label).toBe("1 día libre");
+  });
+
+  it("never counts more waiting than there are days", () => {
+    expect(dayChips({ ...BASE, waiting: 12 })).toMatchObject({ total: 9, free: 0, waiting: 9 });
   });
 });
 

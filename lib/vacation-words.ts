@@ -41,7 +41,28 @@ export function balanceNote(vacations: Vacations): string {
   const period = vacations.periods.length === 1 && only !== undefined
     ? `Periodo ${String(only.year)}, de ${count(only.granted, "día otorgado", "días otorgados")}. Disfrútelos antes del ${whole(only.enjoyBy)}.`
     : "Se usan primero los del periodo más antiguo.";
-  return vacations.waiting > 0 ? `${period} ${count(vacations.waiting, "día", "días")} en espera de respuesta: todavía no se descuentan.` : period;
+  return period;
+}
+
+export interface DayChips {
+  total: number;
+  free: number;
+  waiting: number;
+  label: string;
+}
+
+/**
+ * The days as chips: the free ones filled, the ones waiting for an answer striped. The waiting days are still in the balance
+ * (they are not discounted until approved), so they are part of the total.
+ */
+export function dayChips(vacations: Vacations): DayChips {
+  const total = availableDays(vacations);
+  const waiting = Math.min(total, Math.max(0, vacations.waiting));
+  const free = total - waiting;
+  const label = waiting === 0
+    ? count(free, "día libre", "días libres")
+    : `${count(total, "día", "días")}: ${count(free, "libre", "libres")} y ${String(waiting)} en espera`;
+  return { total, free, waiting, label };
 }
 
 export function requestSubtitle(request: LeaveRequest): string {
