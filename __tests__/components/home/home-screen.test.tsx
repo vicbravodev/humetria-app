@@ -156,10 +156,10 @@ describe("Hoy", () => {
     await renderHome();
 
     await screen.findByText("Trabajando desde las 9:02");
-    expect(screen.queryByText("3:10")).toBeNull();
+    expect(screen.queryByLabelText("3:10")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Ver mis horas" }));
 
-    expect(await screen.findByText("3:10")).toBeTruthy();
+    expect(await screen.findByLabelText("3:10")).toBeTruthy();
     expect(screen.getByText("trabajadas de 8 h")).toBeTruthy();
     expect(screen.getByLabelText("3 h 10 min trabajadas")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Salir a comer. Lleva 3 h 10 min" })).toBeTruthy();
@@ -175,13 +175,13 @@ describe("Hoy", () => {
     await waitFor(() => {
       expect(authenticateAsync).toHaveBeenCalled();
     });
-    expect(screen.queryByText("3:10")).toBeNull();
+    expect(screen.queryByLabelText("3:10")).toBeNull();
   });
 
   it("shows the hours for 30 minutes after confirming, and not after", async () => {
     useSession.setState({ verifiedAt: NOW - 29 * 60_000 });
     await renderHome();
-    expect(await screen.findByText("3:10")).toBeTruthy();
+    expect(await screen.findByLabelText("3:10")).toBeTruthy();
   });
 
   it("does not show them once 30 minutes have passed", async () => {
@@ -189,7 +189,7 @@ describe("Hoy", () => {
     await renderHome();
 
     await screen.findByText("Trabajando desde las 9:02");
-    expect(screen.queryByText("3:10")).toBeNull();
+    expect(screen.queryByLabelText("3:10")).toBeNull();
   });
 
   it("draws the lunch on the arch as a pause after the hours worked", async () => {
@@ -206,7 +206,7 @@ describe("Hoy", () => {
     useSession.setState({ verifiedAt: NOW });
     await renderHome();
 
-    await screen.findByText("3:10");
+    await screen.findByLabelText("3:10");
     expect(screen.queryByTestId("arc-pause")).toBeNull();
   });
 

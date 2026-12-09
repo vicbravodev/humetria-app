@@ -1,11 +1,14 @@
 import { authenticateAsync } from "expo-local-authentication";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "../../hooks/use-session";
 import { arcFill } from "../../lib/arc";
 import { Icon, ICONS } from "../../lib/components/Icon";
+import { RollingClock } from "../../lib/components/RollingClock";
 import { bandLine, clock, type Day, dayPlan, durationLabel } from "../../lib/day";
+import { enterRow } from "../../lib/motion";
 import { figures, fonts, type, useTheme } from "../../lib/tokens";
 import type { HomeCompany } from "../../types/worker";
 import { HoursArc } from "./hours-arc";
@@ -76,18 +79,18 @@ function Hours({ day, now }: { day: Day; now: Date }) {
   if (plan.state === "on_break" && last !== undefined) {
     const away = Math.max(0, Math.floor((now.getTime() - Date.parse(last.at)) / 60_000));
     return (
-      <View style={styles.right}>
-        <Text style={[styles.clock, { color: theme.onBand }]}>{clockLabel(away)}</Text>
+      <Animated.View entering={enterRow(0)} style={styles.right}>
+        <RollingClock text={clockLabel(away)} style={[styles.clock, { color: theme.onBand }]} />
         <Text style={[styles.of, { color: theme.onBand }]}>de comida</Text>
-      </View>
+      </Animated.View>
     );
   }
   const of = plan.state === "finished" || plan.planned === null ? "trabajadas" : `trabajadas de ${durationLabel(plan.planned)}`;
   return (
-    <View style={styles.right}>
-      <Text style={[styles.clock, { color: theme.onBand }]}>{clockLabel(plan.worked)}</Text>
+    <Animated.View entering={enterRow(0)} style={styles.right}>
+      <RollingClock text={clockLabel(plan.worked)} style={[styles.clock, { color: theme.onBand }]} />
       <Text style={[styles.of, { color: theme.onBand }]}>{of}</Text>
-    </View>
+    </Animated.View>
   );
 }
 

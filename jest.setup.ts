@@ -57,6 +57,7 @@ jest.mock("react-native-reanimated", () => {
       return layout();
     },
     LinearTransition: layout(),
+    LayoutAnimationConfig: ({ children }: { children: unknown }) => children,
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
   };
 });

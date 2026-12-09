@@ -52,6 +52,11 @@ export function enterRow(index: number) {
     .reduceMotion(ReduceMotion.System);
 }
 
+/** A time that lands in its box of the card: it rises 10 px into it (canvas «La tarjeta: una marca queda»). */
+export function enterCell() {
+  return FadeInDown.duration(DURATION.change).easing(EASE_OUT).withInitialValues({ opacity: 0, translateY: 10 }).reduceMotion(ReduceMotion.System);
+}
+
 /** What replaces something in place: only a fade. */
 export function enterFade(delay = 0) {
   return FadeIn.duration(DURATION.change).delay(delay).reduceMotion(ReduceMotion.System);
