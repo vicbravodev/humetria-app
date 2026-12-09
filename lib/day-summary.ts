@@ -142,7 +142,21 @@ export function daySummary(day: Day, now: Date, week: WeekHours | null): DaySumm
     };
   }
 
-  const remaining = Math.max(0, (schedule?.minutes ?? plan.worked) - plan.worked);
+  // Without a schedule there is no day to fulfil and no exit to predict: the ruler shows what went by, up to now.
+  if (schedule === null || schedule.minutes <= 0) {
+    const span = Math.max(1, now.getTime() - begin);
+    return {
+      head: "Sin horario para hoy",
+      sub: "No hay hora de salida que calcular",
+      segments: stretches(day, now.getTime()).map((part) => ({ from: (part.from - begin) / span, to: (part.to - begin) / span, kind: part.kind })),
+      now: null,
+      left: clock(first.time),
+      right: localTime(now.getTime(), tz),
+      weekRow: week !== null,
+    };
+  }
+
+  const remaining = Math.max(0, schedule.minutes - plan.worked);
   const tookLunch = day.marks.some((mark) => mark.type === "break_start");
   const last = day.marks.at(-1);
   let pending = 0;
@@ -152,7 +166,7 @@ export function daySummary(day: Day, now: Date, week: WeekHours | null): DaySumm
     const lasted = (now.getTime() - since) / MINUTE;
     // The pause still going counts once it ends: as long as agreed, or as it already is if it ran past it.
     const pause = Math.max(lunch, lasted);
-    pending = pause - lasted - countedOf(schedule ?? null, pause);
+    pending = pause - lasted - countedOf(schedule, pause);
     const back = lunchMinutes === null || lasted >= lunch ? null : since + lunchMinutes * MINUTE;
     sub = back === null ? "Si regresa ahora" : `Si regresa a las ${localTime(back, tz)}`;
   } else if (!tookLunch) {

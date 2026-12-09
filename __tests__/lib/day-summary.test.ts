@@ -106,3 +106,16 @@ describe("scheduleSummary (hours hidden: Victor, 2026-12-09, «Mantener la barra
     expect(scheduleSummary({ center: "Centro", timezone: "America/Mexico_City", schedule: null, marks: [entry], next: ["end"] })).toBeNull();
   });
 });
+
+describe("daySummary without a schedule (validation round 5)", () => {
+  const free = (marks: Day["marks"], next: Day["next"], minutes: number | null): Day => ({
+    center: "Centro", timezone: "America/Mexico_City", schedule: minutes === null ? null : { start: null, minutes, lunchMinutes: null, lunchCountedMinutes: null }, marks, next,
+  });
+
+  it.each([null, 0])("never says the day is done when there is no day to fulfil (schedule %p): what was worked, no exit time", (minutes) => {
+    // 2 h 12 min after the entry of 9:22.
+    const summary = daySummary(free([entry], ["break_start", "end"], minutes), new Date("2026-12-09T17:34:00Z"), null);
+    expect(summary).toMatchObject({ head: "Sin horario para hoy", sub: "No hay hora de salida que calcular", left: "9:22", right: "11:34", now: null });
+    expect(summary?.segments).toEqual([{ from: 0, to: 1, kind: "work" }]);
+  });
+});
