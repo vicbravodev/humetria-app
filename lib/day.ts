@@ -265,6 +265,14 @@ export function bandDate(at: Date, timezone: string): string {
 }
 
 /** «2026-12-09»: the local date of a moment where the center is. */
+/** The middle and the date around a stamp: «8:58» and «9 dic 2026», in the center's zone. */
+export function stampParts(at: Date, timezone: string): { time: string; date: string } {
+  const hour = Number.parseInt(localField(at, timezone, "hour"), 10);
+  const minute = localField(at, timezone, "minute").padStart(2, "0");
+  const month = localField(at, timezone, "month").slice(0, 3);
+  return { time: `${String(hour)}:${minute}`, date: `${localField(at, timezone, "day")} ${month} ${localField(at, timezone, "year")}` };
+}
+
 export function localDate(at: Date, timezone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }

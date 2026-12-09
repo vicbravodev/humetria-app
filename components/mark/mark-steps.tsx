@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { SlideInDown } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
+import { BottomSheet } from "../../lib/components/BottomSheet";
 import { Button } from "../../lib/components/Button";
 import { Dialog } from "../../lib/components/Dialog";
 import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
@@ -10,26 +10,14 @@ import { Shake } from "../../lib/components/Motion";
 import type { Confirmation } from "../../lib/mark-confirm";
 import { biometricKind } from "../../lib/evidence-words";
 import { distanceLabel, nearestZone } from "../../lib/geo";
-import { enterPop, SPRING } from "../../lib/motion";
+import { enterPop } from "../../lib/motion";
 import type { Position, Zone } from "../../lib/punch";
-import { fonts, radius, useTheme } from "../../lib/tokens";
+import { fonts, useTheme } from "../../lib/tokens";
 import { useBiometricName } from "../../hooks/use-biometric-name";
 
-/** A sheet at the bottom, over the page, as the canvas draws every step of Marcar. */
+/** Every step of Marcar is a sheet at the bottom, as the canvas draws it. */
 function Sheet({ children, live = false }: { children: ReactNode; live?: boolean }) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const android = Platform.OS === "android";
-  // iPhone: the floating sheet of iOS 26, 8 pt from the edges. Android: Material 3's, flush with the bottom.
-  const shape = android
-    ? { backgroundColor: theme.low, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingBottom: insets.bottom + 24, paddingHorizontal: 24 }
-    : { backgroundColor: theme.card, borderRadius: radius.sheet, marginHorizontal: 8, marginBottom: Math.max(insets.bottom - 26, 8), paddingHorizontal: 22 };
-  return (
-    <Animated.View entering={SlideInDown.springify().stiffness(SPRING.spatial.stiffness).damping(SPRING.spatial.damping)} accessibilityLiveRegion={live ? "polite" : "none"} style={[styles.sheet, shape]}>
-      <View style={[android ? styles.handle : styles.grabber, { backgroundColor: android ? theme.ink3 : theme.line }]} />
-      {children}
-    </Animated.View>
-  );
+  return <BottomSheet live={live}>{children}</BottomSheet>;
 }
 
 /** The question before a mark easy to get wrong: the system's dialog, as the canvas draws it. */
@@ -131,9 +119,6 @@ export function RefusedStep({ message, onBack }: { message: string; onBack: () =
 }
 
 const styles = StyleSheet.create({
-  sheet: { paddingTop: 10, paddingBottom: 24, gap: 12 },
-  grabber: { alignSelf: "center", width: 36, height: 5, borderRadius: 3 },
-  handle: { alignSelf: "center", width: 32, height: 4, borderRadius: 2, marginTop: 2 },
   title: Platform.OS === "android" ? { fontSize: 24, lineHeight: 32, marginTop: 12 } : { fontSize: 22, lineHeight: 28, fontWeight: "700", marginTop: 12 },
   words: { gap: 12 },
   body: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular },

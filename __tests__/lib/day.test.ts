@@ -1,4 +1,4 @@
-import { bandDate, bandLine, dayPlan, dayWorked, durationLabel, fullDate, greeting, longDate, shortStamp, workedMinutes, type DayMark } from "../../lib/day";
+import { bandDate, bandLine, dayPlan, dayWorked, durationLabel, fullDate, greeting, longDate, shortStamp, stampParts, workedMinutes, type DayMark } from "../../lib/day";
 
 function mark(type: DayMark["type"], at: string, time: string): DayMark {
   return { type, at, time };
@@ -222,5 +222,12 @@ describe("shortStamp", () => {
   it("says the day and the minute of a signature, short", () => {
     expect(shortStamp(new Date("2026-12-07T15:01:00Z"), "America/Mexico_City")).toBe("7 dic · 9:01");
     expect(shortStamp(new Date("2026-09-30T23:45:00Z"), "America/Mexico_City")).toBe("30 sep · 17:45");
+  });
+});
+
+describe("stampParts", () => {
+  it("gives the hour and the date of a stamp in the center's zone", () => {
+    expect(stampParts(new Date("2026-12-09T14:58:00Z"), "America/Mexico_City")).toEqual({ time: "8:58", date: "9 dic 2026" });
+    expect(stampParts(new Date("2026-12-10T05:30:00Z"), "America/Mexico_City")).toEqual({ time: "23:30", date: "9 dic 2026" });
   });
 });
