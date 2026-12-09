@@ -189,7 +189,9 @@ describe("LinkEntry: the key", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
 
     expect(screen.getByRole("image", { name: "Gafete de Constructora Acme, Ximena" })).toBeTruthy();
-    expect(screen.getByText("Oficinas Querétaro")).toBeTruthy();
+    expect(await screen.findByText("Oficinas Querétaro")).toBeTruthy();
+    // The badge takes the company's mark from blank, and the hand feels it (canvas «El gafete toma la marca»).
+    expect(notificationAsync).toHaveBeenCalledWith("success");
     expect(screen.getByRole("header", { name: "Le damos la bienvenida, Ximena" })).toBeTruthy();
   });
 
