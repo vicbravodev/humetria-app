@@ -92,4 +92,27 @@ describe("TimeField", () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.queryByText(/^dialog/)).toBeNull();
   });
+
+  it("shows what changes struck through beside the new hour (canvas «Corregir un día»)", async () => {
+    Platform.OS = "android";
+    await render(<TimeField label="Entrada" value="09:00" usual="09:00" was="09:14" onChange={jest.fn()} />);
+
+    expect(screen.getByText("9:14")).toHaveStyle({ textDecorationLine: "line-through" });
+    expect(screen.getByRole("button", { name: "Entrada, 9:00, antes 9:14. Cambiar la hora" })).toBeTruthy();
+  });
+
+  it("strikes a dash for an hour that is new, on iPhone too", async () => {
+    Platform.OS = "ios";
+    await render(<TimeField label="Salida a comer" value="14:00" usual="14:00" was={null} onChange={jest.fn()} />);
+
+    expect(screen.getByText("—")).toHaveStyle({ textDecorationLine: "line-through" });
+  });
+
+  it("strikes nothing for an hour that stays as it was", async () => {
+    Platform.OS = "ios";
+    await render(<TimeField label="Entrada" value="09:14" usual="09:00" was="09:14" onChange={jest.fn()} />);
+
+    expect(screen.queryByText("—")).toBeNull();
+    expect(screen.getAllByText("9:14")).toHaveLength(1);
+  });
 });

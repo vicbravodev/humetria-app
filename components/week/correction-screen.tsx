@@ -8,6 +8,7 @@ import { useWeek } from "../../hooks/use-week";
 import { Button } from "../../lib/components/Button";
 import { ListGroup } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
+import { Note } from "../../lib/components/Note";
 import { ReasonField } from "../../lib/components/ReasonField";
 import { Sheet } from "../../lib/components/Sheet";
 import { TimeField } from "../../lib/components/TimeField";
@@ -23,7 +24,7 @@ import {
 } from "../../lib/correction";
 import { errorMessage } from "../../lib/error-messages";
 import { useTheme } from "../../lib/tokens";
-import { clockLabel, dayLine, requestCorrection, type Week, type WeekDay } from "../../lib/week";
+import { dayLine, requestCorrection, type Week, type WeekDay } from "../../lib/week";
 import { CORRECTION_REFUSALS, MARK_NAMES, shortDay } from "../../lib/week-words";
 import type { NextMark, WorkerSession } from "../../types/worker";
 
@@ -31,23 +32,17 @@ const USUAL: Record<NextMark, string> = { start: "09:00", break_start: "14:00", 
 const ADD: Record<MissingMark, string> = { start: "Agregar entrada", lunch: "Agregar comida", end: "Agregar salida" };
 const MIN_REASON = 10;
 
-function was(entry: DraftEntry): string | undefined {
-  if (entry.was === null) return "Nueva";
-  return entry.time === entry.was ? undefined : `Era ${clockLabel(entry.was)}`;
-}
-
 function Marks({ draft, onChange }: { draft: DraftEntry[]; onChange: (draft: DraftEntry[]) => void }) {
   if (draft.length === 0) return null;
   return (
     <ListGroup title="Sus marcas">
       {draft.map((entry, index) => {
-        const note = was(entry);
         return (
           <TimeField
             key={`${entry.type}-${entry.markId ?? "new"}`}
             first={index === 0}
             label={MARK_NAMES[entry.type]}
-            {...(note === undefined ? {} : { subtitle: note })}
+            was={entry.was}
             value={entry.time}
             usual={USUAL[entry.type]}
             onChange={(time) => {
@@ -62,9 +57,9 @@ function Marks({ draft, onChange }: { draft: DraftEntry[]; onChange: (draft: Dra
 
 function Outcome({ problem, line }: { problem: string | null; line: string | null }) {
   const theme = useTheme();
-  if (problem !== null) return <Text style={[styles.box, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{problem}</Text>;
+  if (problem !== null) return <Note kind="warn">{problem}</Note>;
   if (line === null) return null;
-  return <Text style={[styles.line, { color: theme.foreground }]}>{`Así quedaría su día: ${line}`}</Text>;
+  return <Text style={[styles.line, { color: theme.ink }]}>{`Así quedaría su día: ${line}`}</Text>;
 }
 
 function CorrectionForm({ session, week, day }: { session: WorkerSession; week: Week; day: WeekDay }) {
@@ -98,10 +93,14 @@ function CorrectionForm({ session, week, day }: { session: WorkerSession; week: 
   }
 
   return (
-    <Sheet title={`Corregir ${shortDay(day.date)}`} onClose={() => {
-      router.back();
-    }}>
-      <Text style={[styles.line, { color: theme.mutedForeground }]}>{`Como quedó: ${dayLine(day)}`}</Text>
+    <Sheet
+      title={`Corregir ${shortDay(day.date)}`}
+      onClose={() => {
+        router.back();
+      }}
+      action={{ label: "Enviar", accessibilityLabel: "Enviar a RH", disabled: !ready, onPress: () => void send() }}
+    >
+      <Text style={[styles.line, { color: theme.ink2 }]}>{`Como quedó: ${dayLine(day)}`}</Text>
       <Marks draft={draft} onChange={setDraft} />
       <View style={styles.adds}>
         {missingMarks(draft).map((which) => (
@@ -112,9 +111,8 @@ function CorrectionForm({ session, week, day }: { session: WorkerSession; week: 
       </View>
       <Outcome problem={problem} line={changes.length > 0 ? draftLine(draft) : null} />
       <ReasonField value={reason} onChange={setReason} min={MIN_REASON} max={500} placeholder="Por ejemplo: el checador no leyó mi gafete al llegar." />
-      {notice !== null ? <Text accessibilityRole="alert" style={[styles.box, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
-      <Button title="Enviar a RH" disabled={!ready} onPress={() => void send()} />
-      <Text style={[styles.hint, { color: theme.mutedForeground }]}>RH la revisa. En Su semana verá si la aprueba o la rechaza.</Text>
+      {notice !== null ? <Note kind="warn">{notice}</Note> : null}
+      <Text style={[styles.hint, { color: theme.ink2 }]}>RH la revisa. En Semana verá si la aprueba o la rechaza.</Text>
     </Sheet>
   );
 }
