@@ -1,8 +1,20 @@
 import { AuthenticationType } from "expo-local-authentication";
 
-import { biometricKind, biometricName, evidenceChips } from "../../lib/evidence-words";
+import { biometricKind, biometricName, evidenceChips, unlockLabel } from "../../lib/evidence-words";
 
 jest.mock("expo-local-authentication", () => ({ AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2, IRIS: 3 } }));
+
+describe("unlockLabel", () => {
+  it("names what each platform asks for to open the key (canvas: Face ID on iPhone, huella o PIN on Android)", () => {
+    expect(unlockLabel("ios", "Face ID")).toBe("Usar Face ID");
+    expect(unlockLabel("ios", "Touch ID")).toBe("Usar Touch ID");
+    expect(unlockLabel("ios", "Código")).toBe("Usar su código");
+    expect(unlockLabel("android", "Huella")).toBe("Usar su huella o su PIN");
+    expect(unlockLabel("android", "Rostro")).toBe("Usar su rostro o su PIN");
+    expect(unlockLabel("android", "PIN")).toBe("Usar su PIN");
+    expect(unlockLabel("android", "Código")).toBe("Usar su PIN");
+  });
+});
 
 describe("biometricName", () => {
   it("names the iPhone's own way to confirm", () => {

@@ -11,7 +11,12 @@ const mockReplace = jest.fn();
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace }),
 }));
-jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
+jest.mock("expo-local-authentication", () => ({
+  authenticateAsync: jest.fn(),
+  supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
+  isEnrolledAsync: jest.fn(() => Promise.resolve(true)),
+  AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2, IRIS: 3 },
+}));
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
@@ -22,7 +27,7 @@ const mockedRead = jest.mocked(readDevice);
 const mockedSignIn = jest.mocked(signIn);
 
 const device = { slug: "acme", deviceKeyId: "id-1", publicKey: "pub", privateKey: "priv" };
-const BUTTON = "Usar Face ID o huella digital";
+const BUTTON = "Usar Face ID";
 
 beforeEach(() => {
   jest.clearAllMocks();

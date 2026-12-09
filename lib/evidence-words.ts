@@ -16,6 +16,13 @@ export function biometricName(platform: string, types: readonly AuthenticationTy
   return finger ? "Huella" : face ? "Rostro" : "Código";
 }
 
+/** The button that opens the key: «Usar Face ID» on iPhone, «Usar su huella o su PIN» on Android. */
+export function unlockLabel(platform: string, name: string): string {
+  if (platform === "ios") return name === "Código" ? "Usar su código" : `Usar ${name}`;
+  if (name === "Huella" || name === "Rostro") return `Usar su ${name.toLowerCase()} o su PIN`;
+  return "Usar su PIN";
+}
+
 /** With what a mark was proved, in the order of the canvas: the QR, the face or the finger, the zone. */
 export function evidenceChips(evidence: MarkEvidence | null, biometric: string): EvidenceChip[] {
   if (evidence === null) return [];
