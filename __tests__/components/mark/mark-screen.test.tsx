@@ -174,8 +174,10 @@ describe("Marcar", () => {
   it("reads the center's code where the mark asks for it, then marks with the code and the position", async () => {
     await renderMark("start");
 
-    expect(await screen.findByText("Apunte al código QR de su centro")).toBeTruthy();
-    expect(screen.getByText("Está en Oficinas Querétaro")).toBeTruthy();
+    // The guide on a dark chip, readable over any camera picture, and what is being marked on top.
+    expect(await screen.findByText("Apunte al código QR de la pantalla del centro")).toBeTruthy();
+    expect(screen.getByText("Oficinas Querétaro · su ubicación se toma solo al marcar")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Marcar entrada" })).toBeTruthy();
     await fireEvent.press(screen.getByText("Cámara"));
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
@@ -190,7 +192,7 @@ describe("Marcar", () => {
   it("closes the camera without marking, and turns the flashlight on to read in the dark", async () => {
     await renderMark("start");
 
-    expect(await screen.findByText("Entrada")).toBeTruthy();
+    expect(await screen.findByText("Marcar entrada")).toBeTruthy();
     const light = screen.getByRole("switch", { name: "Linterna" });
     expect(light).not.toBeChecked();
     await fireEvent.press(light);
@@ -219,7 +221,7 @@ describe("Marcar", () => {
     expect(await screen.findByText("Este código es de otra empresa. Escanee el de la pantalla de su centro.")).toBeTruthy();
     expect(takeMark).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole("button", { name: "Leer de nuevo" }));
-    expect(await screen.findByText("Apunte al código QR de su centro")).toBeTruthy();
+    expect(await screen.findByText("Apunte al código QR de la pantalla del centro")).toBeTruthy();
   });
 
   it("marks with no camera where the mark does not ask for the code", async () => {

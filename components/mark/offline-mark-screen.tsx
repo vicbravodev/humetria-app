@@ -21,7 +21,8 @@ import type { NextMark, WorkerSession } from "../../types/worker";
 import { ScanStep } from "./scan-step";
 
 const TYPES: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
-const NAMES: Record<NextMark, string> = { start: "Entrada", break_start: "Salida a comer", break_end: "Regreso de comer", end: "Salida" };
+/** «Marcar …», over the camera. */
+const MARK_WORDS: Record<NextMark, string> = { start: "entrada", break_start: "salida a comer", break_end: "regreso", end: "salida" };
 
 const NOT_READY: Record<NotReady, string> = {
   "no-context": "Este teléfono aún no puede marcar sin internet. Ábralo una vez con internet.",
@@ -113,7 +114,7 @@ function Flow({ session, type, qr }: { session: WorkerSession; type: NextMark; q
 
   const { phase } = flow;
   if (phase.kind === "scan") {
-    return <ScanStep markName={NAMES[type]} center={null} problem={phase.problem} onScanned={flow.scanned} onRetry={flow.retry} onCancel={() => {
+    return <ScanStep markName={MARK_WORDS[type]} center={null} problem={phase.problem} onScanned={flow.scanned} onRetry={flow.retry} onCancel={() => {
       router.back();
     }} />;
   }

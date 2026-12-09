@@ -19,7 +19,6 @@ import { ScanStep } from "./scan-step";
 
 const TYPES: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
 
-const NAMES: Record<NextMark, string> = { start: "Entrada", break_start: "Salida a comer", break_end: "Regreso de comer", end: "Salida" };
 
 /** «Marcando su …». */
 const MARK_WORDS: Record<NextMark, string> = { start: "entrada", break_start: "salida a comer", break_end: "regreso", end: "salida" };
@@ -52,7 +51,7 @@ function Flow({ session, company, lunchMinutes, type, punch, confirmation }: Flo
   if (phase.kind === "scan") {
     return (
       <ScanStep
-        markName={NAMES[type]}
+        markName={MARK_WORDS[type]}
         center={punch.center}
         problem={phase.problem}
         onScanned={flow.scanned}
