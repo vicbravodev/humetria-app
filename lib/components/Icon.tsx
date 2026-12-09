@@ -18,6 +18,7 @@ export const ICONS = {
   back: { ios: "chevron.left", android: "chevron_left" },
   external: { ios: "arrow.up.right.square", android: "open_in_new" },
   person: { ios: "person.text.rectangle", android: "badge" },
+  silhouette: { ios: "person.fill", android: "person" },
   calendar: { ios: "calendar", android: "calendar_month" },
   sun: { ios: "sun.max", android: "beach_access" },
   document: { ios: "doc.text", android: "description" },

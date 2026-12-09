@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
-import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
+import Svg, { Path, Rect } from "react-native-svg";
 
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { successFeel } from "../../lib/feel";
@@ -12,7 +12,9 @@ import { LogoChip } from "../home/logo-chip";
 import { BrandSymbol } from "./brand";
 
 const WIDTH = 240;
-const HEAD = 84;
+const HEAD = 96;
+/** The width of one stripe and its gap, on the blank badge. */
+const STRIPE = 16;
 
 interface BadgeProps {
   /** Null: the badge in blank, before the app knows the company. */
@@ -74,19 +76,18 @@ export function Badge({ company: given, firstName, center = null }: BadgeProps) 
       style={[styles.badge, { backgroundColor: theme.card, borderColor: theme.line }, theme.dark ? null : styles.shadow, turn]}
     >
       {company === null ? (
-        <View style={styles.head}>
+        <View style={[styles.head, styles.blankHead]}>
+          {/* Diagonal stripes drawn as lines: a rotated SVG pattern came out as dots on iPhone. */}
           <Svg width={WIDTH} height={HEAD} style={StyleSheet.absoluteFill}>
-            <Defs>
-              <Pattern id="stripes" width={16} height={16} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <Rect width={8} height={16} fill={theme.fill} />
-                <Path d="M8 0h8v16H8z" fill={theme.card} />
-              </Pattern>
-            </Defs>
-            <Rect width={WIDTH} height={HEAD} fill="url(#stripes)" />
+            <Rect width={WIDTH} height={HEAD} fill={theme.card} />
+            {Array.from({ length: Math.ceil((WIDTH + HEAD) / STRIPE) }, (_, index) => {
+              const x = index * STRIPE - HEAD;
+              return <Path key={String(index)} d={`M${String(x)} ${String(HEAD)}L${String(x + HEAD)} 0`} stroke={theme.fill} strokeWidth={STRIPE / 2} />;
+            })}
           </Svg>
           <Slot />
           <View style={styles.symbol}>
-            <BrandSymbol size={34} />
+            <BrandSymbol size={30} />
           </View>
         </View>
       ) : (
@@ -102,7 +103,7 @@ export function Badge({ company: given, firstName, center = null }: BadgeProps) 
         {company === null ? (
           <>
             <View style={[styles.avatar, { backgroundColor: theme.fill }]}>
-              <Icon name={ICONS.person} color={theme.ink3} size={28} />
+              <Icon name={ICONS.silhouette} color={theme.ink3} size={28} />
             </View>
             <View style={[styles.bar, { width: 150, height: 12, marginTop: 12, backgroundColor: theme.fill }]} />
             <View style={[styles.bar, { width: 100, height: 10, marginTop: 8, backgroundColor: theme.fill }]} />
@@ -126,6 +127,7 @@ const styles = StyleSheet.create({
   shadow: { shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 20 }, elevation: 8 },
   head: { height: HEAD, alignItems: "center", justifyContent: "center" },
   slot: { position: "absolute", top: 10, left: WIDTH / 2 - 20, width: 40, height: 7, borderRadius: 4 },
+  blankHead: { justifyContent: "flex-start", paddingTop: 22 },
   symbol: { opacity: 0.45 },
   fromLeft: { transformOrigin: "left" },
   foot: { alignItems: "center", marginTop: -30, paddingHorizontal: 16, paddingBottom: 20 },

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 
 import { ActivateKey } from "../../components/entry/activate-key";
 import { CodeStep } from "../../components/entry/code-step";
-import { StepsIntro } from "../../components/entry/steps-intro";
 import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../../lib/api";
 import { type OpenedInvitation, previewInvitation, registerDevice } from "../../lib/auth";
@@ -13,7 +12,7 @@ import { type InvitationInput, readInvitation } from "../../lib/invitation-token
 import { lookOf } from "../../lib/home";
 import { useBrand } from "../../hooks/use-brand";
 
-type Stage = { name: "code" } | { name: "steps"; invitation: OpenedInvitation } | { name: "key"; invitation: OpenedInvitation };
+type Stage = { name: "code" } | { name: "key"; invitation: OpenedInvitation };
 
 /** What opened this page: the link of the invitation, or the code read from its QR. */
 function openedWith(params: { token?: string; code?: string }): InvitationInput | null {
@@ -22,7 +21,13 @@ function openedWith(params: { token?: string; code?: string }): InvitationInput 
   return null;
 }
 
-/** Entering for the first time: the code (or the link), the three steps, and the key. */
+/** A typed code that does not open anything is said as a code: the server answers the same for an unknown one and a used one. */
+function codeProblem(caught: unknown): string {
+  if (caught instanceof ApiError && caught.code === "invitation_unusable") return "Ese código no existe o ya se usó.";
+  return errorMessage(caught);
+}
+
+/** Entering for the first time: the code (or the link), then the badge with the company and the key (canvas DsEntrada). */
 export default function LinkEntry() {
   const router = useRouter();
   const params = useLocalSearchParams<{ token?: string; code?: string }>();
@@ -52,7 +57,7 @@ export default function LinkEntry() {
     }
   }
 
-  // A link or a scanned invitation brings what opens it: the three steps come at once.
+  // A link or a scanned invitation brings what opens it: the badge and the key come at once.
   const { token: linked, code: scanned } = params;
   useEffect(() => {
     const invitation = openedWith({ ...(linked === undefined ? {} : { token: linked }), ...(scanned === undefined ? {} : { code: scanned }) });
@@ -62,7 +67,7 @@ export default function LinkEntry() {
     previewInvitation(invitation)
       .then(
         (found) => {
-          if (current) setStage({ name: "steps", invitation: found });
+          if (current) toKey(found);
         },
         (caught: unknown) => {
           if (current) setProblem(errorMessage(caught));
@@ -79,6 +84,8 @@ export default function LinkEntry() {
   // The code complete (or a link pasted): checked at once, to say whose invitation it is before going on.
   useEffect(() => {
     setChecked(null);
+    // Writing again takes the red away: the problem was of the code before.
+    setProblem(null);
     if (!isCompleteInvitation(input)) return undefined;
     let current = true;
     setLoading(true);
@@ -89,7 +96,7 @@ export default function LinkEntry() {
           if (current) setChecked(found);
         },
         (caught: unknown) => {
-          if (current) setProblem(errorMessage(caught));
+          if (current) setProblem(codeProblem(caught));
         },
       )
       .finally(() => {
@@ -112,7 +119,6 @@ export default function LinkEntry() {
     router.replace("/(worker)");
   }
 
-  if (stage.name === "steps") return <StepsIntro invitation={stage.invitation} onStart={() => { toKey(stage.invitation); }} />;
   if (stage.name === "key") {
     const { invitation } = stage;
     return <ActivateKey invitation={invitation} loading={loading} problem={problem} onActivate={() => void run(() => register(invitation))} />;
@@ -126,9 +132,9 @@ export default function LinkEntry() {
       onChange={setInput}
       onBack={() => { router.back(); }}
       onContinue={() => {
-        if (checked !== null) setStage({ name: "steps", invitation: checked });
+        if (checked !== null) toKey(checked);
         else void run(async () => {
-          setStage({ name: "steps", invitation: await previewInvitation(readInvitation(input)) });
+          toKey(await previewInvitation(readInvitation(input)));
         });
       }}
     />
