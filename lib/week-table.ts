@@ -1,0 +1,174 @@
+import type { Week, WeekDay } from "./week";
+import { clockLabel } from "./week";
+import { type DayClock, dayExtra, dayShortfall, openMinutes } from "./week-bars";
+import { shortDay } from "./week-words";
+
+/*
+ * Semana as the canvas draws it (DsSemana, «el talonario»): one row a day, each mark in its column (Entrada, Comida, Regreso,
+ * Salida, Total), a thin bar of what was met with the missing part dashed in amber and the extra in its own capsule.
+ */
+
+export type RowTone = "ok" | "miss" | "open" | "today";
+
+export interface WorkRow {
+  kind: "work";
+  date: string;
+  label: string;
+  /** Entrada, Comida, Regreso, Salida: «9:00», «—» when not taken, «falta» for a missing exit, blank while to come. */
+  cells: [string, string, string, string];
+  total: string;
+  tone: RowTone;
+  /** Of the agreed hours, 0 to 1. */
+  share: number;
+  missing: boolean;
+  extra: number;
+  /** A correction of this day waits for RH. */
+  asked: boolean;
+}
+
+export interface RestRow {
+  kind: "rest";
+  date: string;
+  label: string;
+  rest: string;
+}
+
+export type WeekRow = WorkRow | RestRow;
+
+const ABSENCES: Partial<Record<string, string>> = { vacation: "Vacaciones", leave: "Permiso" };
+const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/** «8:02»: hours and minutes. */
+function hours(minutes: number): string {
+  return `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+function parts(date: string): { year: number; month: number; day: number } {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return { year, month, day };
+}
+
+function cellsOf(day: WeekDay, today: boolean): WorkRow["cells"] {
+  const first = (type: string) => day.marks.find((mark) => mark.type === type);
+  const exit = day.marks.findLast((mark) => mark.type === "end");
+  const ended = exit !== undefined;
+  // While today goes on, what has not happened is blank, not «—».
+  const none = today && !ended ? "" : "—";
+  const at = (found: WeekDay["marks"][number] | undefined) => (found === undefined ? none : clockLabel(found.time));
+  const exitCell = exit !== undefined ? clockLabel(exit.time) : day.missingEnd ? "falta" : today ? "" : "—";
+  return [at(first("start")), at(first("break_start")), at(first("break_end")), exitCell];
+}
+
+function workRow(day: WeekDay, now: DayClock, asked: boolean): WorkRow {
+  const today = day.date === now.date;
+  const open = openMinutes(day, now);
+  const worked = day.workedMinutes + open;
+  const shortfall = dayShortfall(day);
+  const tone: RowTone = day.missingEnd ? "open" : open > 0 ? "today" : shortfall > 0 || (day.uncovered && day.marks.length === 0) ? "miss" : "ok";
+  return {
+    kind: "work",
+    date: day.date,
+    label: shortDay(day.date),
+    cells: cellsOf(day, today),
+    total: hours(worked),
+    tone,
+    share: day.scheduledMinutes > 0 ? Math.min(1, worked / day.scheduledMinutes) : 0,
+    missing: tone === "miss" || tone === "open",
+    extra: dayExtra(day),
+    asked,
+  };
+}
+
+/** The days of the week as rows; rest days that follow each other share one («sáb–dom»). */
+export function weekRows(week: Week, now: DayClock): WeekRow[] {
+  const rows: WeekRow[] = [];
+  const asked = new Set(week.requests.filter((request) => request.status === "pending" && !request.superseded).map((request) => request.day));
+  for (const day of week.days) {
+    const absence = day.absence === null ? undefined : (ABSENCES[day.absence] ?? "Ausencia");
+    if (absence !== undefined && day.marks.length === 0) {
+      rows.push({ kind: "rest", date: day.date, label: shortDay(day.date), rest: absence });
+      continue;
+    }
+    if (day.restDay && day.marks.length === 0) {
+      const before = rows.at(-1);
+      if (before?.kind === "rest" && before.rest === "Descanso") {
+        before.label = `${before.label.split(" ")[0] ?? ""}–${shortDay(day.date).split(" ")[0] ?? ""}`;
+      } else {
+        rows.push({ kind: "rest", date: day.date, label: shortDay(day.date), rest: "Descanso" });
+      }
+      continue;
+    }
+    rows.push(workRow(day, now, asked.has(day.date)));
+  }
+  return rows;
+}
+
+export interface WeekHead {
+  range: string;
+  status: string;
+  /** The status asks for something: amber. */
+  warn: boolean;
+  worked: string;
+  planned: string | null;
+  missing: string | null;
+  extra: string | null;
+}
+
+/** «30 nov al 6 dic». */
+function range({ start, end }: Week["week"]): string {
+  const from = parts(start);
+  const to = parts(end);
+  return `${String(from.day)} ${MONTHS[from.month - 1] ?? ""} al ${String(to.day)} ${MONTHS[to.month - 1] ?? ""}`;
+}
+
+const STATUS: Record<Week["status"], string> = { open: "en curso", pending: "por confirmar", confirmed: "confirmada", disputed: "en desacuerdo" };
+
+/** Over the table: which week it is and what it waits for, its total of the agreed, and what is missing or extra. */
+export function weekHead(week: Week, now: DayClock): WeekHead {
+  const current = week.week.start <= now.date && now.date <= week.week.end;
+  const past = week.week.end < now.date;
+  const when = current ? "Esta semana" : past ? (daysBetween(week.week.end, now.date) <= 7 ? "Semana pasada" : null) : null;
+  const status = STATUS[week.status];
+  const worked = week.summary.ordinaryMinutes + week.summary.overtimeMinutes + week.days.reduce((total, day) => total + openMinutes(day, now), 0);
+  const planned = week.days.reduce((total, day) => total + day.scheduledMinutes, 0);
+  const extra = week.days.reduce((total, day) => total + dayExtra(day), 0);
+  const missing = Math.max(0, planned - worked);
+  return {
+    range: range(week.week),
+    status: when === null ? `${status.slice(0, 1).toUpperCase()}${status.slice(1)}` : `${when} · ${status}`,
+    warn: week.status === "pending" || week.status === "disputed",
+    worked: hours(worked),
+    planned: planned > 0 ? `de ${String(Math.round(planned / 60))} h` : null,
+    missing: past && missing > 0 ? `faltan ${hours(missing)}` : null,
+    extra: extra > 0 ? `y +${hours(extra)} extra` : null,
+  };
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+export interface WeekAction {
+  /** Why the week cannot be confirmed yet, in amber over the buttons. */
+  note: string | null;
+  primary: { kind: "correct"; label: string; date: string } | { kind: "confirm"; label: string } | null;
+  dispute: boolean;
+}
+
+/** The right step, fixed over the tabs: correct the day that blocks the week, or confirm it; and «Desacuerdo» beside. */
+export function weekAction(week: Week): WeekAction | null {
+  const blocking = week.status === "pending" ? week.days.find((day) => day.missingEnd) ?? week.days.find((day) => day.uncovered) : undefined;
+  if (blocking !== undefined && (week.blocked === "day_open" || week.blocked === "uncovered_days")) {
+    const { year, month, day } = parts(blocking.date);
+    const weekday = WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? "";
+    const why = blocking.missingEnd ? "no tiene salida" : "no tiene marcas";
+    return {
+      note: `El ${weekday} ${String(day)} ${why}: corríjalo para poder confirmar.`,
+      primary: { kind: "correct", label: `Corregir ${shortDay(blocking.date)}`, date: blocking.date },
+      dispute: week.mayDispute,
+    };
+  }
+  if (!week.mayConfirm && !week.mayDispute) return null;
+  return { note: null, primary: week.mayConfirm ? { kind: "confirm", label: "Confirmar semana" } : null, dispute: week.mayDispute };
+}

@@ -1,0 +1,139 @@
+import { router } from "expo-router";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Defs, Pattern, Rect } from "react-native-svg";
+
+import { durationLabel } from "../../lib/day";
+import { fonts, radius, useTheme } from "../../lib/tokens";
+import type { Week } from "../../lib/week";
+import type { WeekRow, WorkRow } from "../../lib/week-table";
+
+const HEADS = ["Entrada", "Comida", "Regreso", "Salida"];
+const NAMES = ["entrada", "comida", "regreso", "salida"];
+const DAY_WIDTH = 52;
+const TOTAL_WIDTH = 54;
+
+/** What the screen reader says for a row: the marks in words, not dashes. */
+function rowLabel(row: WorkRow): string {
+  const marks = row.cells.flatMap((cell, index) => {
+    const name = NAMES[index] ?? "";
+    if (cell === "") return [];
+    if (cell === "—") return [`sin ${name}`];
+    if (cell === "falta") return [`falta la ${name}`];
+    return [`${name} ${cell}`];
+  });
+  const extra = row.extra > 0 ? `, ${durationLabel(row.extra)} extra` : "";
+  return `${row.label}, ${marks.join(", ")}, total ${row.total}${extra}${row.asked ? ", corrección pedida" : ""}`;
+}
+
+/** The extra, apart from the day: striped in the company's color, its time on a little card. */
+function Extra({ minutes }: { minutes: number }) {
+  const theme = useTheme();
+  const width = Math.min(30 + minutes, 70);
+  return (
+    <View testID="extra" style={[styles.extra, { width }]}>
+      <Svg width={width} height={20} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <Pattern id="extra-stripes" width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <Rect width={3} height={7} fill={theme.acc} />
+          </Pattern>
+        </Defs>
+        <Rect width={width} height={20} rx={10} fill={theme.soft} />
+        <Rect width={width} height={20} rx={10} fill="url(#extra-stripes)" />
+      </Svg>
+      <Text style={[styles.extraText, { color: theme.onSoft, backgroundColor: theme.card }]}>{`+${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, "0")}`}</Text>
+    </View>
+  );
+}
+
+function Cell({ value }: { value: string }) {
+  const theme = useTheme();
+  if (value === "falta") {
+    return (
+      <View style={styles.cell}>
+        <Text style={[styles.falta, { backgroundColor: theme.warnBg, color: theme.warn }]}>falta</Text>
+      </View>
+    );
+  }
+  return <Text style={[styles.cell, styles.time, { color: value === "—" ? theme.ink3 : theme.ink }]}>{value}</Text>;
+}
+
+function Row({ row, start, last }: { row: WeekRow; start: string; last: boolean }) {
+  const theme = useTheme();
+  const line = last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line };
+  if (row.kind === "rest") {
+    return (
+      <View accessible accessibilityLabel={`${row.label}, ${row.rest}`} style={[styles.rest, line]}>
+        <Text style={[styles.day, styles.restDay, { color: theme.ink2 }]}>{row.label}</Text>
+        <Text style={[styles.restText, { color: theme.ink3 }]}>{row.rest}</Text>
+      </View>
+    );
+  }
+  const warn = row.tone === "miss" || row.tone === "open";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={rowLabel(row)}
+      accessibilityHint="Abre la corrección de este día"
+      onPress={() => {
+        router.push({ pathname: "/correction", params: { start, date: row.date } });
+      }}
+      android_ripple={{ color: theme.line }}
+      style={({ pressed }) => [styles.row, line, pressed && Platform.OS === "ios" ? { backgroundColor: theme.fill } : null]}
+    >
+      <View style={styles.grid}>
+        <Text style={[styles.day, { color: theme.ink }]}>{row.label}</Text>
+        {row.cells.map((cell, index) => <Cell key={HEADS[index]} value={cell} />)}
+        <Text style={[styles.total, { color: warn ? theme.warn : theme.ink }]}>{row.total}</Text>
+      </View>
+      <View style={styles.barLine}>
+        <View style={[styles.track, { backgroundColor: theme.fill }]}>
+          <View style={[styles.met, { width: `${String(Math.round(row.share * 100))}%`, backgroundColor: theme.acc }]} />
+          {row.missing ? (
+            <View style={[styles.missing, { left: `${String(Math.round(row.share * 100))}%`, borderColor: theme.warnLine, backgroundColor: theme.warnBg }]} />
+          ) : null}
+        </View>
+        {row.extra > 0 ? <Extra minutes={row.extra} /> : null}
+      </View>
+      {row.asked ? <Text style={[styles.asked, { color: theme.acc }]}>Corrección pedida</Text> : null}
+    </Pressable>
+  );
+}
+
+/** «El talonario»: the days in rows and each mark in its column, as the time card reads. */
+export function WeekTable({ week, rows }: { week: Week; rows: readonly WeekRow[] }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: theme.card, borderRadius: radius.group }]}>
+      <View style={[styles.grid, styles.head]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <View style={{ width: DAY_WIDTH }} />
+        {HEADS.map((head) => <Text key={head} style={[styles.cell, styles.headText, { color: theme.ink2 }]}>{head}</Text>)}
+        <Text style={[styles.headText, styles.totalHead, { color: theme.ink2 }]}>Total</Text>
+      </View>
+      {rows.map((row, index) => <Row key={row.date} row={row} start={week.week.start} last={index === rows.length - 1} />)}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { paddingTop: 12, paddingBottom: 4 },
+  head: { paddingHorizontal: 14, paddingBottom: 8 },
+  grid: { flexDirection: "row", alignItems: "center", gap: 4 },
+  headText: { fontSize: 12, lineHeight: 16, fontWeight: "500", textAlign: "center" },
+  totalHead: { width: TOTAL_WIDTH, textAlign: "right" },
+  row: { paddingVertical: 7, paddingHorizontal: 14 },
+  day: { width: DAY_WIDTH, fontSize: 14, lineHeight: 18, fontWeight: "600" },
+  cell: { flex: 1, alignItems: "center", textAlign: "center" },
+  time: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, fontVariant: ["tabular-nums"] },
+  falta: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: "hidden", fontSize: 12, lineHeight: 16, fontWeight: "600" },
+  total: { width: TOTAL_WIDTH, textAlign: "right", fontFamily: fonts.bold, fontSize: 15, lineHeight: 20, fontVariant: ["tabular-nums"] },
+  barLine: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5, paddingLeft: DAY_WIDTH + 4 },
+  track: { flex: 1, height: 6, borderRadius: 4 },
+  met: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: 4 },
+  missing: { position: "absolute", top: -1, bottom: -1, right: 0, borderRadius: 4, borderWidth: 1.5, borderStyle: "dashed" },
+  extra: { height: 20, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  extraText: { paddingHorizontal: 4, borderRadius: 6, overflow: "hidden", fontFamily: fonts.extrabold, fontSize: 12, lineHeight: 14 },
+  asked: { marginTop: 4, paddingLeft: DAY_WIDTH + 4, fontSize: 12, lineHeight: 16, fontWeight: "600" },
+  rest: { flexDirection: "row", alignItems: "center", minHeight: 40, paddingHorizontal: 14, gap: 4 },
+  restDay: { fontWeight: "500" },
+  restText: { flex: 1, fontSize: 14, lineHeight: 18 },
+});
