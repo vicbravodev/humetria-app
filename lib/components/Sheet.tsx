@@ -61,9 +61,9 @@ export function Sheet({ title, onClose, action, children }: SheetProps) {
       {android ? <AndroidBar {...bar} /> : (
       <View style={styles.bar}>
         <Pressable accessibilityRole="button" hitSlop={8} style={styles.cancel} onPress={onClose}>
-          <Text style={[styles.cancelText, { color: theme.acc }]}>Cancelar</Text>
+          <Text maxFontSizeMultiplier={BAR_TEXT_LIMIT} numberOfLines={1} style={[styles.cancelText, { color: theme.acc }]}>Cancelar</Text>
         </Pressable>
-        <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { color: theme.ink }]}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={BAR_TEXT_LIMIT} numberOfLines={1} style={[styles.title, { color: theme.ink }]}>
           {title}
         </Text>
         {action === undefined ? (
@@ -78,7 +78,7 @@ export function Sheet({ title, onClose, action, children }: SheetProps) {
             style={[styles.cancel, styles.action]}
             onPress={action.onPress}
           >
-            <Text style={[styles.actionText, { color: action.disabled ? theme.ink3 : theme.acc }]}>{action.label}</Text>
+            <Text maxFontSizeMultiplier={BAR_TEXT_LIMIT} numberOfLines={1} style={[styles.actionText, { color: action.disabled ? theme.ink3 : theme.acc }]}>{action.label}</Text>
           </Pressable>
         )}
       </View>
@@ -90,9 +90,12 @@ export function Sheet({ title, onClose, action, children }: SheetProps) {
   );
 }
 
+/** The bar's words grow only so far with large text, as the system's navigation bar: the page below takes the rest. */
+const BAR_TEXT_LIMIT = 1.3;
+
 const styles = StyleSheet.create({
   sheet: { flex: 1 },
-  bar: { flexDirection: "row", alignItems: "center", paddingHorizontal: spacing.md, minHeight: 56 },
+  bar: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md, minHeight: 56 },
   cancel: { minWidth: 80, minHeight: MIN_TOUCH_TARGET, justifyContent: "center" },
   cancelText: { fontSize: 17, fontWeight: "400" },
   action: { alignItems: "flex-end" },

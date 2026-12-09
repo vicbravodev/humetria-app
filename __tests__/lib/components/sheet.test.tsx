@@ -45,3 +45,16 @@ describe("Sheet", () => {
     expect(onPress).toHaveBeenCalled();
   });
 });
+
+describe("Sheet's iPhone bar with XXL text (round 5: «Cancelar» stuck to the title)", () => {
+  it("caps the bar's words as the system's bar does, and keeps them on one line", async () => {
+    jest.replaceProperty(Platform, "OS", "ios");
+    await renderSheet(jest.fn(), jest.fn());
+
+    for (const word of ["Cancelar", "Corregir martes 1", "Enviar"]) {
+      const text = screen.getByText(word);
+      expect(text.props.maxFontSizeMultiplier).toBe(1.3);
+      expect(text.props.numberOfLines).toBe(1);
+    }
+  });
+});
