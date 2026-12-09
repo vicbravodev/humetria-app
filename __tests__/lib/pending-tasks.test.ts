@@ -1,0 +1,85 @@
+import type { Day } from "../../lib/day";
+import { pendingTasks } from "../../lib/pending-tasks";
+import type { PendingItem } from "../../lib/pending";
+
+const NOW = new Date("2026-12-09T20:00:00Z"); // 14:00 in Mexico City
+
+function item(key: string, pending: number, web: string | null = null, description = `Detalle ${key}`): PendingItem {
+  return { key, label: `Sección ${key}`, description, pending, opens: web === null ? { in: "app" } : { in: "web", url: web } };
+}
+
+function working(next: Day["next"] = ["break_start", "end"]): Day {
+  return {
+    center: "CEDIS",
+    timezone: "America/Mexico_City",
+    schedule: { start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 0, lunchRule: "discontinuous" },
+    marks: [{ type: "start", time: "09:22", at: "2026-12-09T15:22:00Z" }],
+    next,
+  };
+}
+
+describe("pendingTasks", () => {
+  it("puts today's exit first while the person works, with when it is due", () => {
+    const [task] = pendingTasks([], working(), NOW, true);
+
+    expect(task).toEqual({
+      key: "day",
+      icon: "clock",
+      kicker: "Hoy",
+      head: "Marcar su salida",
+      body: "Entró a las 9:22. Su salida es a las 18:22.",
+      action: "Marcar salida",
+      primary: true,
+      tone: "brand",
+      opens: { in: "mark", type: "end" },
+    });
+  });
+
+  it("keeps the hours out while they are hidden, as Hoy does", () => {
+    expect(pendingTasks([], working(), NOW, false)[0]?.body).toBe("Entró a las 9:22.");
+  });
+
+  it("asks for no exit before the entry, on the break or once the day ended", () => {
+    const before: Day = { ...working(["start"]), marks: [] };
+    const onBreak: Day = { ...working(["break_end", "end"]), marks: [...working().marks, { type: "break_start", time: "13:00", at: "2026-12-09T19:00:00Z" }] };
+
+    expect(pendingTasks([], before, NOW, true)).toEqual([]);
+    expect(pendingTasks([], onBreak, NOW, true)).toEqual([]);
+    expect(pendingTasks([], null, NOW, true)).toEqual([]);
+    expect(pendingTasks([], working(["break_start"]), NOW, true)).toEqual([]);
+  });
+
+  it("says when the day is already complete", () => {
+    const long: Day = { ...working(), marks: [{ type: "start", time: "08:00", at: "2026-12-09T14:00:00Z" }] };
+
+    expect(pendingTasks([], long, new Date("2026-12-10T00:00:00Z"), true)[0]?.body).toBe("Entró a las 8:00. Ya cumplió su jornada.");
+  });
+
+  it("asks to confirm the week, amber, with its dates", () => {
+    const [one] = pendingTasks([item("attendance", 1, null, "Del 30 nov al 6 dic")], null, NOW, true);
+    const [two] = pendingTasks([item("attendance", 2, null, "Del 30 nov al 6 dic")], null, NOW, true);
+
+    expect(one).toMatchObject({ icon: "calendar", kicker: "Su semana", head: "Confirmar la semana pasada", body: "Del 30 nov al 6 dic", action: "Revisar y confirmar", primary: false, tone: "warn", opens: { in: "app", route: "/week" } });
+    expect(two).toMatchObject({ head: "Confirmar 2 semanas", body: "La más nueva: del 30 nov al 6 dic" });
+  });
+
+  it("counts the documents of Mi ingreso", () => {
+    const [one] = pendingTasks([item("onboarding", 1)], null, NOW, true);
+    const [three] = pendingTasks([item("onboarding", 3)], null, NOW, true);
+
+    expect(one).toMatchObject({ icon: "folder", kicker: "Mi ingreso", head: "Falta 1 documento", action: "Completar expediente", opens: { in: "app", route: "/onboarding" } });
+    expect(three?.head).toBe("Faltan 3 documentos");
+  });
+
+  it("names the vacation requests of the team that wait", () => {
+    const [task] = pendingTasks([item("vacations", 2)], null, NOW, true);
+
+    expect(task).toMatchObject({ icon: "umbrella", kicker: "Vacaciones", head: "2 solicitudes esperan su respuesta", action: "Revisar", opens: { in: "app", route: "/vacations" } });
+  });
+
+  it("sends the rest to the browser, under the server's own words", () => {
+    const [task] = pendingTasks([item("policy", 1, "https://humetria.com.mx/me/a/policy")], null, NOW, true);
+
+    expect(task).toMatchObject({ icon: "external", kicker: "En el navegador", head: "Sección policy", body: "Detalle policy", action: "Abrir", primary: false, tone: "brand", opens: { in: "web", url: "https://humetria.com.mx/me/a/policy" } });
+  });
+});

@@ -20,18 +20,23 @@ interface ButtonProps {
   danger?: boolean;
   /** A symbol before the words, for a step that is a thing to do with the phone (scan). */
   icon?: IconName;
+  /** The button inside a card (Pendientes): as the system's small one, still a full touch target. */
+  small?: boolean;
+  /** What a screen reader says when the words alone do not say which (one card among several). */
+  accessibilityLabel?: string;
 }
 
 /**
  * The platform's buttons: a full capsule for the main step (iOS prominent, Material filled), a tinted one beside it
  * (glass / tonal) and plain text for the small step.
  */
-export function Button({ title, onPress, kind = "prominent", disabled = false, danger = false, icon }: ButtonProps) {
+export function Button({ title, onPress, kind = "prominent", disabled = false, danger = false, icon, small = false, accessibilityLabel }: ButtonProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
   const background = { prominent: theme.primary, secondary: android ? theme.secondaryContainer : theme.accent, plain: "transparent" }[kind];
   const foreground = danger ? theme.danger : { prominent: theme.primaryForeground, secondary: android ? theme.onSecondaryContainer : theme.foreground, plain: theme.primary }[kind];
-  const height = kind === "prominent" ? (android ? 60 : 56) : kind === "secondary" ? 52 : MIN_TOUCH_TARGET;
+  const regular = kind === "prominent" ? (android ? 60 : 56) : kind === "secondary" ? 52 : MIN_TOUCH_TARGET;
+  const height = small ? (android ? 40 : MIN_TOUCH_TARGET) : regular;
   const press = usePressScale();
   // The main step sinks and taps the hand; the small text steps only dim, as the system's.
   const feel = {
@@ -45,7 +50,7 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
   const content = (
     <>
       {icon === undefined ? null : <Icon name={icon} color={foreground} size={20} />}
-      <Text style={[styles.text, { color: foreground, fontFamily: kind === "plain" ? fonts.medium : fonts.semibold }]}>{title}</Text>
+      <Text style={[styles.text, small && styles.smallText, { color: foreground, fontFamily: kind === "plain" ? fonts.medium : fonts.semibold }]}>{title}</Text>
     </>
   );
 
@@ -53,6 +58,7 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
     return (
       <Pressable
         accessibilityRole="button"
+        {...(accessibilityLabel === undefined ? {} : { accessibilityLabel })}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onPress}
@@ -67,7 +73,7 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
   // On iOS the step beside the main one is glass, as the system's own.
   if (kind === "secondary" && !android) {
     return (
-      <AnimatedPressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} {...feel} style={[disabled ? styles.dim : null, press.style]}>
+      <AnimatedPressable accessibilityRole="button" {...(accessibilityLabel === undefined ? {} : { accessibilityLabel })} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} {...feel} style={[disabled ? styles.dim : null, press.style]}>
         <Glass style={[styles.button, { minHeight: height }]}>{content}</Glass>
       </AnimatedPressable>
     );
@@ -76,6 +82,7 @@ export function Button({ title, onPress, kind = "prominent", disabled = false, d
   return (
     <AnimatedPressable
       accessibilityRole="button"
+        {...(accessibilityLabel === undefined ? {} : { accessibilityLabel })}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -92,4 +99,5 @@ const styles = StyleSheet.create({
   button: { borderRadius: 999, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", paddingHorizontal: 20 },
   dim: { opacity: 0.6 },
   text: { fontSize: 17 },
+  smallText: { fontSize: 15 },
 });
