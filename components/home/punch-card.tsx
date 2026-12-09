@@ -85,12 +85,13 @@ interface PunchCardProps {
 export function PunchCard({ cells, flagged }: PunchCardProps) {
   const theme = useTheme();
   const biometric = useBiometricName();
-  const [rowTops, setRowTops] = useState<Record<number, number>>({});
+  const [rowTops, setRowTops] = useState<Record<number, { x: number; y: number }>>({});
   const [boxes, setBoxes] = useState<Record<number, LayoutRectangle>>({});
   const next = cells.findIndex((cell) => cell.state === "next");
   const box = boxes[next];
   const top = rowTops[Math.floor(next / 4)];
-  const target = box === undefined || top === undefined ? null : { x: box.x, y: top + box.y, width: box.width, height: box.height };
+  // A box is placed in its row and the row in the card: the ring sits on the box only with both.
+  const target = box === undefined || top === undefined ? null : { x: top.x + box.x, y: top.y + box.y, width: box.width, height: box.height };
   const rows: CardCell[][] = [];
   cells.forEach((cell, index) => {
     if (index % 4 === 0) rows.push([]);
@@ -108,8 +109,11 @@ export function PunchCard({ cells, flagged }: PunchCardProps) {
         <View
           key={String(index)}
           onLayout={(event) => {
-            const { y } = event.nativeEvent.layout;
-            setRowTops((tops) => (tops[index] === y ? tops : { ...tops, [index]: y }));
+            const { x, y } = event.nativeEvent.layout;
+            setRowTops((tops) => {
+              const known = tops[index];
+              return known !== undefined && known.x === x && known.y === y ? tops : { ...tops, [index]: { x, y } };
+            });
           }}
           style={styles.row}
         >

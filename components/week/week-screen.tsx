@@ -161,7 +161,7 @@ function WeekView({ session, week, onGo, onRefresh }: { session: WorkerSession; 
         {action === null ? null : <View style={{ height: 120 }} />}
       </Screen>
       {action === null ? null : (
-        <View style={[styles.dock, { bottom: insets.bottom + (android ? 80 : 74) + 12, left: android ? 16 : 20, right: android ? 16 : 20, backgroundColor: theme.page }]}>
+        <View style={[styles.dock, { bottom: insets.bottom + 12, left: android ? 16 : 20, right: android ? 16 : 20, backgroundColor: theme.page }]}>
           {blockedNote === null ? null : <Text style={[styles.dockNote, { color: theme.warn }]}>{blockedNote}</Text>}
           <View style={styles.dockRow}>
             {action.primary === null ? null : (

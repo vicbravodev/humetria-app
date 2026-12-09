@@ -35,7 +35,6 @@ import { OfflineQueue } from "./offline-queue";
 import { PunchCard } from "./punch-card";
 
 /** Over the tabs: iPhone's floating bar, Android's navigation bar. */
-const TABS_HEIGHT = Platform.OS === "android" ? 80 : 74;
 
 function mark(type: NextMark) {
   router.push({ pathname: "/mark", params: { type } });
@@ -66,7 +65,8 @@ function flaggedText(flag: Flagged): string {
 function Dock({ day, now, today, visible }: { day: Day; now: Date; today: string; visible: boolean }) {
   const plan = dayPlan(day, now);
   const insets = useSafeAreaInsets();
-  const bottom = insets.bottom + TABS_HEIGHT + 12;
+  // Inside the tabs the safe area already ends at the bar: the step floats 12 pt over it, as the canvas.
+  const bottom = insets.bottom + 12;
   const { primary, secondary } = plan;
   if (plan.state === "finished") {
     return (
@@ -122,13 +122,14 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
   const card = day === null ? null : dayCard(day, phone, todayFlags(flags, today));
   const hours = weekHours(week.data, today);
   const lunch = day?.schedule?.lunchMinutes ?? null;
-  // With the hours hidden, the exit time hides too: the hours worked could be read from it.
-  const summary = day === null || !visible ? null : daySummary(day, now, hours);
   const plan = day === null ? null : dayPlan(day, now);
+  // With the hours hidden, the exit time hides too: the hours worked could be read from it. Before the entry nothing has been
+  // worked: the schedule of today shows, without the week's hours.
+  const summary = day === null ? null : visible ? daySummary(day, now, hours) : plan?.state === "not_started" ? daySummary(day, now, null) : null;
 
   return (
     <View style={[styles.page, { backgroundColor: theme.page }]}>
-      <ScrollView refreshControl={<PullRefresh onRefresh={onRefresh} />} contentContainerStyle={{ paddingBottom: insets.bottom + TABS_HEIGHT + 96 }}>
+      <ScrollView refreshControl={<PullRefresh onRefresh={onRefresh} />} contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}>
         <DayBand company={data.company} date={bandDate(now, timezone)} place={day?.center ?? data.company.name} day={day} now={now} lunchMinutes={lunch} />
         <View style={styles.body}>
           {card === null ? null : <PunchCard cells={card.cells} flagged={card.flagged.length} />}
@@ -141,7 +142,7 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
           ) : null}
           <FlashBanner />
           {agreement === null ? null : <AgreementCard />}
-          {summary === null ? null : <DaySummaryCard summary={summary} week={hours === null || plan === null ? null : weekLine(hours, plan.worked)} />}
+          {summary === null ? null : <DaySummaryCard summary={summary} week={!visible || hours === null || plan === null ? null : weekLine(hours, plan.worked)} />}
           {card?.flagged.map((flag) => (
             <Note key={`${flag.label}-${flag.time}`} kind="warn">
               <Text style={[styles.flagged, { color: theme.warn }]}>

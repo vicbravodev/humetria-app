@@ -223,6 +223,15 @@ describe("Hoy", () => {
     expect(screen.getByText("Salida")).toBeTruthy();
   });
 
+  it("before the entry shows today's schedule even with the hours hidden, without the week's hours", async () => {
+    mockedFetch.mockResolvedValue(home(day([], ["start"])));
+    await renderHome();
+
+    expect(await screen.findByText("Entrada a las 9:00")).toBeTruthy();
+    expect(screen.getByText("Su horario de hoy")).toBeTruthy();
+    expect(screen.queryByText("Esta semana")).toBeNull();
+  });
+
   it("puts a mark kept without signal in the timeline, to be sent, and says so on the band", async () => {
     mockedFetch.mockResolvedValue(home(day([], ["start"])));
     useOffline.setState({
