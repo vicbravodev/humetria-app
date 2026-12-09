@@ -90,7 +90,6 @@ describe("dialogLook (round 4: the screen behind no longer reads through)", () =
     const look = dialogLook(dark, false);
     expect(look.card).not.toBe(dark.card);
     expect(look.edge).not.toBeNull();
-    expect(look.secondary).not.toBe(look.card);
     expect(look.scrim).toBe("rgba(0,0,0,0.5)");
   });
 
@@ -101,5 +100,15 @@ describe("dialogLook (round 4: the screen behind no longer reads through)", () =
 
   it("deepens Android's veil in the dark look so the card stands apart", () => {
     expect(dialogLook(brandPalette("dark", null, "android"), true).scrim).toBe("rgba(0,0,0,0.6)");
+  });
+});
+
+describe("iPhone's secondary button (round 5: two outlines one inside the other)", () => {
+  it("is a text button without fill, so only the step is a capsule inside the card", async () => {
+    jest.replaceProperty(Platform, "OS", "ios");
+    await render(<Dialog title="¿Salir de Humetría?" buttons={[{ label: "Cancelar", onPress: jest.fn() }, { label: "Salir", primary: true, onPress: jest.fn() }]} />);
+
+    expect(screen.getByRole("button", { name: "Cancelar" })).toHaveStyle({ backgroundColor: "transparent" });
+    expect(screen.getByRole("button", { name: "Salir" })).not.toHaveStyle({ backgroundColor: "transparent" });
   });
 });

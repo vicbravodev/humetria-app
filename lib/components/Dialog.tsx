@@ -68,8 +68,6 @@ export interface DialogLook {
   card: string;
   scrim: string;
   edge: string | null;
-  /** iPhone's tonal capsule (Cancelar), which has to read on the card. */
-  secondary: string;
   onPrimary: string;
   onDanger: string;
 }
@@ -82,11 +80,11 @@ export interface DialogLook {
 export function dialogLook(theme: BrandedPalette, android: boolean): DialogLook {
   const onDanger = theme.dark ? "#000000" : "#FFFFFF";
   if (android) {
-    return { card: theme.fill, scrim: theme.dark ? "rgba(0,0,0,0.6)" : "rgba(0,0,0,0.32)", edge: null, secondary: theme.fill, onPrimary: theme.onAcc, onDanger };
+    return { card: theme.fill, scrim: theme.dark ? "rgba(0,0,0,0.6)" : "rgba(0,0,0,0.32)", edge: null, onPrimary: theme.onAcc, onDanger };
   }
   return theme.dark
-    ? { card: "#2C2C2E", scrim: "rgba(0,0,0,0.5)", edge: "#48484A", secondary: "#3A3A3C", onPrimary: theme.onAcc, onDanger }
-    : { card: "#FFFFFF", scrim: "rgba(0,0,0,0.32)", edge: null, secondary: theme.fill, onPrimary: theme.onAcc, onDanger };
+    ? { card: "#2C2C2E", scrim: "rgba(0,0,0,0.5)", edge: "#48484A", onPrimary: theme.onAcc, onDanger }
+    : { card: "#FFFFFF", scrim: "rgba(0,0,0,0.32)", edge: null, onPrimary: theme.onAcc, onDanger };
 }
 
 /** iPhone's capsule inner padding and Material's text-button padding, on each side of the label. */
@@ -137,7 +135,9 @@ function Buttons({ buttons, android, look }: { buttons: readonly DialogButton[];
       </View>
       {shown.map((button) => {
         const filled = !android && button.primary === true;
-        const color = filled ? (button.danger === true ? look.onDanger : look.onPrimary) : button.danger === true ? theme.danger : android ? theme.acc : theme.ink;
+        // The step is the only capsule; the other is a text button, in the action's color (round 5: a filled gray capsule inside
+        // the round card read as two outlines, one inside the other).
+        const color = filled ? (button.danger === true ? look.onDanger : look.onPrimary) : button.danger === true ? theme.danger : theme.acc;
         return (
           <Pressable
             key={button.label}
@@ -146,7 +146,7 @@ function Buttons({ buttons, android, look }: { buttons: readonly DialogButton[];
             android_ripple={{ color: theme.line }}
             style={({ pressed }) => [
               android ? styles.androidButton : [styles.iosButton, stacked ? styles.iosButtonStacked : null],
-              !android ? { backgroundColor: button.primary === true ? (button.danger === true ? theme.danger : theme.acc) : look.secondary } : null,
+              !android ? { backgroundColor: button.primary === true ? (button.danger === true ? theme.danger : theme.acc) : "transparent" } : null,
               pressed && !android ? styles.pressed : null,
             ]}
           >
