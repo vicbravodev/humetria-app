@@ -80,6 +80,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/with-release-guard",
       "expo-router",
       "expo-secure-store",
       "expo-background-task",

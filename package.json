@@ -66,7 +66,8 @@
     "test": "jest --watchAll=false",
     "test:watch": "jest --watchAll",
     "lint": "oxlint && eslint .",
-    "types:check": "tsc --noEmit"
+    "types:check": "tsc --noEmit",
+    "eas-build-pre-install": "bash scripts/release/check-release-build.sh"
   },
   "jest": {
     "preset": "jest-expo",
