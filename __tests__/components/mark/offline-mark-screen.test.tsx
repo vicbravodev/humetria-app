@@ -2,13 +2,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
+import { Linking } from "react-native";
 
 import OfflineMarkScreen from "../../../components/mark/offline-mark-screen";
 import { offlineFor, useOffline } from "../../../hooks/use-offline";
 import { useSession } from "../../../hooks/use-session";
 import { readDevice } from "../../../lib/auth";
 import { useFlash } from "../../../lib/flash";
-import { currentPosition } from "../../../lib/mark-flow";
+import { locate } from "../../../lib/mark-flow";
 import { signOffline } from "../../../lib/offline/remote";
 import type { OfflineContext } from "../../../lib/offline/tickets";
 
@@ -40,7 +41,7 @@ jest.mock("expo-camera", () => {
     ),
   };
 });
-jest.mock("../../../lib/mark-flow", () => ({ currentPosition: jest.fn() }));
+jest.mock("../../../lib/mark-flow", () => ({ locate: jest.fn() }));
 jest.mock("../../../lib/offline/remote", () => ({ signOffline: jest.fn(), fetchTickets: jest.fn(), deliverQueue: jest.fn() }));
 jest.mock("../../../lib/auth", () => ({ readDevice: jest.fn() }));
 
@@ -64,7 +65,7 @@ beforeEach(async () => {
   useOffline.setState({ slug: null, marks: [], context: null, tickets: 0 });
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
   jest.mocked(readDevice).mockResolvedValue({ deviceKeyId: "k-1", publicKey: "p", privateKey: "s", slug: "alba" });
-  jest.mocked(currentPosition).mockResolvedValue({ latitude: 20.59, longitude: -100.39, accuracy: 12 });
+  jest.mocked(locate).mockResolvedValue({ kind: "found", position: { latitude: 20.59, longitude: -100.39, accuracy: 12 } });
   jest.mocked(signOffline).mockResolvedValue("sig");
 });
 
@@ -98,7 +99,35 @@ describe("Marcar sin conexión", () => {
     await renderOffline({ type: "break_start" });
 
     expect(await screen.findByText("Guardada sin conexión")).toBeTruthy();
-    expect(currentPosition).not.toHaveBeenCalled();
+    expect(locate).not.toHaveBeenCalled();
+  });
+
+  // Victor, 2026-12-10: no mark is kept without its position, with a connection or without.
+  it("keeps no mark without the permission to read the position, and opens Ajustes", async () => {
+    const settings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+    jest.mocked(locate).mockResolvedValueOnce({ kind: "denied" });
+    await ready();
+    await renderOffline({ type: "start", qr: "CODE1" });
+
+    expect(await screen.findByText(/Humetría no tiene permiso de usar su ubicación/)).toBeTruthy();
+    expect(await offlineFor("alba").marks()).toEqual([]);
+    expect(signOffline).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText("Abrir ajustes"));
+    expect(settings).toHaveBeenCalled();
+  });
+
+  it("keeps no mark without a reading in time, and keeps it once another try finds the position", async () => {
+    jest.mocked(locate).mockResolvedValueOnce({ kind: "lost" });
+    await ready();
+    await renderOffline({ type: "start", qr: "CODE1" });
+
+    expect(await screen.findByText(/Para marcar se necesita su ubicación en este momento/)).toBeTruthy();
+    expect(await offlineFor("alba").marks()).toEqual([]);
+    expect(screen.queryByText("Abrir ajustes")).toBeNull();
+    await fireEvent.press(screen.getByText("Intentar otra vez"));
+
+    expect(await screen.findByText("Guardada sin conexión")).toBeTruthy();
+    expect((await offlineFor("alba").marks())[0]?.item).toMatchObject({ qr: "CODE1", lat_e5: 2059000 });
   });
 
   it("says why the phone cannot mark without a connection", async () => {
