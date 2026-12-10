@@ -15,7 +15,7 @@ import { useHoursVisible } from "../home/day-band";
 import type { PunchScreen } from "../../lib/punch";
 import type { HomeData, NextMark, WorkerSession } from "../../types/worker";
 import { DoneStep } from "./done-step";
-import { ConfirmStep, RefusedStep, VerifyingStep } from "./mark-steps";
+import { ConfirmStep, RefusedStep, UnlocatedStep, VerifyingStep } from "./mark-steps";
 import { ScanStep } from "./scan-step";
 
 const TYPES: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
@@ -93,6 +93,7 @@ function Flow({ session, company, lunchMinutes, type, punch, confirmation }: Flo
     <View style={styles.over}>
       <View style={[StyleSheet.absoluteFill, styles.scrim]} />
       {phase.kind === "verifying" ? <VerifyingStep markName={MARK_WORDS[type]} withCode={phase.withCode} location={phase.location} signed={phase.signed} zones={punch.zones} /> : null}
+      {phase.kind === "unlocated" ? <UnlocatedStep onRetry={flow.locateAgain} onWithout={flow.markUnlocated} /> : null}
       {phase.kind === "refused" ? <RefusedStep message={phase.message} {...(phase.retry ? { onRetry: flow.proceed } : {})} onBack={() => {
         router.back();
       }} /> : null}

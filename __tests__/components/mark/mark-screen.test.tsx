@@ -11,7 +11,7 @@ import { ApiError, apiFetch } from "../../../lib/api";
 import { refreshArrival } from "../../../lib/arrival";
 import { useFlash } from "../../../lib/flash";
 import { askLiveDay } from "../../../lib/live-day";
-import { currentPosition, takeMark } from "../../../lib/mark-flow";
+import { locate, takeMark } from "../../../lib/mark-flow";
 import type { MarkResult, PunchScreen } from "../../../lib/punch";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -126,7 +126,7 @@ beforeEach(() => {
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
   useFlash.setState({ message: null });
   serve(PUNCH, home([], ["start"]));
-  jest.mocked(currentPosition).mockResolvedValue(POSITION);
+  jest.mocked(locate).mockResolvedValue({ kind: "found", position: POSITION });
   jest.mocked(takeMark).mockResolvedValue(taken);
 });
 
@@ -139,7 +139,7 @@ async function expectMarked(qr: string | null, position: typeof POSITION | null)
 
 describe("Marcar", () => {
   it("asks for the face without waiting for the position", async () => {
-    jest.mocked(currentPosition).mockReturnValue(new Promise(() => undefined));
+    jest.mocked(locate).mockReturnValue(new Promise(() => undefined));
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     await renderMark("start");
 
@@ -174,7 +174,7 @@ describe("Marcar", () => {
 
   it("never says the position is ready when there was no reading", async () => {
     jest.mocked(takeMark).mockReturnValue(new Promise(() => undefined));
-    jest.mocked(currentPosition).mockResolvedValue(null);
+    jest.mocked(locate).mockResolvedValue({ kind: "denied" });
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     await renderMark("start");
 
@@ -277,8 +277,76 @@ describe("Marcar", () => {
     await renderMark("start");
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
-    expect(currentPosition).not.toHaveBeenCalled();
+    expect(locate).not.toHaveBeenCalled();
     await expectMarked(null, null);
+  });
+
+  describe("when the phone gives no position in time", () => {
+    /** The mark answers what the person chose when it went with no position, as takeMark does. */
+    function markAsking() {
+      const chosen: (typeof POSITION | null)[] = [];
+      jest.mocked(takeMark).mockImplementation(async (attempt) => {
+        const at = await attempt.position;
+        if (at === null && attempt.onUnlocated !== undefined) chosen.push(await attempt.onUnlocated());
+        return taken;
+      });
+      return chosen;
+    }
+
+    beforeEach(() => {
+      serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+    });
+
+    // Victor, 2026-12-09: the first mark of the day went without a position, with nothing said.
+    it("asks before marking without it, and searches again when the person says so", async () => {
+      const chosen = markAsking();
+      jest.mocked(locate).mockResolvedValueOnce({ kind: "lost" }).mockResolvedValueOnce({ kind: "found", position: POSITION });
+      serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
+      await renderMark("start");
+
+      expect(await screen.findByText("No encontramos su ubicación")).toBeTruthy();
+      expect(notificationAsync).toHaveBeenCalledWith("warning");
+      await fireEvent.press(screen.getByText("Intentar de nuevo"));
+
+      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+      expect(locate).toHaveBeenCalledTimes(2);
+      expect(chosen).toEqual([POSITION]);
+      // The mark went with the new reading: the sheet says it was inside the zone.
+      expect(screen.getByText("En la zona")).toBeTruthy();
+    });
+
+    it("asks again when the new search finds nothing either", async () => {
+      markAsking();
+      jest.mocked(locate).mockResolvedValue({ kind: "lost" });
+      await renderMark("start");
+
+      await fireEvent.press(await screen.findByText("Intentar de nuevo"));
+
+      expect(await screen.findByText("No encontramos su ubicación")).toBeTruthy();
+      expect(locate).toHaveBeenCalledTimes(2);
+    });
+
+    it("marks without it when the person chooses so", async () => {
+      const chosen = markAsking();
+      jest.mocked(locate).mockResolvedValue({ kind: "lost" });
+      await renderMark("start");
+
+      await fireEvent.press(await screen.findByText("Marcar sin ubicación"));
+
+      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+      expect(chosen).toEqual([null]);
+      expect(locate).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks nothing when the person did not allow the location: the server says what to do", async () => {
+      const chosen = markAsking();
+      jest.mocked(locate).mockResolvedValue({ kind: "denied" });
+      await renderMark("start");
+
+      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+      expect(screen.queryByText("No encontramos su ubicación")).toBeNull();
+      expect(chosen).toEqual([null]);
+    });
   });
 
   // Victor, 2026-12-08: the Live Activity still said «Salir a comer» after the break began; its old link asked for the break

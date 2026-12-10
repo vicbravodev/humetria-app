@@ -107,6 +107,24 @@ export function VerifyingStep({ markName, withCode, location, signed, zones }: V
   );
 }
 
+/** No position came in time: the person searches again or marks without one, knowing it goes flagged. */
+export function UnlocatedStep({ onRetry, onWithout }: { onRetry: () => void; onWithout: () => void }) {
+  const theme = useTheme();
+  return (
+    <Sheet live>
+      <Shake style={styles.words}>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>No encontramos su ubicación</Text>
+        <Text style={[styles.body, { color: theme.ink }]}>
+          Su teléfono no la dio a tiempo. Salga a un lugar abierto o espere unos segundos e intente de nuevo. Si marca sin
+          ubicación, la marca se guarda señalada sin ubicación.
+        </Text>
+      </Shake>
+      <Button title="Intentar de nuevo" onPress={onRetry} />
+      <Button title="Marcar sin ubicación" kind="plain" onPress={onWithout} />
+    </Sheet>
+  );
+}
+
 /** The server said no: why, in its words (with the distance the phone read), another try where it can help, and back. */
 export function RefusedStep({ message, onRetry, onBack }: { message: string; onRetry?: () => void; onBack: () => void }) {
   const theme = useTheme();
