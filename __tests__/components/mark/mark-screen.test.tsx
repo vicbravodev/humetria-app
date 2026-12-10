@@ -70,6 +70,7 @@ jest.mock("expo-status-bar", () => {
 jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../../lib/live-day", () => ({ askLiveDay: jest.fn(() => Promise.resolve()) }));
 
+const ZONE = { latitude: 20.58984, longitude: -100.39, radius: 80 };
 const POSITION = { latitude: 20.59, longitude: -100.39, accuracy: 12 };
 const start = { type: "start", time: "09:02", at: "2026-12-07T15:02:00Z" };
 const PUNCH: PunchScreen = {
@@ -336,6 +337,38 @@ describe("Marcar", () => {
       expect(await screen.findByText("Entrada registrada")).toBeTruthy();
       expect(chosen).toEqual([null]);
       expect(locate).toHaveBeenCalledTimes(1);
+    });
+
+    // The server takes no mark without a position at a center with zones and no code (MarkPolicyCheck): it is not offered.
+    it("at a center with zones and no code, offers only another search or going back", async () => {
+      markAsking();
+      jest.mocked(locate).mockResolvedValue({ kind: "lost" });
+      serve({ ...PUNCH, qrTypes: [], zones: [ZONE] }, home([], ["start"]));
+      await renderMark("start");
+
+      expect(await screen.findByText(/Su centro pide la ubicación para marcar/)).toBeTruthy();
+      expect(screen.queryByText("Marcar sin ubicación")).toBeNull();
+      await fireEvent.press(screen.getByText("Volver"));
+
+      await waitFor(() => {
+        expect(router.back).toHaveBeenCalled();
+      });
+      expect(screen.queryByText("Entrada registrada")).toBeNull();
+    });
+
+    // With the code read, the server takes it only if the center allows marks out of the zone: the phone cannot know.
+    it("with the code read at a center with zones, offers it saying the center may not take it", async () => {
+      const chosen = markAsking();
+      jest.mocked(locate).mockResolvedValue({ kind: "lost" });
+      serve({ ...PUNCH, zones: [ZONE] }, home([], ["start"]));
+      await renderMark("start");
+      await fireEvent.press(await screen.findByText("Cámara"));
+
+      expect(await screen.findByText(/Si su centro lo permite, la marca se guarda señalada sin ubicación/)).toBeTruthy();
+      await fireEvent.press(screen.getByText("Marcar sin ubicación"));
+
+      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+      expect(chosen).toEqual([null]);
     });
 
     it("asks nothing when the person did not allow the location: the server says what to do", async () => {

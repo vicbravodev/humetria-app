@@ -93,7 +93,7 @@ function Flow({ session, company, lunchMinutes, type, punch, confirmation }: Flo
     <View style={styles.over}>
       <View style={[StyleSheet.absoluteFill, styles.scrim]} />
       {phase.kind === "verifying" ? <VerifyingStep markName={MARK_WORDS[type]} withCode={phase.withCode} location={phase.location} signed={phase.signed} zones={punch.zones} /> : null}
-      {phase.kind === "unlocated" ? <UnlocatedStep onRetry={flow.locateAgain} onWithout={flow.markUnlocated} /> : null}
+      {phase.kind === "unlocated" ? <UnlocatedStep without={phase.without} onRetry={flow.locateAgain} onWithout={flow.markUnlocated} onBack={flow.leaveUnlocated} /> : null}
       {phase.kind === "refused" ? <RefusedStep message={phase.message} {...(phase.retry ? { onRetry: flow.proceed } : {})} onBack={() => {
         router.back();
       }} /> : null}

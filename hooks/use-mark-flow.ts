@@ -16,12 +16,21 @@ import { type MarkResult, type Position, type PunchScreen, qrCodeFrom } from "..
 import type { NextMark, WorkerSession } from "../types/worker";
 import { flagReason, useMarkFlags } from "./use-mark-flags";
 
+export type Unlocated = "taken" | "maybe" | "refused";
+
+/** What the server does with no position (MarkPolicyCheck): with zones it needs the code and a policy that allows out of zone. */
+function withoutPosition(zones: PunchScreen["zones"], withCode: boolean): Unlocated {
+  if (zones.length === 0) return "taken";
+  return withCode ? "maybe" : "refused";
+}
+
 export type MarkPhase =
   | { kind: "confirm"; confirmation: Confirmation }
   | { kind: "scan"; problem: string | null }
   /** `location`: the search going on, no reading at all, the reading found; null for a remote person (no search). */
   | { kind: "verifying"; withCode: boolean; location: "searching" | "none" | Position | null; signed: boolean }
-  | { kind: "unlocated" }
+  /** `without`: whether the server takes the mark with no position (no zones), may take it (zones and the code), or never does. */
+  | { kind: "unlocated"; without: Unlocated }
   | { kind: "done"; result: Extract<MarkResult, { ok: true }>; position: Position | null }
   | { kind: "refused"; message: string; retry: boolean };
 
@@ -56,16 +65,19 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
   const flash = useFlash((state) => state.show);
   const needsCode = punch.mode === "onsite" && punch.qrTypes.includes(type);
   const [phase, setPhase] = useState<MarkPhase | null>(null);
-  const answer = useRef<(again: boolean) => void>(() => undefined);
+  const answer = useRef<(choice: "again" | "without" | "back") => void>(() => undefined);
 
   /** No position came: the person searches again, as many times as they want, or marks without one. */
   async function whenUnlocated(withCode: boolean, found: Locating): Promise<Position | null> {
     if (found.kind !== "lost") return null;
     warningFeel();
-    const again = await new Promise<boolean>((resolve) => {
+    const choice = await new Promise<"again" | "without" | "back">((resolve) => {
       answer.current = resolve;
-      setPhase({ kind: "unlocated" });
+      setPhase({ kind: "unlocated", without: withoutPosition(punch.zones, withCode) });
     });
+    // Going back leaves as a cancelled verification does: nothing was marked.
+    if (choice === "back") throw new ApiError("cancelled", 0);
+    const again = choice === "again";
     // The key already signed: only the place is left.
     setPhase({ kind: "verifying", withCode, location: again ? "searching" : "none", signed: true });
     if (!again) return null;
@@ -180,8 +192,10 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
   return { phase, begin, proceed, scanned, retryScan: () => {
     setPhase({ kind: "scan", problem: null });
   }, locateAgain: () => {
-    answer.current(true);
+    answer.current("again");
   }, markUnlocated: () => {
-    answer.current(false);
+    answer.current("without");
+  }, leaveUnlocated: () => {
+    answer.current("back");
   }, finish };
 }
