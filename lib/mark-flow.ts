@@ -15,26 +15,21 @@ export interface MarkAttempt {
   position: Position | null | Promise<Position | null>;
   /** The key signed (the face or the finger passed): the sheet ticks «Que es usted» and starts sending. */
   onSigned?: () => void;
-  /** When no position came: the person is asked, and the mark goes with what that answers (a new search, or none). */
-  onUnlocated?: () => Promise<Position | null>;
 }
 
-/** The server takes a challenge for a minute: past this, the person's answer is followed by a fresh one. */
-const STILL_FRESH = 40_000;
-
-/** One mark: the person confirms, the phone signs a fresh challenge (`mark:`) and the server takes it or says why not. */
-export async function takeMark({ slug, token, type, qr, position, onSigned, onUnlocated }: MarkAttempt): Promise<MarkResult> {
+/**
+ * One mark: the person confirms, the phone signs a fresh challenge (`mark:`) and the server takes it or says why not. With no
+ * position the mark goes as it is: whether that is taken is the company's policy, set in the admin, and only the server applies
+ * it; the phone offers no way around it (Victor, 2026-12-10).
+ */
+export async function takeMark({ slug, token, type, qr, position, onSigned }: MarkAttempt): Promise<MarkResult> {
   const sign = () =>
     signFresh("Confirme que es usted para marcar", () => markChallenge(slug, token), "mark:").then((signed) => {
       onSigned?.();
       return signed;
     });
   const [signed, at] = await Promise.all([sign(), position]);
-  if (at !== null || onUnlocated === undefined) return sendMark(slug, token, { type, ...signed, qr, position: at });
-  const askedAt = Date.now();
-  const chosen = await onUnlocated();
-  const { challenge, signature } = Date.now() - askedAt > STILL_FRESH ? await sign() : signed;
-  return sendMark(slug, token, { type, challenge, signature, qr, position: chosen });
+  return sendMark(slug, token, { type, ...signed, qr, position: at });
 }
 
 /** Signs the version of the agreement the person read, with their stroke or without («No puedo trazar»): the phone signs the acta's hash (`sign:`). */

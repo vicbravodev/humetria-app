@@ -90,42 +90,12 @@ describe("takeMark", () => {
     expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", expect.objectContaining({ position }));
   });
 
-  // Victor, 2026-12-09: the first mark of the day went without a position because the phone gave none in time.
-  it("without a position, asks the person before sending, and sends the one found on a new search", async () => {
-    const found = { latitude: 19.4, longitude: -99.1, accuracy: 9 };
-    const onUnlocated = jest.fn(() => Promise.resolve(found));
+  // Victor, 2026-12-10: the phone offers no way around the policy; with no position the server decides what it takes.
+  it("sends the mark with no position when none came, signing once and asking nothing", async () => {
+    await expect(takeMark({ slug: "acme", token: "s-1", type: "start", qr: "q", position: Promise.resolve(null) })).resolves.toEqual(TAKEN);
 
-    await expect(takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: null, onUnlocated })).resolves.toEqual(TAKEN);
-
-    expect(onUnlocated).toHaveBeenCalledTimes(1);
     expect(mockedAuthenticate).toHaveBeenCalledTimes(1);
-    expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", { type: "start", challenge: "chal", signature: "sig", qr: null, position: found });
-  });
-
-  it("sends without a position when the person chooses so, and asks nothing when there is one", async () => {
-    const onUnlocated = jest.fn(() => Promise.resolve(null));
-    await takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: null, onUnlocated });
-    expect(mockedSend).toHaveBeenLastCalledWith("acme", "s-1", expect.objectContaining({ position: null }));
-
-    onUnlocated.mockClear();
-    const position = { latitude: 19.4, longitude: -99.1, accuracy: 12 };
-    await takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position, onUnlocated });
-    expect(onUnlocated).not.toHaveBeenCalled();
-  });
-
-  it("signs a fresh challenge again when the person took long to answer: the first one is good for a minute", async () => {
-    const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
-    mockedChallenge.mockResolvedValueOnce("chal").mockResolvedValueOnce("chal-2");
-    const onUnlocated = jest.fn(() => {
-      now.mockReturnValue(1_000_000 + 41_000);
-      return Promise.resolve(null);
-    });
-
-    await takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: null, onUnlocated });
-
-    expect(mockedAuthenticate).toHaveBeenCalledTimes(2);
-    expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", expect.objectContaining({ challenge: "chal-2", position: null }));
-    now.mockRestore();
+    expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", { type: "start", challenge: "chal", signature: "sig", qr: "q", position: null });
   });
 
   it("marks nothing when the person does not confirm", async () => {

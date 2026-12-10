@@ -14,7 +14,6 @@ import { enterPop } from "../../lib/motion";
 import type { Position, Zone } from "../../lib/punch";
 import { useTheme } from "../../lib/tokens";
 import { useBiometricName } from "../../hooks/use-biometric-name";
-import type { Unlocated } from "../../hooks/use-mark-flow";
 
 /** Every step of Marcar is a sheet at the bottom, as the canvas draws it. */
 function Sheet({ children, live = false }: { children: ReactNode; live?: boolean }) {
@@ -70,7 +69,7 @@ function Step({ icon, title, detail, state, last = false }: { icon: IconName; ti
 /** What the position step says: the truth of the reading, never «Lista» without one. */
 function locationStep(location: Exclude<VerifyingProps["location"], null>, zones: readonly Zone[]): { detail: string; state: StepState } {
   if (location === "searching") return { detail: "Buscando…", state: "run" };
-  if (location === "none") return { detail: "Sin lectura: su marca irá sin ubicación", state: "warn" };
+  if (location === "none") return { detail: "Sin lectura a tiempo", state: "warn" };
   const near = nearestZone(location, zones);
   if (near === null) return { detail: `Lista: precisión de ±${distanceLabel(Math.round(location.accuracy))}`, state: "ok" };
   return near.inside
@@ -104,30 +103,6 @@ export function VerifyingStep({ markName, withCode, location, signed, zones }: V
         <Step icon={ICONS.send} title="Envío" detail={signed ? "Enviando…" : "Al terminar lo anterior"} state={signed ? "run" : "todo"} last />
       </View>
       <Text style={[styles.hint, { color: theme.ink2 }]}>Cada paso se palomea con una vibración suave.</Text>
-    </Sheet>
-  );
-}
-
-/** What the sheet says of marking with no position, as the server will take it. */
-const WITHOUT_WORDS: Record<Unlocated, string> = {
-  taken: "Si marca sin ubicación, la marca se guarda señalada sin ubicación.",
-  maybe: "Si su centro lo permite, la marca se guarda señalada sin ubicación; si no, se lo diremos.",
-  refused: "Su centro pide la ubicación para marcar.",
-};
-
-/** No position came in time: the person searches again or, where the server may take it, marks without one. */
-export function UnlocatedStep({ without, onRetry, onWithout, onBack }: { without: Unlocated; onRetry: () => void; onWithout: () => void; onBack: () => void }) {
-  const theme = useTheme();
-  return (
-    <Sheet live>
-      <Shake style={styles.words}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>No encontramos su ubicación</Text>
-        <Text style={[styles.body, { color: theme.ink }]}>
-          {`Su teléfono no la dio a tiempo. Salga a un lugar abierto o espere unos segundos e intente de nuevo. ${WITHOUT_WORDS[without]}`}
-        </Text>
-      </Shake>
-      <Button title="Intentar de nuevo" onPress={onRetry} />
-      {without === "refused" ? <Button title="Volver" kind="plain" onPress={onBack} /> : <Button title="Marcar sin ubicación" kind="plain" onPress={onWithout} />}
     </Sheet>
   );
 }
