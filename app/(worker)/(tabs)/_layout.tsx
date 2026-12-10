@@ -5,6 +5,7 @@ import { useBrand } from "../../../hooks/use-brand";
 import { useHome } from "../../../hooks/use-home";
 import { useOfflineSync } from "../../../hooks/use-offline";
 import { useNotificationLinks } from "../../../hooks/use-notification-links";
+import { usePushRegistration } from "../../../hooks/use-push-registration";
 import { useSession } from "../../../hooks/use-session";
 import { pendingTotal } from "../../../lib/pending";
 import { useTheme } from "../../../lib/tokens";
@@ -16,6 +17,7 @@ export default function TabsLayout() {
   const { data } = useHome(session);
   useOfflineSync(session);
   useNotificationLinks();
+  usePushRegistration(session, data !== undefined);
   const content = { backgroundColor: theme.background };
   const pending = data === undefined ? 0 : pendingTotal(data.sections);
   const company = data?.company;
