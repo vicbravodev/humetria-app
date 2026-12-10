@@ -16,7 +16,7 @@ import {
   strokeBorder,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
-import { createLiveActivity, type LiveActivityLayout } from "expo-widgets";
+import { createLiveActivity, type LiveActivityEnvironment, type LiveActivityLayout } from "expo-widgets";
 
 import type { DayGlance } from "../lib/glance";
 import { H_ARC } from "../lib/h-arc";
@@ -29,7 +29,7 @@ export type DayActivityProps = DayGlance & typeof H_ARC;
  * running on its own, the arc of Hoy and what comes next (the canvas' «Actividad en vivo y widget», approved 2026-12-08).
  * A tap opens Hoy: it never marks.
  */
-function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
+function DayActivityLayout(props: DayActivityProps, context: LiveActivityEnvironment): LiveActivityLayout {
   "widget";
   // Solid colors only: dots that overlap with transparency add up and the stroke looks beaded, as if cut.
   function arc(size: number, color: string, track: string) {
@@ -61,7 +61,10 @@ function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
   }
   const ISLAND_TRACK = "#3A3F47";
   const GRAY = "#9AA1AB";
-  const next = props.next === "" ? props.detail : `Siguiente: ${props.next.toLowerCase()}`;
+  const closed = props.state === "finished";
+  // Past its stale date nothing updated it (the exit marked elsewhere, the app closed): it says so instead of a next step.
+  const stale = context.isStale === true && !closed;
+  const next = stale ? "Puede no estar al día" : props.next === "" ? props.detail : `Siguiente: ${props.next.toLowerCase()}`;
   function stepDot(kind: string) {
     if (kind === "done") return <Circle modifiers={[frame({ width: 10, height: 10 }), foregroundStyle(props.soft)]} />;
     if (kind === "next") return <Circle modifiers={[frame({ width: 12, height: 12 }), foregroundStyle("#000000"), strokeBorder({ content: props.soft, style: { lineWidth: 2.5 } })]} />;
@@ -106,8 +109,8 @@ function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
               <Text modifiers={[font({ size: 12, weight: "heavy" }), foregroundStyle(props.band), frame({ width: 26, height: 26 }), background("#FFFFFF", shapes.roundedRectangle({ cornerRadius: 8 }))]}>{props.initials}</Text>
               <Text modifiers={[font({ size: 14, weight: "medium" }), opacity(0.85), lineLimit(1)]}>{props.company}</Text>
             </HStack>
-            {elapsed(34, props.onBand, "leading", "relative")}
-            <Text modifiers={[font({ size: 15, weight: "medium" }), lineLimit(1)]}>{`${props.status} ${props.since}`}</Text>
+            {closed ? <Text modifiers={[font({ size: 34, weight: "semibold" }), monospacedDigit(), lineLimit(1)]}>{`${props.worked} trabajadas`}</Text> : elapsed(34, props.onBand, "leading", "relative")}
+            <Text modifiers={[font({ size: 15, weight: "medium" }), lineLimit(1)]}>{closed ? props.status : `${props.status} ${props.since}`}</Text>
           </VStack>
           <Spacer />
           {arc(64, props.onBand, props.bandTrack)}
@@ -137,26 +140,34 @@ function DayActivityLayout(props: DayActivityProps): LiveActivityLayout {
   };
 }
 
+/** Gone at once, or at a time within the 4 hours iOS keeps an ended Live Activity. */
+export type DayActivityDismissal = "immediate" | { after: Date };
+
 export interface DayActivityHandle {
-  update: (props: DayGlance) => Promise<void>;
-  end: (dismissalPolicy: "default" | "immediate") => Promise<void>;
+  /** `stale`: when it stops being true unless the app updates it again; the layout says so then. */
+  update: (props: DayGlance, stale: Date) => Promise<void>;
+  /** `final`: what it says once ended, until it leaves the locked screen. */
+  end: (dismissal: DayActivityDismissal, final?: DayGlance) => Promise<void>;
 }
 
 interface NativeActivity {
-  update: (props: DayActivityProps) => Promise<void>;
-  end: (dismissalPolicy: "default" | "immediate") => Promise<void>;
+  update: (props: DayActivityProps, staleDate?: Date) => Promise<void>;
+  end: (dismissalPolicy?: DayActivityDismissal, props?: DayActivityProps) => Promise<void>;
 }
 
 /** The day plus the arc's dots, which the layout cannot import. */
 function handle(activity: NativeActivity): DayActivityHandle {
-  return { update: (props) => activity.update({ ...props, ...H_ARC }), end: (policy) => activity.end(policy) };
+  return {
+    update: (props, stale) => activity.update({ ...props, ...H_ARC }, stale),
+    end: (dismissal, final) => (final === undefined ? activity.end(dismissal) : activity.end(dismissal, { ...final, ...H_ARC })),
+  };
 }
 
 const factory = createLiveActivity<DayActivityProps>("DayActivity", DayActivityLayout);
 
 /** The Live Activity of the day: one at a time, found again after the app restarts. */
 const DayActivity = {
-  start: (props: DayGlance, url: string): DayActivityHandle => handle(factory.start({ ...props, ...H_ARC }, url)),
+  start: (props: DayGlance, url: string, stale: Date): DayActivityHandle => handle(factory.start({ ...props, ...H_ARC }, url, stale)),
   getInstances: (): DayActivityHandle[] => factory.getInstances().map(handle),
 };
 
