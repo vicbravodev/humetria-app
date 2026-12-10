@@ -88,5 +88,10 @@
     ],
     "globalSetup": "./jest.global-setup.ts"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "eas-cli": {
+      "@expo/config-plugins": "58.0.14"
+    }
+  }
 }
