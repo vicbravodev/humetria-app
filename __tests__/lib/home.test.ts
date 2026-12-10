@@ -1,5 +1,5 @@
 import { ApiError, apiFetch } from "../../lib/api";
-import { fetchHome } from "../../lib/home";
+import { fetchHome, lookOf } from "../../lib/home";
 
 jest.mock("../../lib/api", () => ({ ...jest.requireActual<typeof import("../../lib/api")>("../../lib/api"), apiFetch: jest.fn() }));
 
@@ -9,12 +9,12 @@ const COLORS = {
 };
 const LOGO = { url: "https://humetria.test/logo.png", width: 120, height: 32 };
 
-function home(company: Record<string, unknown>, marks: unknown[] = []) {
+function home(company: Record<string, unknown>, marks: unknown[] = [], schedule: unknown = null) {
   return {
     now: "2026-12-07T15:00:00Z",
     company,
     person: { firstName: "Ximena", fullName: "Ximena Chávez Rosales" },
-    day: { center: "Oficinas Querétaro", timezone: "America/Mexico_City", schedule: null, marks, next: ["break_start", "end"] },
+    day: { center: "Oficinas Querétaro", timezone: "America/Mexico_City", schedule, marks, next: ["break_start", "end"] },
     sections: [],
   };
 }
@@ -54,5 +54,28 @@ describe("fetchHome", () => {
     const marks = (await fetchHome("alba", "s-1")).day?.marks;
 
     expect(marks?.map((mark) => mark.evidence)).toEqual([{ qr: true, zone: true, key: true }, null]);
+  });
+
+  it("reads how long the lunch lasts and how much of it counts, where RH set it, and nothing where the server does not say it", async () => {
+    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 30, lunchRule: "continuous" }));
+    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480 }));
+    jest.mocked(apiFetch).mockResolvedValueOnce(home({ name: "Alba", initials: "A" }, [], { start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 90, lunchRule: "lunch_somewhere" }));
+
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 30, lunchRule: "continuous" });
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: null, lunchCountedMinutes: null, lunchRule: null });
+    // Never more than the lunch itself; a rule the app does not know counts nothing.
+    expect((await fetchHome("alba", "s-1")).day?.schedule).toEqual({ start: "09:00", minutes: 480, lunchMinutes: 60, lunchCountedMinutes: 60, lunchRule: null });
+  });
+});
+
+describe("lookOf: the company's look from an invitation, before there is a session", () => {
+  it("reads the initials, logos and colors the invitation brings", () => {
+    expect(lookOf({ slug: "alba", name: "Alba del Bajío", initials: "AB", logo: LOGO, logoDark: null, colors: COLORS })).toEqual({
+      name: "Alba del Bajío", initials: "AB", logo: LOGO, logoDark: null, colors: COLORS,
+    });
+  });
+
+  it("looks like Humetría when the invitation brings nothing", () => {
+    expect(lookOf({ slug: "acme", name: "Constructora Acme" })).toEqual({ name: "Constructora Acme", initials: "", logo: null, logoDark: null, colors: null });
   });
 });

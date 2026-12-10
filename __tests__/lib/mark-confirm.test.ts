@@ -14,9 +14,8 @@ describe("beforeMarking: asks only when it is easy to get wrong", () => {
   it("asks before ending the day with more than an hour to go", () => {
     expect(beforeMarking(day([start]), "end", new Date("2026-12-07T18:12:00Z"))).toEqual({
       title: "¿Terminar su jornada?",
-      body: "Si vuelve a entrar hoy, Recursos Humanos lo revisará.",
-      confirm: "Sí, marcar salida",
-      hours: { worked: "3 h 10 min", share: 190 / 480, rest: "de su jornada de 8 h · le faltan", remaining: "4 h 50 min" },
+      body: "Lleva 3 h 10 min de 8 h. Después de marcar su salida ya no puede marcar otra pausa hoy.",
+      confirm: "Marcar salida",
     });
   });
 
@@ -31,8 +30,8 @@ describe("beforeMarking: asks only when it is easy to get wrong", () => {
   it("asks before ending the day from the lunch, the most common mix-up", () => {
     expect(beforeMarking(day([start, lunch]), "end", new Date("2026-12-07T20:58:00Z"))).toEqual({
       title: "¿Terminar su jornada?",
-      body: "Está en su comida y lleva 4 h 58 min de 8 h. Si va a regresar, toque «No, volver».",
-      confirm: "Sí, terminar mi jornada",
+      body: "Está en su comida y lleva 4 h 58 min de 8 h. Si va a regresar, toque «Cancelar».",
+      confirm: "Terminar mi jornada",
     });
   });
 
@@ -50,5 +49,19 @@ describe("beforeMarking: asks only when it is easy to get wrong", () => {
 
   it("does not ask for the first entry of the day", () => {
     expect(beforeMarking(day([]), "start", new Date("2026-12-07T14:50:00Z"))).toBeNull();
+  });
+});
+
+describe("beforeMarking with the hours hidden (round 5: the dialog said what the band hides)", () => {
+  it("asks about the early exit without saying how long was worked", () => {
+    expect(beforeMarking(day([start]), "end", new Date("2026-12-07T18:12:00Z"), false)).toEqual({
+      title: "¿Terminar su jornada?",
+      body: "Aún falta para su hora de salida. Después de marcar su salida ya no puede marcar otra pausa hoy.",
+      confirm: "Marcar salida",
+    });
+  });
+
+  it("asks about ending from the lunch without the hours", () => {
+    expect(beforeMarking(day([start, lunch]), "end", new Date("2026-12-07T20:58:00Z"), false)?.body).toBe("Está en su comida. Si va a regresar, toque «Cancelar».");
   });
 });

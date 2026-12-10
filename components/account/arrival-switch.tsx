@@ -5,7 +5,7 @@ import { type ArrivalTurn, arrivalOn, turnArrival } from "../../lib/arrival";
 import { Toggle } from "../../lib/components/Toggle";
 import { errorMessage } from "../../lib/error-messages";
 import { fetchPunch } from "../../lib/punch";
-import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
+import { MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 
 const NOTES: Record<ArrivalTurn, string | null> = {
@@ -78,6 +78,6 @@ export function ArrivalSwitch({ session }: { session: WorkerSession }) {
 const styles = StyleSheet.create({
   row: { minHeight: MIN_TOUCH_TARGET + 12, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   text: { flex: 1, gap: 4 },
-  title: { fontSize: 17, fontFamily: fonts.regular },
-  note: { fontSize: 14, fontFamily: fonts.regular, lineHeight: 20 },
+  title: { fontSize: 17, fontWeight: "400" },
+  note: { fontSize: 14, fontWeight: "400", lineHeight: 20 },
 });

@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { useHome } from "../../hooks/use-home";
@@ -11,15 +11,18 @@ import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../../lib/api";
 import { LoadState } from "../../lib/components/LoadState";
 import { beforeMarking, type Confirmation } from "../../lib/mark-confirm";
+import { useHoursVisible } from "../home/day-band";
 import type { PunchScreen } from "../../lib/punch";
-import type { NextMark, WorkerSession } from "../../types/worker";
+import type { HomeData, NextMark, WorkerSession } from "../../types/worker";
 import { DoneStep } from "./done-step";
 import { ConfirmStep, RefusedStep, UnlocatedStep, VerifyingStep } from "./mark-steps";
 import { ScanStep } from "./scan-step";
 
 const TYPES: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
 
-const NAMES: Record<NextMark, string> = { start: "Entrada", break_start: "Salida a comer", break_end: "Regreso de comer", end: "Salida" };
+
+/** «Marcando su …». */
+const MARK_WORDS: Record<NextMark, string> = { start: "entrada", break_start: "salida a comer", break_end: "regreso", end: "salida" };
 
 function markType(value: unknown): NextMark | null {
   return TYPES.find((type) => type === value) ?? null;
@@ -27,12 +30,14 @@ function markType(value: unknown): NextMark | null {
 
 interface FlowProps {
   session: WorkerSession;
+  company: string;
+  lunchMinutes: number | null;
   type: NextMark;
   punch: PunchScreen;
   confirmation: Confirmation | null;
 }
 
-function Flow({ session, type, punch, confirmation }: FlowProps) {
+function Flow({ session, company, lunchMinutes, type, punch, confirmation }: FlowProps) {
   const flow = useMarkFlow(session, type, punch, confirmation);
   const started = useRef(false);
 
@@ -47,7 +52,7 @@ function Flow({ session, type, punch, confirmation }: FlowProps) {
   if (phase.kind === "scan") {
     return (
       <ScanStep
-        markName={NAMES[type]}
+        markName={MARK_WORDS[type]}
         center={punch.center}
         problem={phase.problem}
         onScanned={flow.scanned}
@@ -65,6 +70,8 @@ function Flow({ session, type, punch, confirmation }: FlowProps) {
         result={phase.result}
         qrRead={punch.qrTypes.includes(type) && punch.mode !== "remote"}
         center={punch.center}
+        company={company}
+        lunchMinutes={lunchMinutes}
         position={phase.position}
         zones={punch.zones}
         onDone={() => { flow.finish(null); }}
@@ -72,18 +79,22 @@ function Flow({ session, type, punch, confirmation }: FlowProps) {
     );
   }
 
-  // Over Inicio, dimmed: the question, the verification and a refusal are sheets at the bottom, as the canvas draws them.
+  // The question is the system's dialog over Hoy.
+  if (phase.kind === "confirm") {
+    return (
+      <ConfirmStep confirmation={phase.confirmation} onConfirm={flow.proceed} onCancel={() => {
+        router.back();
+      }} />
+    );
+  }
+
+  // Over Hoy, dimmed: the verification and a refusal are sheets at the bottom, as the canvas draws them.
   return (
     <View style={styles.over}>
       <View style={[StyleSheet.absoluteFill, styles.scrim]} />
-      {phase.kind === "confirm" ? (
-        <ConfirmStep confirmation={phase.confirmation} onConfirm={flow.proceed} onCancel={() => {
-          router.back();
-        }} />
-      ) : null}
-      {phase.kind === "verifying" ? <VerifyingStep withCode={phase.withCode} located={phase.located} /> : null}
-      {phase.kind === "unlocated" ? <UnlocatedStep onRetry={flow.locateAgain} onWithout={flow.markUnlocated} /> : null}
-      {phase.kind === "refused" ? <RefusedStep message={phase.message} onBack={() => {
+      {phase.kind === "verifying" ? <VerifyingStep markName={MARK_WORDS[type]} withCode={phase.withCode} location={phase.location} signed={phase.signed} zones={punch.zones} /> : null}
+      {phase.kind === "unlocated" ? <UnlocatedStep without={phase.without} onRetry={flow.locateAgain} onWithout={flow.markUnlocated} onBack={flow.leaveUnlocated} /> : null}
+      {phase.kind === "refused" ? <RefusedStep message={phase.message} {...(phase.retry ? { onRetry: flow.proceed } : {})} onBack={() => {
         router.back();
       }} /> : null}
     </View>
@@ -100,8 +111,12 @@ export default function MarkScreen() {
 
   const unreachable = [punch.error, home.error].some((error) => error instanceof ApiError && error.code === "network_error");
   const flash = useFlash((state) => state.show);
+  // The flow works on the day as it was when Marcar opened. Once marked, signing may renew the session (a new token, so both
+  // are read again) and the step is no longer next: read live, the stamp gave way to a loader and then «Ese paso ya no toca».
+  const [opening, setOpening] = useState<{ punch: PunchScreen; home: HomeData } | null>(null);
+  if (opening === null && punch.data !== undefined && home.data !== undefined) setOpening({ punch: punch.data, home: home.data });
   // An old link (a glance not yet refreshed, a notification) can ask for a step the day already took: it is never attempted.
-  const notNext = type !== null && punch.data !== undefined && !punch.data.next.includes(type);
+  const notNext = type !== null && opening !== null && !opening.punch.next.includes(type);
 
   useEffect(() => {
     if (type === null) router.back();
@@ -113,19 +128,30 @@ export default function MarkScreen() {
     }
   }, [type, unreachable, notNext, flash]);
 
+  // The question before an early exit says the hours only when Hoy shows them.
+  const hoursVisible = useHoursVisible();
   const zones = punch.data?.zones;
   useEffect(() => {
     if (session !== null && zones !== undefined) void refreshArrival(session.slug, zones);
   }, [session, zones]);
 
   if (type === null || session === null || notNext) return null;
-  if (punch.data === undefined || home.data === undefined) {
+  if (opening === null) {
     return <LoadState error={punch.error ?? home.error} onRetry={() => void Promise.all([punch.refetch(), home.refetch()])} />;
   }
 
-  const day = home.data.day;
-  const confirmation = day === null ? null : beforeMarking(day, type, new Date(home.data.now));
-  return <Flow session={session} type={type} punch={punch.data} confirmation={confirmation} />;
+  const day = opening.home.day;
+  const confirmation = day === null ? null : beforeMarking(day, type, new Date(opening.home.now), hoursVisible);
+  return (
+    <Flow
+      session={session}
+      company={opening.home.company.name}
+      lunchMinutes={day?.schedule?.lunchMinutes ?? null}
+      type={type}
+      punch={opening.punch}
+      confirmation={confirmation}
+    />
+  );
 }
 
 const styles = StyleSheet.create({

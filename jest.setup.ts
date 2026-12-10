@@ -49,10 +49,15 @@ jest.mock("react-native-reanimated", () => {
     FadeInUp: layout(),
     FadeInLeft: layout(),
     FadeInRight: layout(),
+    SlideInDown: layout(),
     SlideInLeft: layout(),
     SlideInRight: layout(),
     ZoomIn: layout(),
+    Keyframe: function Keyframe() {
+      return layout();
+    },
     LinearTransition: layout(),
+    LayoutAnimationConfig: ({ children }: { children: unknown }) => children,
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
   };
 });

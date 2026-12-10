@@ -11,6 +11,10 @@ describe("mark messages", () => {
     expect(refusalMessage("qr_other_center", "Oficinas")).toBe(
       "Ese código es del centro Oficinas. Escanee el de la pantalla de su centro. Si no puede, pida a Recursos Humanos una corrección de su marca.",
     );
+    // The permission may well be given and the reading simply not come (indoors): it says both.
+    expect(refusalMessage("no_location")).toBe(
+      "Para marcar se necesita su ubicación en este momento. Revise que la ubicación esté encendida y permitida para Humetría, y vuelva a intentarlo en un lugar abierto. Si no puede, pida a Recursos Humanos una corrección de su marca.",
+    );
     expect(refusalMessage("something_new")).toBe("No se pudo marcar. Intente de nuevo.");
   });
 
@@ -56,5 +60,9 @@ describe("the mark just taken, as the web says it", () => {
     [[], null],
   ] satisfies [NextMark[], string | null][])("after it, next %j reads «%s»", (next, line) => {
     expect(nextLine(next)).toBe(line);
+  });
+
+  it("after coming back from lunch offers only the exit, not a second lunch", () => {
+    expect(nextLine(["break_start", "end"], "break_end")).toBe("Siguiente: marcar su salida");
   });
 });

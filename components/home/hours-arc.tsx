@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect } from "react";
+import { StyleSheet } from "react-native";
 import Animated, { ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
@@ -28,16 +28,40 @@ function bezierLength(): number {
   return length;
 }
 
-const ARCH_LENGTH = 22 + bezierLength() + 22;
-const WIDTH = 7;
+export const ARCH_LENGTH = 22 + bezierLength() + 22;
+export const ARC_WIDTH = 7;
+const WIDTH = ARC_WIDTH;
+
+/**
+ * How long the worked stroke is drawn for a share of the day: its round tip adds half the width past the end, so the stroke
+ * stops that much short and the eye reads half as half (round 5 measured ~3.5 points over). A whole day is the whole arch,
+ * its tip on the track's; before any hour, nothing; the first minutes, a dot.
+ */
+export function drawnLength(share: number): number {
+  if (share >= 1) return ARCH_LENGTH;
+  if (share <= 0) return 0;
+  const end = share * ARCH_LENGTH;
+  // In the last width of the arch the discount fades out, so the stroke closes on the track's tip smoothly (round 6).
+  const left = ARCH_LENGTH - end;
+  const tip = left >= WIDTH ? WIDTH / 2 : (WIDTH / 2) * (left / WIDTH);
+  // The first minutes still show: a dot, the tip alone.
+  return Math.max(0.01, end - tip);
+}
+
+/** The lunch's stretch after the hours, `from` to `to` (shares): its round tip counted in, as the worked stroke's. */
+export function pauseLength(from: number, to: number): number {
+  return Math.max(0.01, (to - from) * ARCH_LENGTH - WIDTH / 2);
+}
 
 interface HoursArcProps {
   fill: ArcFill;
   label: string;
-  /** The color of the text and of the hours, on the band. */
+  /** The color of the hours on the band. */
   color: string;
-  /** The hours inside the arch, or the step to see them. */
-  children: ReactNode;
+  /** The part still to fill. */
+  track: string;
+  /** Its width; the height follows the symbol's proportion. */
+  size?: number;
 }
 
 /** The hours run along the arch from where they were to where they are: from the foot when Hoy opens, a stretch after a mark. */
@@ -62,35 +86,31 @@ function WorkedPath({ worked, color }: { worked: number; color: string }) {
 }
 
 /** The hours fill the h of the symbol toward the agreed day; at lunch, the time away shows after them, paler. */
-export function HoursArc({ fill, label, color, children }: HoursArcProps) {
-  const worked = fill.worked * ARCH_LENGTH;
-  const track = `${color}3D`;
+export function HoursArc({ fill, label, color, track, size = 132 }: HoursArcProps) {
+  const worked = drawnLength(fill.worked);
   const pause = fill.pause;
 
   return (
-    <View style={styles.box}>
-      <Svg accessibilityRole="image" accessibilityLabel={label} width={212} height={201} viewBox="0 2 64 61">
-        <Path d={STEM} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
-        <Path d={ARCH} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
-        {pause !== null && pause.to > pause.from ? (
-          <Path
-            testID="arc-pause"
-            d={ARCH}
-            fill="none"
-            stroke={`${color}8C`}
-            strokeWidth={WIDTH}
-            strokeLinecap="round"
-            strokeDasharray={[0, pause.from * ARCH_LENGTH, (pause.to - pause.from) * ARCH_LENGTH, ARCH_LENGTH * 2]}
-          />
-        ) : null}
-        {worked > 0 ? <WorkedPath worked={worked} color={color} /> : null}
-      </Svg>
-      <View style={styles.inside}>{children}</View>
-    </View>
+    <Svg accessibilityRole="image" accessibilityLabel={label} width={size} height={Math.round((size * 61) / 64)} viewBox="0 2 64 61" style={styles.svg}>
+      <Path d={STEM} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
+      <Path d={ARCH} fill="none" stroke={track} strokeWidth={WIDTH} strokeLinecap="round" />
+      {pause !== null && pause.to > pause.from ? (
+        <Path
+          testID="arc-pause"
+          d={ARCH}
+          fill="none"
+          stroke={color}
+          strokeOpacity={0.45}
+          strokeWidth={WIDTH}
+          strokeLinecap="round"
+          strokeDasharray={[0, pause.from * ARCH_LENGTH, pauseLength(pause.from, pause.to), ARCH_LENGTH * 2]}
+        />
+      ) : null}
+      {worked > 0 ? <WorkedPath worked={worked} color={color} /> : null}
+    </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { width: 212, height: 201, alignSelf: "center" },
-  inside: { position: "absolute", left: 0, right: 0, top: 96, alignItems: "center" },
+  svg: { overflow: "visible", flexShrink: 0 },
 });

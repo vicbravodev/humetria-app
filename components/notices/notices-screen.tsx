@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../../lib/api";
@@ -12,7 +12,8 @@ import { Screen } from "../../lib/components/Screen";
 import { Toggle } from "../../lib/components/Toggle";
 import { errorMessage } from "../../lib/error-messages";
 import { fetchNotices, saveNotices, topicLine, type Notices, type NoticeTopic } from "../../lib/notices";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
+import { Note } from "../../lib/components/Note";
 import type { WorkerSession } from "../../types/worker";
 
 function back() {
@@ -24,7 +25,7 @@ function line(topic: NoticeTopic): { subtitle?: string } {
   return text === null ? {} : { subtitle: text };
 }
 
-function Topics({ session, notices }: { session: WorkerSession; notices: Notices }) {
+function Topics({ session, notices, closed = false }: { session: WorkerSession; notices: Notices; closed?: boolean }) {
   const theme = useTheme();
   const queryClient = useQueryClient();
   const setSession = useSession((state) => state.setSession);
@@ -49,35 +50,40 @@ function Topics({ session, notices }: { session: WorkerSession; notices: Notices
 
   return (
     <>
-      {failure === null ? null : <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{failure}</Text>}
+      {failure === null ? null : <Note kind="warn">{failure}</Note>}
       {mutable.length === 0 ? null : (
-        <ListGroup title="Puede apagarlos">
+        <View style={closed ? styles.closed : null}>
+        <ListGroup title="Por WhatsApp">
           {mutable.map((topic, index) => (
             <ListRow
               key={topic.topic}
               first={index === 0}
               title={topic.label}
               {...line(topic)}
-              trailing={<Toggle label={topic.label} value={!topic.muted} onChange={(on) => void turn(topic, on)} />}
+              trailing={<Toggle label={topic.label} value={!topic.muted && !closed} disabled={closed} onChange={(on) => void turn(topic, on)} />}
             />
           ))}
         </ListGroup>
+        </View>
       )}
       {locked.length === 0 ? null : (
         <ListGroup title="Le llegan siempre">
           {locked.map((topic, index) => (
-            <ListRow key={topic.topic} first={index === 0} title={topic.label} {...line(topic)} trailing={<Icon name={ICONS.lock} color={theme.mutedForeground} size={16} />} />
+            <ListRow key={topic.topic} first={index === 0} title={topic.label} {...line(topic)} trailing={<Icon name={ICONS.lock} color={theme.ink3} size={16} />} />
           ))}
         </ListGroup>
       )}
-      <Text style={[styles.footer, { color: theme.mutedForeground }]}>El correo siempre llega. Su empresa manda siempre los de abajo.</Text>
+      {notices.topics.length === 0 ? null : (
+        <Text style={[styles.footer, { color: theme.ink2 }]}>
+          {locked.length === 0 ? "El correo siempre avisa." : "El correo siempre avisa. Los de «Le llegan siempre» su empresa los manda también por WhatsApp."}
+        </Text>
+      )}
     </>
   );
 }
 
 /** «Mis avisos»: as in the portal, which notices also arrive by WhatsApp; each change is saved at the switch. */
 export default function NoticesScreen() {
-  const theme = useTheme();
   const session = useSession((state) => state.session);
   const read = useQuery({
     queryKey: ["notices", session?.slug],
@@ -94,10 +100,9 @@ export default function NoticesScreen() {
 
   if (notices.mobileEnding === null) {
     return (
-      <Screen title="Mis avisos" subtitle="Sus avisos le llegan por correo." onBack={back}>
-        <Text style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>
-          No tiene un celular registrado: sus avisos le llegan por correo. Pida a Recursos Humanos que lo registre.
-        </Text>
+      <Screen title="Mis avisos" onBack={back}>
+        <Note kind="info">Para elegir avisos por WhatsApp, Recursos Humanos necesita registrar su celular. Mientras, todos le llegan por correo.</Note>
+        <Topics session={session} notices={notices} closed />
       </Screen>
     );
   }
@@ -110,6 +115,6 @@ export default function NoticesScreen() {
 }
 
 const styles = StyleSheet.create({
-  notice: { fontSize: 15, lineHeight: 21, fontFamily: fonts.medium, padding: 14, borderRadius: 16, overflow: "hidden" },
-  footer: { fontSize: 13, lineHeight: 18, fontFamily: fonts.regular, marginHorizontal: 16 },
+  closed: { opacity: 0.45 },
+  footer: { fontSize: 13, lineHeight: 18, marginHorizontal: 16 },
 });

@@ -7,7 +7,7 @@ const ASK_RH = "Si no puede, pida a Recursos Humanos una corrección de su marca
 const REFUSALS: Record<string, string> = {
   outside_zone: `Está fuera de la zona de su centro de trabajo. Acérquese e intente de nuevo. ${ASK_RH}`,
   accuracy_too_low: `Su ubicación no es lo bastante precisa. Active la ubicación precisa o salga a un lugar abierto e intente de nuevo. ${ASK_RH}`,
-  no_location: `Para marcar se necesita su ubicación en este momento. Permita el acceso a la ubicación e intente de nuevo. ${ASK_RH}`,
+  no_location: `Para marcar se necesita su ubicación en este momento. Revise que la ubicación esté encendida y permitida para Humetría, y vuelva a intentarlo en un lugar abierto. ${ASK_RH}`,
   qr_required: `Escanee con la cámara el código QR de la pantalla de su centro de trabajo para marcar. ${ASK_RH}`,
   qr_invalid: `Ese código no sirve para marcar. Escanee el código que muestra la pantalla de su centro. ${ASK_RH}`,
   qr_expired: `Ese código ya venció. Escanee el que muestra la pantalla ahora. ${ASK_RH}`,
@@ -87,9 +87,11 @@ const NEXT_WORDS: Partial<Record<PunchMark["type"], string>> = {
   break_end: "regresar de comer",
 };
 
-export function nextLine(next: readonly PunchMark["type"][]): string | null {
+export function nextLine(next: readonly PunchMark["type"][], marked: PunchMark["type"] | null = null): string | null {
   const onBreak = next.includes("break_end");
-  const words = next.flatMap((type) => {
+  // Back from lunch, another pause stays in the button's menu; the line names only the exit.
+  const offered = marked === "break_end" ? next.filter((type) => type !== "break_start") : next;
+  const words = offered.flatMap((type) => {
     if (type === "end") return [onBreak ? "terminar su jornada" : "marcar su salida"];
     const word = NEXT_WORDS[type];
     return word === undefined ? [] : [word];

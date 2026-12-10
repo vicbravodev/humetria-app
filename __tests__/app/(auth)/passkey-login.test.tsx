@@ -11,7 +11,12 @@ const mockReplace = jest.fn();
 jest.mock("expo-router", () => ({
   useRouter: () => ({ replace: mockReplace }),
 }));
-jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
+jest.mock("expo-local-authentication", () => ({
+  authenticateAsync: jest.fn(),
+  supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
+  isEnrolledAsync: jest.fn(() => Promise.resolve(true)),
+  AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2, IRIS: 3 },
+}));
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
@@ -22,7 +27,7 @@ const mockedRead = jest.mocked(readDevice);
 const mockedSignIn = jest.mocked(signIn);
 
 const device = { slug: "acme", deviceKeyId: "id-1", publicKey: "pub", privateKey: "priv" };
-const BUTTON = "Usar Face ID o huella digital";
+const BUTTON = "Usar Face ID";
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -86,7 +91,7 @@ describe("PasskeyLogin", () => {
   });
 
   it("does not sign anything when identity is not confirmed", async () => {
-    mockedAuthenticate.mockResolvedValue({ success: false, error: "user_cancel" });
+    mockedAuthenticate.mockResolvedValue({ success: false, error: "authentication_failed" });
     await render(<PasskeyLogin />);
 
     await fireEvent.press(await screen.findByText(BUTTON));
@@ -144,9 +149,20 @@ describe("PasskeyLogin", () => {
     mockedAuthenticate.mockResolvedValue({ success: false, error: "user_cancel" });
     await render(<PasskeyLogin />);
 
-    expect(await screen.findByText("No pudimos confirmar su identidad.")).toBeTruthy();
+    // Cancelling is the person's choice, not an error: the button waits, with nothing in red.
+    expect(await screen.findByText(BUTTON)).toBeTruthy();
     expect(useSession.getState().expired).toBe(false);
     expect(authenticateAsync).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("No pudimos confirmar su identidad.")).toBeNull();
+  });
+
+  it("says nothing when the person cancels the face or the finger the hardware key asked for", async () => {
+    mockedRead.mockResolvedValue({ slug: "acme", deviceKeyId: "id-1", publicKey: "pub", privateKey: "", hardware: true });
+    mockedSignIn.mockRejectedValue(new ApiError("cancelled", 0));
+    await render(<PasskeyLogin />);
+    await fireEvent.press(await screen.findByText(BUTTON));
+
+    expect(screen.queryByText(/No se confirmó/)).toBeNull();
     expect(screen.getByText(BUTTON)).toBeTruthy();
   });
 

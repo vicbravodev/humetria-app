@@ -13,6 +13,8 @@ export interface MarkAttempt {
   qr: string | null;
   /** Where the phone is, or the search for it: the face is asked meanwhile, and the mark goes once both are done. */
   position: Position | null | Promise<Position | null>;
+  /** The key signed (the face or the finger passed): the sheet ticks «Que es usted» and starts sending. */
+  onSigned?: () => void;
   /** When no position came: the person is asked, and the mark goes with what that answers (a new search, or none). */
   onUnlocated?: () => Promise<Position | null>;
 }
@@ -21,8 +23,12 @@ export interface MarkAttempt {
 const STILL_FRESH = 40_000;
 
 /** One mark: the person confirms, the phone signs a fresh challenge (`mark:`) and the server takes it or says why not. */
-export async function takeMark({ slug, token, type, qr, position, onUnlocated }: MarkAttempt): Promise<MarkResult> {
-  const sign = () => signFresh("Confirme que es usted para marcar", () => markChallenge(slug, token), "mark:");
+export async function takeMark({ slug, token, type, qr, position, onSigned, onUnlocated }: MarkAttempt): Promise<MarkResult> {
+  const sign = () =>
+    signFresh("Confirme que es usted para marcar", () => markChallenge(slug, token), "mark:").then((signed) => {
+      onSigned?.();
+      return signed;
+    });
   const [signed, at] = await Promise.all([sign(), position]);
   if (at !== null || onUnlocated === undefined) return sendMark(slug, token, { type, ...signed, qr, position: at });
   const askedAt = Date.now();

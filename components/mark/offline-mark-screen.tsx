@@ -1,4 +1,3 @@
-import { NotificationFeedbackType, notificationAsync } from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -6,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { offlineFor, refreshOffline } from "../../hooks/use-offline";
 import { useSession } from "../../hooks/use-session";
+import { successFeel } from "../../lib/feel";
 import { readDevice } from "../../lib/auth";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
@@ -16,12 +16,13 @@ import { prepareMark, type NotReady } from "../../lib/offline/offline-mark";
 import { signOffline } from "../../lib/offline/remote";
 import { LOSS_WARNING, markLine, SAVED_BODY, SAVED_TITLE } from "../../lib/offline/words";
 import { qrCodeFrom } from "../../lib/punch";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { spacing, useTheme } from "../../lib/tokens";
 import type { NextMark, WorkerSession } from "../../types/worker";
 import { ScanStep } from "./scan-step";
 
 const TYPES: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
-const NAMES: Record<NextMark, string> = { start: "Entrada", break_start: "Salida a comer", break_end: "Regreso de comer", end: "Salida" };
+/** «Marcar …», over the camera. */
+const MARK_WORDS: Record<NextMark, string> = { start: "entrada", break_start: "salida a comer", break_end: "regreso", end: "salida" };
 
 const NOT_READY: Record<NotReady, string> = {
   "no-context": "Este teléfono aún no puede marcar sin internet. Ábralo una vez con internet.",
@@ -55,7 +56,7 @@ function useOfflineMark(session: WorkerSession, type: NextMark, readQr: string |
     );
     await refreshOffline(session.slug);
     if (prepared.kind === "saved") {
-      void notificationAsync(NotificationFeedbackType.Success);
+      successFeel();
       setPhase({ kind: "saved", line: markLine(type, now, DISPLAY_ZONE) });
     } else if (prepared.kind === "cancelled") {
       flash({ title: "Canceló la verificación.", body: "No se guardó ninguna marca." });
@@ -113,7 +114,7 @@ function Flow({ session, type, qr }: { session: WorkerSession; type: NextMark; q
 
   const { phase } = flow;
   if (phase.kind === "scan") {
-    return <ScanStep markName={NAMES[type]} center={null} problem={phase.problem} onScanned={flow.scanned} onRetry={flow.retry} onCancel={() => {
+    return <ScanStep markName={MARK_WORDS[type]} center={null} problem={phase.problem} onScanned={flow.scanned} onRetry={flow.retry} onCancel={() => {
       router.back();
     }} />;
   }
@@ -149,9 +150,9 @@ export default function OfflineMarkScreen() {
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, paddingHorizontal: spacing.md, gap: spacing.lg, justifyContent: "center" },
-  badge: { alignSelf: "center", fontSize: 14, fontFamily: fonts.semibold, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: "hidden" },
+  badge: { alignSelf: "center", fontSize: 14, fontWeight: "600", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, overflow: "hidden" },
   saved: { gap: spacing.md, alignItems: "stretch" },
-  title: { fontSize: 26, fontFamily: fonts.semibold, textAlign: "center" },
-  line: { fontSize: 20, fontFamily: fonts.medium, textAlign: "center" },
-  body: { fontSize: 16, lineHeight: 23, fontFamily: fonts.regular, textAlign: "center" },
+  title: { fontSize: 26, fontWeight: "600", textAlign: "center" },
+  line: { fontSize: 20, fontWeight: "500", textAlign: "center" },
+  body: { fontSize: 16, lineHeight: 23, fontWeight: "400", textAlign: "center" },
 });

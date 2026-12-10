@@ -7,7 +7,7 @@ import DayWidget from "../widgets/day-widget";
 import type { HomeCompany, NextMark } from "../types/worker";
 import { arcFill } from "./arc";
 import { brandPalette, mix } from "./brand";
-import { type Day, type DayMark, dayPlan, type DayState, workedMinutes } from "./day";
+import { type Day, type DayMark, dayPlan, type DayState, dayWorked } from "./day";
 import { liveDayChoice } from "./live-day";
 import { syncQuickActions } from "./quick-actions";
 
@@ -104,10 +104,11 @@ function dress(company: HomeCompany | null): Pick<DayGlance, "company" | "initia
 }
 
 /** When a timer that counts up must have started to show the time worked: the open stretch, earlier by what came before it. */
-function workedTimerFrom(marks: readonly DayMark[]): string {
-  const last = marks.at(-1);
+function workedTimerFrom(day: Day): string {
+  const last = day.marks.at(-1);
   if (last === undefined) return "";
-  const before = workedMinutes(marks, new Date(Date.parse(last.at)));
+  // The counted part of the lunch (LFT 63 and 64) is time worked too.
+  const before = dayWorked(day, new Date(Date.parse(last.at)));
   return new Date(Date.parse(last.at) - before * 60_000).toISOString();
 }
 
@@ -140,8 +141,8 @@ export function dayGlance(day: Day | null, now: Date, company: HomeCompany | nul
     ...look,
     status: STATUS[plan.state],
     since: since === undefined ? "" : `desde las ${clock(since.time)}`,
-    worked: hoursLabel(workedMinutes(day.marks, now)),
-    timerFrom: plan.state === "working" ? workedTimerFrom(day.marks) : plan.state === "on_break" && last !== undefined ? new Date(Date.parse(last.at)).toISOString() : "",
+    worked: hoursLabel(dayWorked(day, now)),
+    timerFrom: plan.state === "working" ? workedTimerFrom(day) : plan.state === "on_break" && last !== undefined ? new Date(Date.parse(last.at)).toISOString() : "",
     share: arcFill(day, now).worked,
     steps: steps(day, plan.primary?.type ?? null),
   };

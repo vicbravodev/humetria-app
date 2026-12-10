@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";
 
+import { stepFeel } from "../lib/feel";
 import { keepDeliveryScheduled } from "../lib/offline/background";
 import { asyncStore } from "../lib/offline/async-store";
 import { offlineStore, type OfflineStore } from "../lib/offline/offline-store";
@@ -41,8 +42,12 @@ export async function syncOffline(session: WorkerSession): Promise<void> {
   } catch {
     // Without a connection or a session there are no new tickets; the delivery needs neither.
   }
+  const waiting = (await store.marks()).filter((mark) => mark.state === "queued").length;
   await deliverQueue(store, session.slug, () => Date.now());
   await refreshOffline(session.slug);
+  // The signal came back and a mark went: a light tap, only if the person has the app in front.
+  const left = useOffline.getState().marks.filter((mark) => mark.state === "queued").length;
+  if (left < waiting && AppState.currentState === "active") stepFeel();
 }
 
 export async function discardMark(slug: string, seq: number): Promise<void> {

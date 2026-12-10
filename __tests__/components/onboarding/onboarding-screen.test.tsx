@@ -60,39 +60,47 @@ describe("Mi ingreso", () => {
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 
-  it("shows the progress of the file and each document with its state", async () => {
+  it("shows the progress of the file and each step with its state in words", async () => {
     await renderOnboarding();
 
-    expect(await screen.findByText("1 de 3 listos")).toBeTruthy();
-    expect(screen.getByText("Aprobado")).toBeTruthy();
-    expect(screen.getByText("Rechazado")).toBeTruthy();
-    expect(screen.getByText("No se lee. La foto salió borrosa.")).toBeTruthy();
-    expect(screen.getByText("Falta")).toBeTruthy();
-    expect(screen.getByText("Opcional")).toBeTruthy();
-    expect(screen.getByText("En revisión")).toBeTruthy();
+    expect(await screen.findByText("1 de 3 listos. Recursos Humanos revisa cada documento.")).toBeTruthy();
+    expect(screen.getByText("Datos personales")).toBeTruthy();
+    expect(screen.getByText("Faltan 2 datos")).toBeTruthy();
+    expect(screen.getByText("Aprobado por RH")).toBeTruthy();
+    expect(screen.getByText("Rechazado: no se lee. La foto salió borrosa.")).toBeTruthy();
+    expect(screen.getByText("Opcional: falta subirlo")).toBeTruthy();
+    expect(screen.getByText("En revisión de RH")).toBeTruthy();
+    expect(screen.getByText("Por firmar")).toBeTruthy();
   });
 
   it("opens a document to hand it in, only when RH still needs it", async () => {
     await renderOnboarding();
-    await fireEvent.press(await screen.findByRole("button", { name: "Comprobante de domicilio, Rechazado" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Comprobante de domicilio, Rechazado: no se lee. La foto salió borrosa." }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/onboarding/document", params: { id: "d-2" } });
-    expect(screen.queryByRole("button", { name: "Identificación oficial, Aprobado" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Identificación oficial/ })).toBeNull();
+    expect(screen.getByText("Identificación oficial")).toBeTruthy();
   });
 
-  it("says how many data are missing and opens them", async () => {
+  it("opens the data", async () => {
     await renderOnboarding();
+    await fireEvent.press(await screen.findByRole("button", { name: "Datos personales, Faltan 2 datos" }));
 
-    expect(await screen.findByText("Faltan 2")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Sus datos, Faltan 2" }));
-    expect(router.push).toHaveBeenCalledWith("/onboarding/data");
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/onboarding/data" });
   });
 
   it("opens the contract to sign that it was received", async () => {
     await renderOnboarding();
-    await fireEvent.press(await screen.findByRole("button", { name: "Su contrato, Por firmar" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Contrato, Por firmar" }));
 
-    expect(router.push).toHaveBeenCalledWith("/onboarding/contract");
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/onboarding/contract" });
+  });
+
+  it("puts the first thing to do at the bottom, within reach", async () => {
+    await renderOnboarding();
+    await fireEvent.press(await screen.findByRole("button", { name: "Completar mis datos" }));
+
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/onboarding/data" });
   });
 
   it("says the contract was acknowledged", async () => {
@@ -102,11 +110,11 @@ describe("Mi ingreso", () => {
     expect(await screen.findByText("Firmado")).toBeTruthy();
   });
 
-  it("leaves out the contract while RH prepares it", async () => {
+  it("leaves out the contract where the person has none", async () => {
     jest.mocked(fetchOnboarding).mockResolvedValue({ ...ONBOARDING, contractSheet: null });
     await renderOnboarding();
 
-    await screen.findByText("1 de 3 listos");
-    expect(screen.queryByText("Su contrato")).toBeNull();
+    await screen.findByText("Datos personales");
+    expect(screen.queryByText("Contrato")).toBeNull();
   });
 });

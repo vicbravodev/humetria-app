@@ -120,10 +120,10 @@ describe("the invitation's links", () => {
 });
 
 describe("the typeface", () => {
-  it("embeds Figtree in the build, so the first frame already uses it", () => {
+  it("embeds Figtree in the build, up to the extrabold of the stamp, so the first frame already uses it", () => {
     expect(appConfig.expo.plugins).toContainEqual([
       "expo-font",
-      { fonts: ["./assets/fonts/Figtree-Regular.ttf", "./assets/fonts/Figtree-Medium.ttf", "./assets/fonts/Figtree-SemiBold.ttf"] },
+      { fonts: ["./assets/fonts/Figtree-Regular.ttf", "./assets/fonts/Figtree-Medium.ttf", "./assets/fonts/Figtree-SemiBold.ttf", "./assets/fonts/Figtree-Bold.ttf", "./assets/fonts/Figtree-ExtraBold.ttf"] },
     ]);
   });
 

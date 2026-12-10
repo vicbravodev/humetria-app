@@ -1,5 +1,4 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { NotificationFeedbackType, notificationAsync } from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -9,14 +8,15 @@ import { usePunch } from "../../hooks/use-punch";
 import { useTurnable } from "../../hooks/use-turnable";
 import { useActa } from "../../hooks/use-acta";
 import { useSession } from "../../hooks/use-session";
+import { successFeel } from "../../lib/feel";
 import { agreementSections } from "../../lib/agreement-sections";
 import { LoadState } from "../../lib/components/LoadState";
 import { errorMessage } from "../../lib/error-messages";
 import { signAgreement } from "../../lib/mark-flow";
 import type { Agreement, SignedActa } from "../../lib/punch";
 import { toStroke } from "../../lib/stroke";
-import { fullDate, shortStamp } from "../../lib/day";
-import type { WorkerSession } from "../../types/worker";
+import { fullDate, stampParts } from "../../lib/day";
+import type { HomeCompany, WorkerSession } from "../../types/worker";
 import type { PadDrawing } from "../../lib/components/SignaturePad";
 import { AgreementRead } from "./agreement-read";
 import { AgreementSigned } from "./agreement-signed";
@@ -32,22 +32,24 @@ function useSigning(session: WorkerSession, initial: Agreement) {
   const [agreement, setAgreement] = useState(initial);
   const [step, setStep] = useState<Step>("read");
   const [notice, setNotice] = useState<string | null>(null);
+  const [changed, setChanged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [signed, setSigned] = useState<{ at: Date; traced: boolean; acta: SignedActa | null } | null>(null);
 
   async function sign(drawing: PadDrawing | null) {
     setBusy(true);
     setNotice(null);
+    setChanged(false);
     try {
       const stroke = drawing === null ? null : toStroke(drawing.lines, drawing.width, drawing.height);
       const result = await signAgreement(session.slug, session.token, agreement.version, stroke);
       if (result.kind === "outdated") {
         setAgreement(result.agreement);
         setStep("read");
-        setNotice("El acuerdo cambió. Léalo de nuevo antes de firmar.");
+        setChanged(true);
         return;
       }
-      void notificationAsync(NotificationFeedbackType.Success);
+      successFeel();
       setSigned({ at: new Date(), traced: stroke !== null, acta: result.kind === "accepted" ? result.acta : null });
       await queryClient.invalidateQueries({ queryKey: ["punch"] });
       setStep("signed");
@@ -58,28 +60,32 @@ function useSigning(session: WorkerSession, initial: Agreement) {
     }
   }
 
-  return { agreement, step, setStep, notice, busy, sign, signed };
+  return { agreement, step, setStep, notice, changed, busy, sign, signed };
 }
 
 interface SigningProps {
   session: WorkerSession;
   initial: Agreement;
-  company: string | null;
+  company: HomeCompany | null;
   now: string;
   timezone: string;
 }
 
 function Signing({ session, initial, company, now, timezone }: SigningProps) {
-  const { agreement, step, setStep, notice, busy, sign, signed } = useSigning(session, initial);
+  const { agreement, step, setStep, notice, changed, busy, sign, signed } = useSigning(session, initial);
   const acta = useActa();
   const [drawing, setDrawing] = useState<PadDrawing>(EMPTY);
   const drawn = toStroke(drawing.lines, drawing.width, drawing.height) !== null;
   useTurnable(step === "trace");
 
   if (step === "signed" && signed !== null) {
+    const parts = stampParts(signed.at, timezone);
     return (
       <AgreementSigned
-        signedAt={shortStamp(signed.at, timezone)}
+        time={parts.time}
+        date={parts.date}
+        company={company?.name ?? null}
+        signedAt={`${parts.date} · ${parts.time}`}
         traced={signed.traced}
         folio={signed.acta?.folio ?? null}
         failure={acta.failure}
@@ -94,15 +100,9 @@ function Signing({ session, initial, company, now, timezone }: SigningProps) {
       />
     );
   }
-  if (step === "no_trace") {
-    return <KeyOnly name={session.name} busy={busy} onSign={() => void sign(null)} onTrace={() => {
-      setStep("trace");
-    }} />;
-  }
-
   return (
     <View style={styles.page}>
-      <AgreementRead company={company} sections={agreementSections(agreement.body)} notice={notice} onBack={() => {
+      <AgreementRead company={company} version={agreement.version} sections={agreementSections(agreement.body)} changed={changed} notice={notice} step={step === "read" ? 1 : 2} onBack={() => {
         router.back();
       }} onSign={() => {
         setStep("trace");
@@ -120,7 +120,15 @@ function Signing({ session, initial, company, now, timezone }: SigningProps) {
             setStep("no_trace");
           }}
           onSign={() => void sign(drawing)}
+          onClose={() => {
+            setStep("read");
+          }}
         />
+      ) : null}
+      {step === "no_trace" ? (
+        <KeyOnly name={session.name} busy={busy} onSign={() => void sign(null)} onTrace={() => {
+          setStep("trace");
+        }} />
       ) : null}
     </View>
   );
@@ -139,7 +147,7 @@ export default function AgreementScreen() {
 
   if (session === null || nothingToSign) return null;
   if (data?.agreement == null) return <LoadState error={error} onRetry={() => void refetch()} />;
-  return <Signing session={session} initial={data.agreement} company={home.data?.company.name ?? null} now={data.now} timezone={data.timezone} />;
+  return <Signing session={session} initial={data.agreement} company={home.data?.company ?? null} now={data.now} timezone={data.timezone} />;
 }
 
 const styles = StyleSheet.create({

@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 
+import { useBiometricName } from "../../hooks/use-biometric-name";
 import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../../lib/api";
 import { forgetDevice, readDevice, signIn, type StoredDevice } from "../../lib/auth";
@@ -10,16 +11,21 @@ import { EntryPage } from "../../components/entry/entry-page";
 import { EntryProblem } from "../../components/entry/entry-problem";
 import { Button } from "../../lib/components/Button";
 import { errorMessage } from "../../lib/error-messages";
+import { unlockLabel } from "../../lib/evidence-words";
 
-// expo-local-authentication has no web implementation.
-async function confirmIdentity(): Promise<boolean> {
-  if (Platform.OS === "web") return true;
+const CANCELLED = ["user_cancel", "system_cancel", "app_cancel"];
+
+// expo-local-authentication has no web implementation. A cancel is the person's choice: it says nothing.
+async function confirmIdentity(): Promise<"yes" | "no" | "cancelled"> {
+  if (Platform.OS === "web") return "yes";
   const result = await authenticateAsync({ promptMessage: "Confirme que es usted" });
-  return result.success;
+  if (result.success) return "yes";
+  return CANCELLED.includes(result.error) ? "cancelled" : "no";
 }
 
 export default function PasskeyLogin() {
   const router = useRouter();
+  const unlock = unlockLabel(Platform.OS, useBiometricName());
   const setSession = useSession((state) => state.setSession);
   // Read once: the session ended with the app open, so the key is asked for right away and only this once.
   const [ended] = useState(() => useSession.getState().expired);
@@ -43,9 +49,12 @@ export default function PasskeyLogin() {
     setError(null);
     try {
       // A key in the hardware asks for the face or the finger itself, when it signs.
-      if (hardware !== true && !(await confirmIdentity())) {
-        setError("No pudimos confirmar su identidad.");
-        return;
+      if (hardware !== true) {
+        const confirmed = await confirmIdentity();
+        if (confirmed !== "yes") {
+          if (confirmed === "no") setError("No pudimos confirmar su identidad.");
+          return;
+        }
       }
       const { person, session } = hardware === true ? await signIn(slug, deviceKeyId, "Confirme que es usted") : await signIn(slug, deviceKeyId);
       await setSession({ slug, name: person.fullName, token: session.token });
@@ -55,6 +64,8 @@ export default function PasskeyLogin() {
         await forgetDevice();
         setKeyUnusable(true);
       }
+      // Cancelling the face or the finger the key asked for is not an error: the button waits.
+      if (caught instanceof ApiError && caught.code === "cancelled") return;
       setError(errorMessage(caught));
     } finally {
       setLoading(false);
@@ -71,7 +82,7 @@ export default function PasskeyLogin() {
   const footer = keyUnusable ? (
     <Button title="Abrir mi invitación" kind="secondary" onPress={() => { router.replace("/link-entry"); }} />
   ) : device ? (
-    <Button title={loading ? "Un momento…" : "Usar Face ID o huella digital"} disabled={loading} onPress={() => void enter(device)} />
+    <Button title={loading ? "Un momento…" : unlock} disabled={loading} onPress={() => void enter(device)} />
   ) : null;
 
   return (

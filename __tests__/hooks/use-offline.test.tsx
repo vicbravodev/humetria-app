@@ -6,11 +6,13 @@ import { discardMark, offlineFor, syncOffline, useOffline, useOfflineSync } from
 import { QUEUE_SCHEMA, type QueuedMark } from "../../lib/offline/queue";
 import { keepDeliveryScheduled } from "../../lib/offline/background";
 import { deliverQueue, fetchTickets } from "../../lib/offline/remote";
+import { stepFeel } from "../../lib/feel";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
 jest.mock("../../lib/offline/remote", () => ({ fetchTickets: jest.fn(), deliverQueue: jest.fn() }));
+jest.mock("../../lib/feel", () => ({ stepFeel: jest.fn() }));
 jest.mock("../../lib/offline/background", () => ({ keepDeliveryScheduled: jest.fn(() => Promise.resolve()) }));
 
 const SESSION = { slug: "alba", name: "Ximena", token: "s-1" };
@@ -60,6 +62,32 @@ describe("syncOffline", () => {
     await offlineFor("alba").commitMark(mark(2, "kept"), []);
     await syncOffline(SESSION);
     expect(keepDeliveryScheduled).toHaveBeenLastCalledWith(false);
+  });
+
+  it("taps the hand lightly when a mark that waited went, only with the app in front (canvas «Sin señal → enviada»)", async () => {
+    const before = AppState.currentState;
+    Object.assign(AppState, { currentState: "active" });
+    await offlineFor("alba").commitMark(mark(1), []);
+    await syncOffline(SESSION);
+    expect(stepFeel).not.toHaveBeenCalled();
+
+    jest.mocked(deliverQueue).mockImplementation(async (store) => {
+      await store.discard(1);
+      return { notices: [], nextAt: null };
+    });
+    await syncOffline(SESSION);
+    expect(stepFeel).toHaveBeenCalledTimes(1);
+
+    await offlineFor("alba").commitMark(mark(2), []);
+    await syncOffline(SESSION);
+    Object.assign(AppState, { currentState: "background" });
+    jest.mocked(deliverQueue).mockImplementation(async (store) => {
+      await store.discard(2);
+      return { notices: [], nextAt: null };
+    });
+    await syncOffline(SESSION);
+    expect(stepFeel).toHaveBeenCalledTimes(1);
+    Object.assign(AppState, { currentState: before });
   });
 
   it("still delivers when the tickets cannot be asked for", async () => {

@@ -1,4 +1,4 @@
-import { bandDate, bandLine, dayPlan, durationLabel, fullDate, greeting, longDate, shortStamp, workedMinutes, type DayMark } from "../../lib/day";
+import { bandDate, bandLine, dayPlan, dayWorked, durationLabel, fullDate, greeting, longDate, shortStamp, stampParts, workedMinutes, type DayMark } from "../../lib/day";
 
 function mark(type: DayMark["type"], at: string, time: string): DayMark {
   return { type, at, time };
@@ -30,6 +30,36 @@ describe("workedMinutes", () => {
 
   it("is zero before the entry", () => {
     expect(workedMinutes([], new Date("2026-12-07T18:00:00Z"))).toBe(0);
+  });
+});
+
+describe("dayWorked: the lunch counts as the law says, once it ends", () => {
+  type Rule = "continuous" | "on_site" | "discontinuous" | null;
+  const withLunch = (rule: Rule, counted: number | null, marks: DayMark[]) => ({ ...day(marks, ["end"]), schedule: { ...schedule, lunchMinutes: 60, lunchCountedMinutes: counted, lunchRule: rule } });
+
+  it("a continuous day adds the paid half hour of the lunch taken (art. 63)", () => {
+    expect(dayWorked(withLunch("continuous", 30, [start, lunch, back]), new Date("2026-12-07T23:20:00Z"))).toBe(468);
+  });
+
+  it("adds only the lunch taken, when it was shorter than the counted part", () => {
+    const short = mark("break_end", "2026-12-07T20:20:00Z", "14:20");
+    expect(dayWorked(withLunch("continuous", 30, [start, lunch, short]), new Date("2026-12-07T21:00:00Z"))).toBe(358);
+  });
+
+  it("counts a pause only once it ends, as the server does", () => {
+    expect(dayWorked(withLunch("continuous", 30, [start, lunch]), new Date("2026-12-07T20:58:00Z"))).toBe(298);
+  });
+
+  it("adds every real pause when the person cannot leave, even past the agreed lunch (art. 64)", () => {
+    const late = mark("break_end", "2026-12-07T21:30:00Z", "15:30");
+    expect(dayWorked(withLunch("on_site", 60, [start, lunch, back]), new Date("2026-12-07T23:20:00Z"))).toBe(498);
+    expect(dayWorked(withLunch("on_site", 60, [start, lunch, late]), new Date("2026-12-07T23:20:00Z"))).toBe(498);
+  });
+
+  it("adds nothing in a discontinuous day or without a rule", () => {
+    expect(dayWorked(withLunch("discontinuous", 0, [start, lunch, back]), new Date("2026-12-07T23:20:00Z"))).toBe(438);
+    expect(dayWorked(withLunch(null, null, [start, lunch, back]), new Date("2026-12-07T23:20:00Z"))).toBe(438);
+    expect(dayWorked(day([start, lunch, back], ["end"]), new Date("2026-12-07T23:20:00Z"))).toBe(438);
   });
 });
 
@@ -192,5 +222,12 @@ describe("shortStamp", () => {
   it("says the day and the minute of a signature, short", () => {
     expect(shortStamp(new Date("2026-12-07T15:01:00Z"), "America/Mexico_City")).toBe("7 dic · 9:01");
     expect(shortStamp(new Date("2026-09-30T23:45:00Z"), "America/Mexico_City")).toBe("30 sep · 17:45");
+  });
+});
+
+describe("stampParts", () => {
+  it("gives the hour and the date of a stamp in the center's zone", () => {
+    expect(stampParts(new Date("2026-12-09T14:58:00Z"), "America/Mexico_City")).toEqual({ time: "8:58", date: "9 dic 2026" });
+    expect(stampParts(new Date("2026-12-10T05:30:00Z"), "America/Mexico_City")).toEqual({ time: "23:30", date: "9 dic 2026" });
   });
 });

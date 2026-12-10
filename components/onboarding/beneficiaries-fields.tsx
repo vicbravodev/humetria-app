@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Button } from "../../lib/components/Button";
 import { TextField } from "../../lib/components/TextField";
 import { beneficiariesTotal, type BeneficiaryRow } from "../../lib/onboarding-form";
-import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
+import { MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
 
 interface BeneficiariesFieldsProps {
   rows: BeneficiaryRow[];
@@ -72,13 +72,13 @@ export function BeneficiariesFields({ rows, errors, onChange }: BeneficiariesFie
 
 const styles = StyleSheet.create({
   section: { gap: 12 },
-  title: { fontSize: 20, fontFamily: fonts.semibold },
-  body: { fontSize: 15, fontFamily: fonts.regular, lineHeight: 21 },
+  title: { fontSize: 20, fontWeight: "600" },
+  body: { fontSize: 15, fontWeight: "400", lineHeight: 21 },
   row: { padding: 12, borderRadius: 20, gap: 10 },
   pair: { flexDirection: "row", gap: 10 },
   relationship: { flex: 1 },
   percent: { width: 88 },
   remove: { minHeight: MIN_TOUCH_TARGET, justifyContent: "center", alignSelf: "flex-end", paddingHorizontal: 8 },
-  removeText: { fontSize: 16, fontFamily: fonts.medium },
-  total: { fontSize: 16, fontFamily: fonts.semibold },
+  removeText: { fontSize: 16, fontWeight: "500" },
+  total: { fontSize: 16, fontWeight: "600" },
 });

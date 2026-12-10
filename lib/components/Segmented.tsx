@@ -1,6 +1,6 @@
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { fonts, useTheme } from "../tokens";
+import { useTheme } from "../tokens";
 
 interface SegmentedProps<T extends string> {
   options: readonly { value: T; label: string }[];
@@ -27,7 +27,7 @@ export function Segmented<T extends string>({ options, value, onChange }: Segmen
             }}
             style={[styles.segment, selected ? { backgroundColor: android ? theme.secondaryContainer : theme.card } : null]}
           >
-            <Text style={[styles.label, { color: selected ? theme.foreground : theme.mutedForeground, fontFamily: selected ? fonts.semibold : fonts.regular }]}>
+            <Text style={[styles.label, { color: selected ? theme.foreground : theme.mutedForeground, fontWeight: selected ? "600" : "400" }]}>
               {option.label}
             </Text>
           </Pressable>

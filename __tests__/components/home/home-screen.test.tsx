@@ -1,14 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Alert } from "react-native";
 import { authenticateAsync } from "expo-local-authentication";
 import { router } from "expo-router";
 
 import HomeScreen from "../../../components/home/home-screen";
 import { useOffline } from "../../../hooks/use-offline";
+import { useMarkFlags } from "../../../hooks/use-mark-flags";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { forgetDevice } from "../../../lib/auth";
+import { isRecord } from "../../../lib/guards";
 import { syncExitReminder } from "../../../lib/exit-reminder";
 import { syncGlances } from "../../../lib/glance";
 import { useFlash } from "../../../lib/flash";
@@ -24,8 +25,23 @@ jest.mock("expo-secure-store", () => ({
 jest.mock("expo-local-authentication", () => ({
   authenticateAsync: jest.fn(),
   supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
+  isEnrolledAsync: jest.fn(() => Promise.resolve(true)),
   AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2, IRIS: 3 },
 }));
+// The native menu of «…», as plain buttons: its items are what is tested here.
+jest.mock("@expo/ui/swift-ui", () => {
+  const { Pressable, Text, View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    Host: View,
+    Image: () => null,
+    Menu: ({ children }: { children: React.ReactNode }) => <View>{children}</View>,
+    Button: ({ label, onPress }: { label: string; onPress: () => void }) => (
+      <Pressable accessibilityRole="menuitem" onPress={onPress}>
+        <Text>{label}</Text>
+      </Pressable>
+    ),
+  };
+});
 jest.mock("expo-router", () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
 jest.mock("../../../lib/api", () => ({
   ...jest.requireActual<typeof import("../../../lib/api")>("../../../lib/api"),
@@ -103,15 +119,41 @@ describe("Hoy", () => {
     await renderHome();
 
     expect(await screen.findByText("Trabajando desde las 9:02")).toBeTruthy();
+    // With the hours hidden, the button does not say them either.
+    expect(screen.queryByText("Lleva 3 h 10 min")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Salir a comer" }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "break_start" } });
   });
 
-  it("keeps the other step as a link, just as reachable", async () => {
+  it("leaves room under the content for the step at the bottom as tall as it is, so it never covers a note (large text)", async () => {
+    await renderHome();
+    await screen.findByText("Marcas de hoy");
+
+    await fireEvent(screen.getByTestId("home-dock"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 150 } } });
+
+    const scroll = screen.getByTestId("home-scroll");
+    const style: unknown = scroll.props.contentContainerStyle;
+    const room = isRecord(style) ? style["paddingBottom"] : null;
+    expect(typeof room === "number" ? room : 0).toBeGreaterThanOrEqual(150 + 12 + 16);
+  });
+
+  it("puts the hours of the card on one line, never «14:2» over «9» (XXL text)", async () => {
+    await renderHome();
+    await screen.findByText("Marcas de hoy");
+
+    for (const time of screen.getAllByTestId("card-time")) {
+      expect(time.props.numberOfLines).toBe(1);
+      expect(time.props.adjustsFontSizeToFit).toBe(true);
+    }
+  });
+
+  it("keeps the other step in «…» beside the big button, with the correction", async () => {
     await renderHome();
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Marcar salida" }));
+    expect(await screen.findByLabelText("Más marcas")).toBeTruthy();
+    expect(screen.getByText("Pedir una corrección")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Marcar salida"));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "end" } });
   });
@@ -120,7 +162,8 @@ describe("Hoy", () => {
     await renderHome();
 
     await screen.findByText("Trabajando desde las 9:02");
-    expect(syncExitReminder).toHaveBeenCalledWith(day([start], ["break_start", "end"]), new Date("2026-12-07T18:12:00Z"));
+    const asSent = day([start], ["break_start", "end"]);
+    expect(syncExitReminder).toHaveBeenCalledWith({ ...asSent, schedule: { start: "09:00", minutes: 480, lunchMinutes: null, lunchCountedMinutes: null, lunchRule: null } }, new Date("2026-12-07T18:12:00Z"));
   });
 
   it("puts the day on the widget and the locked screen", async () => {
@@ -137,12 +180,16 @@ describe("Hoy", () => {
     await renderHome();
 
     await screen.findByText("Trabajando desde las 9:02");
-    expect(screen.queryByText("3:10")).toBeNull();
+    expect(screen.queryByLabelText("3:10")).toBeNull();
+    // The agreed schedule stays, empty, without the exit time (Victor, 2026-12-09: «Mantener la barra del horario»).
+    expect(screen.getByText("Su horario de hoy")).toBeTruthy();
+    expect(screen.queryByText(/^Sale a las/)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Ver mis horas" }));
 
-    expect(await screen.findByText("3:10")).toBeTruthy();
-    expect(screen.getByText("de 8 h")).toBeTruthy();
-    expect(screen.getByLabelText("3 h 10 min de 8 h")).toBeTruthy();
+    expect(await screen.findByLabelText("3:10")).toBeTruthy();
+    expect(screen.getByText("trabajadas de 8 h")).toBeTruthy();
+    expect(screen.getByLabelText("3 h 10 min trabajadas")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Salir a comer. Lleva 3 h 10 min" })).toBeTruthy();
     expect(authenticateAsync).toHaveBeenCalledWith({ promptMessage: "Confirme que es usted para ver sus horas" });
   });
 
@@ -155,13 +202,13 @@ describe("Hoy", () => {
     await waitFor(() => {
       expect(authenticateAsync).toHaveBeenCalled();
     });
-    expect(screen.queryByText("3:10")).toBeNull();
+    expect(screen.queryByLabelText("3:10")).toBeNull();
   });
 
   it("shows the hours for 30 minutes after confirming, and not after", async () => {
     useSession.setState({ verifiedAt: NOW - 29 * 60_000 });
     await renderHome();
-    expect(await screen.findByText("3:10")).toBeTruthy();
+    expect(await screen.findByLabelText("3:10")).toBeTruthy();
   });
 
   it("does not show them once 30 minutes have passed", async () => {
@@ -169,7 +216,7 @@ describe("Hoy", () => {
     await renderHome();
 
     await screen.findByText("Trabajando desde las 9:02");
-    expect(screen.queryByText("3:10")).toBeNull();
+    expect(screen.queryByLabelText("3:10")).toBeNull();
   });
 
   it("draws the lunch on the arch as a pause after the hours worked", async () => {
@@ -186,7 +233,7 @@ describe("Hoy", () => {
     useSession.setState({ verifiedAt: NOW });
     await renderHome();
 
-    await screen.findByText("3:10");
+    await screen.findByLabelText("3:10");
     expect(screen.queryByTestId("arc-pause")).toBeNull();
   });
 
@@ -195,13 +242,21 @@ describe("Hoy", () => {
 
     expect(await screen.findByText("Marcas de hoy")).toBeTruthy();
     expect(screen.getByText("9:02")).toBeTruthy();
-    expect(screen.getByText("Entrada")).toBeTruthy();
-    expect(screen.getByText("QR")).toBeTruthy();
-    expect(await screen.findByText("Face ID")).toBeTruthy();
-    expect(screen.getByText("en zona")).toBeTruthy();
+    expect(await screen.findByLabelText("Entrada, 9:02, con el QR, con Face ID, en zona")).toBeTruthy();
+    expect(screen.getByLabelText("Comida, sigue")).toBeTruthy();
+    expect(screen.getByLabelText("Regreso, por venir")).toBeTruthy();
     expect(screen.getByText("Comida")).toBeTruthy();
     expect(screen.getByText("Regreso")).toBeTruthy();
     expect(screen.getByText("Salida")).toBeTruthy();
+  });
+
+  it("before the entry shows today's schedule even with the hours hidden, without the week's hours", async () => {
+    mockedFetch.mockResolvedValue(home(day([], ["start"])));
+    await renderHome();
+
+    expect(await screen.findByText("Entrada a las 9:00")).toBeTruthy();
+    expect(screen.getByText("Su horario de hoy")).toBeTruthy();
+    expect(screen.queryByText("Esta semana")).toBeNull();
   });
 
   it("puts a mark kept without signal in the timeline, to be sent, and says so on the band", async () => {
@@ -211,26 +266,51 @@ describe("Hoy", () => {
     });
     await renderHome();
 
-    expect(await screen.findByText("por enviar")).toBeTruthy();
-    expect(screen.getByText("Sin señal: la marca se envía sola")).toBeTruthy();
+    expect(await screen.findByLabelText(/^Entrada, 9:02, por enviar/)).toBeTruthy();
+    expect(screen.getByText(/Su marca quedó guardada y firmada en el teléfono; se envía sola al volver la red\./)).toBeTruthy();
   });
 
-  it("after the exit keeps only the way back, small, and asks before opening the day again", async () => {
-    const alert = jest.spyOn(Alert, "alert");
+  it("after the exit keeps only the way back, small; Marcar asks before opening the day again", async () => {
     const out = { type: "end", time: "18:04", at: "2026-12-08T00:04:00Z" };
     mockedFetch.mockResolvedValue(home(day([start, out], ["start"])));
     await renderHome();
 
-    expect(await screen.findByText("Jornada terminada a las 18:04")).toBeTruthy();
+    // The total stays hidden with the hours: the exit time is said instead.
+    expect(await screen.findByText("Jornada completa · salió a las 18:04")).toBeTruthy();
+    expect(screen.getByLabelText("Comida, sin marca")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Regresé a trabajar" }));
-    expect(router.push).not.toHaveBeenCalled();
-    expect(alert).toHaveBeenCalledWith("¿Regresó a trabajar?", "Se registrará una nueva entrada y su jornada se abrirá de nuevo.", expect.any(Array));
-
-    const buttons = alert.mock.calls[0]?.[2] ?? [];
-    await act(() => {
-      buttons.find((button) => button.text === "Sí, regresé")?.onPress?.();
-    });
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "start" } });
+  });
+
+  it("says «terminada», not «completa», when the day ended short of its hours", async () => {
+    const out = { type: "end", time: "09:05", at: "2026-12-07T15:05:00Z" };
+    mockedFetch.mockResolvedValue(home(day([start, out], ["start"])));
+    await renderHome();
+
+    expect(await screen.findByText("Jornada terminada · salió a las 9:05")).toBeTruthy();
+    expect(screen.queryByText(/Jornada completa/)).toBeNull();
+  });
+
+  it.each([null, 0])("says «terminada» when there was no agreed day to complete (schedule %p)", async (minutes) => {
+    const out = { type: "end", time: "18:04", at: "2026-12-08T00:04:00Z" };
+    mockedFetch.mockResolvedValue(home({ ...day([start, out], ["start"]), schedule: minutes === null ? null : { start: null, minutes } }));
+    await renderHome();
+
+    expect(await screen.findByText("Jornada terminada · salió a las 18:04")).toBeTruthy();
+    expect(screen.queryByText(/Jornada completa/)).toBeNull();
+  });
+
+  it("puts the amber note of a flagged mark right under the card, before the day's summary", async () => {
+    useSession.setState({ verifiedAt: NOW });
+    useMarkFlags.setState({ date: "2026-12-07", flags: { "start@9:02": { reason: "outside_zone", meters: 600 } } });
+    await renderHome();
+
+    await screen.findByText(/La entrada de las 9:02 quedó fuera de la zona/);
+    // In the order of the screen: the note first, then the summary.
+    const [first, second] = screen.getAllByText(/quedó fuera de la zona|^Sale a las/);
+    expect(first).toHaveTextContent(/quedó fuera de la zona/);
+    expect(second).toHaveTextContent(/^Sale a las/);
+    useMarkFlags.setState({ date: null, flags: {} });
   });
 
   it("leaves vacations out of Hoy: they live in Semana", async () => {
@@ -257,7 +337,9 @@ describe("Hoy", () => {
     mockedFetch.mockResolvedValue(home(day([], ["start"])));
     await renderHome();
 
-    expect(await screen.findByText("Su jornada: 8 h desde las 9:00")).toBeTruthy();
+    expect(await screen.findByText("de 9:00 a 17:00")).toBeTruthy();
+    expect(screen.getByText("Aún no marca su entrada")).toBeTruthy();
+    expect(screen.getByLabelText("Entrada, sigue, a las 9:00")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Ver mis horas" })).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Marcar entrada" }));
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "start" } });
@@ -326,13 +408,13 @@ describe("Hoy", () => {
     useFlash.setState({ message: { title: "Canceló la verificación.", body: "No se registró ninguna marca." } });
     await renderHome();
 
-    expect(await screen.findByText("Canceló la verificación.")).toBeTruthy();
-    expect(screen.getByText("No se registró ninguna marca.")).toBeTruthy();
+    expect(await screen.findByText(/Canceló la verificación\./)).toBeTruthy();
+    expect(screen.getByText(/No se registró ninguna marca\./)).toBeTruthy();
     await act(() => {
       jest.advanceTimersByTime(4_000);
     });
 
-    expect(screen.queryByText("Canceló la verificación.")).toBeNull();
+    expect(screen.queryByText(/Canceló la verificación\./)).toBeNull();
     expect(useFlash.getState().message).toBeNull();
     jest.useRealTimers();
   });

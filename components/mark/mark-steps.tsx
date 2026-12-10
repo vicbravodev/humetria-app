@@ -1,141 +1,161 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import Animated from "react-native-reanimated";
 
+import { BottomSheet } from "../../lib/components/BottomSheet";
 import { Button } from "../../lib/components/Button";
-import { Icon, ICONS } from "../../lib/components/Icon";
+import { Dialog } from "../../lib/components/Dialog";
+import { Icon, ICONS, type IconName } from "../../lib/components/Icon";
 import { Shake } from "../../lib/components/Motion";
 import type { Confirmation } from "../../lib/mark-confirm";
-import { fonts, useTheme } from "../../lib/tokens";
+import { biometricKind } from "../../lib/evidence-words";
+import { distanceLabel, nearestZone } from "../../lib/geo";
+import { enterPop } from "../../lib/motion";
+import type { Position, Zone } from "../../lib/punch";
+import { useTheme } from "../../lib/tokens";
+import { useBiometricName } from "../../hooks/use-biometric-name";
+import type { Unlocated } from "../../hooks/use-mark-flow";
 
-const ARCH = "M10 49V33A22 22 0 0 1 54 33V49";
-const ARCH_LENGTH = 16 * 2 + Math.PI * 22;
-
-/** A sheet at the bottom, over the page, as the canvas draws every step of Marcar. */
+/** Every step of Marcar is a sheet at the bottom, as the canvas draws it. */
 function Sheet({ children, live = false }: { children: ReactNode; live?: boolean }) {
+  return <BottomSheet live={live}>{children}</BottomSheet>;
+}
+
+/** The question before a mark easy to get wrong: the system's dialog, as the canvas draws it. */
+export function ConfirmStep({ confirmation, onConfirm, onCancel }: { confirmation: Confirmation; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Dialog
+      title={confirmation.title}
+      body={confirmation.body}
+      icon={confirmation.confirm === "Marcar mi regreso" ? ICONS.enter : ICONS.exit}
+      buttons={[{ label: "Cancelar", onPress: onCancel }, { label: confirmation.confirm, onPress: onConfirm, primary: true }]}
+    />
+  );
+}
+
+type StepState = "ok" | "run" | "warn" | "todo";
+
+/** One step of the verification, as the canvas draws it: its mark (check, spinner, amber, empty), what it is and how it goes. */
+function Step({ icon, title, detail, state, last = false }: { icon: IconName; title: string; detail: string; state: StepState; last?: boolean }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
+  const tone = state === "ok" ? theme.ok : state === "warn" ? theme.warn : theme.ink2;
   return (
     <View
-      accessibilityLiveRegion={live ? "polite" : "none"}
-      style={[styles.sheet, { backgroundColor: theme.card, borderRadius: Platform.OS === "android" ? 28 : 40, marginBottom: Math.max(insets.bottom - 26, 8) }]}
+      accessible
+      accessibilityLabel={`${title}: ${detail}`}
+      style={[styles.step, last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.line }]}
     >
-      <View style={[styles.grabber, { backgroundColor: theme.separator }]} />
-      {children}
-    </View>
-  );
-}
-
-function Hours({ hours }: { hours: NonNullable<Confirmation["hours"]> }) {
-  const theme = useTheme();
-  const filled = Math.min(1, Math.max(0, hours.share)) * ARCH_LENGTH;
-  return (
-    <View style={[styles.hours, { backgroundColor: Platform.OS === "android" ? theme.container : theme.background }]}>
-      <Svg width={64} height={46} viewBox="0 5 64 46">
-        <Path d={ARCH} fill="none" stroke={theme.separator} strokeWidth={7} strokeLinecap="round" />
-        {filled > 0 ? <Path d={ARCH} fill="none" stroke={theme.primary} strokeWidth={7} strokeLinecap="round" strokeDasharray={[filled, ARCH_LENGTH]} /> : null}
-      </Svg>
-      <View style={styles.hoursText}>
-        <Text style={[styles.worked, { color: theme.foreground }]}>{hours.worked}</Text>
-        <Text style={[styles.rest, { color: theme.mutedForeground }]}>
-          {`${hours.rest} `}
-          <Text style={[styles.remaining, { color: theme.foreground }]}>{hours.remaining}</Text>
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-export function ConfirmStep({ confirmation, onConfirm, onCancel }: { confirmation: Confirmation; onConfirm: () => void; onCancel: () => void }) {
-  const theme = useTheme();
-  return (
-    <Sheet>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>{confirmation.title}</Text>
-      {confirmation.hours !== undefined ? <Hours hours={confirmation.hours} /> : null}
-      <Text style={[styles.body, { color: theme.mutedForeground }]}>{confirmation.body}</Text>
-      <Button title={confirmation.confirm} onPress={onConfirm} />
-      <Button title="No, volver" kind="secondary" onPress={onCancel} />
-    </Sheet>
-  );
-}
-
-function Check({ label, state, last = false }: { label: string; state: "done" | "working"; last?: boolean }) {
-  const theme = useTheme();
-  return (
-    <View style={[styles.check, last ? null : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.separator }]}>
-      {state === "done" ? (
-        <View style={[styles.dot, { backgroundColor: theme.primary }]}>
-          <Icon name={ICONS.check} color={theme.primaryForeground} size={15} />
+      {state === "ok" ? (
+        <Animated.View entering={enterPop()} style={[styles.mark, { backgroundColor: theme.ok }]}>
+          <Icon name={ICONS.check} color="#FFFFFF" size={16} />
+        </Animated.View>
+      ) : state === "run" ? (
+        <ActivityIndicator color={theme.acc} style={styles.mark} />
+      ) : state === "warn" ? (
+        <View style={[styles.mark, { backgroundColor: theme.warnBg }]}>
+          <Icon name={ICONS.warn} color={theme.warn} size={16} />
         </View>
       ) : (
-        <ActivityIndicator color={theme.primary} style={styles.dotBox} />
+        <View style={[styles.mark, styles.empty, { borderColor: theme.line }]} />
       )}
-      <Text style={[styles.checkLabel, { color: theme.foreground }]}>{label}</Text>
-      <Text style={[styles.checkState, { color: theme.mutedForeground }]}>{state === "done" ? "Listo" : "Buscando…"}</Text>
+      <View style={styles.stepText}>
+        <Text style={[styles.stepTitle, { color: theme.ink }]}>{title}</Text>
+        <Text style={[styles.stepDetail, { color: tone }]}>{detail}</Text>
+      </View>
+      <Icon name={icon} color={theme.ink3} size={22} />
     </View>
   );
 }
 
-export function VerifyingStep({ withCode, located }: { withCode: boolean; located: boolean | null }) {
+/** What the position step says: the truth of the reading, never «Lista» without one. */
+function locationStep(location: Exclude<VerifyingProps["location"], null>, zones: readonly Zone[]): { detail: string; state: StepState } {
+  if (location === "searching") return { detail: "Buscando…", state: "run" };
+  if (location === "none") return { detail: "Sin lectura: su marca irá sin ubicación", state: "warn" };
+  const near = nearestZone(location, zones);
+  if (near === null) return { detail: `Lista: precisión de ±${distanceLabel(Math.round(location.accuracy))}`, state: "ok" };
+  return near.inside
+    ? { detail: `Lista: a ${distanceLabel(near.meters)} del centro, en la zona`, state: "ok" }
+    : { detail: `Lista: a ${distanceLabel(near.meters)} de la zona`, state: "warn" };
+}
+
+interface VerifyingProps {
+  /** «salida a comer»: what is being marked, in words. */
+  markName: string;
+  withCode: boolean;
+  location: "searching" | "none" | Position | null;
+  /** The key signed: the face is ticked and the mark is on its way. */
+  signed: boolean;
+  zones: readonly Zone[];
+}
+
+/** «Marcando su salida a comer»: the code, the position and the key, each said as it truly goes, then the sending. */
+export function VerifyingStep({ markName, withCode, location, signed, zones }: VerifyingProps) {
   const theme = useTheme();
+  const biometric = useBiometricName();
+  const kind = biometricKind(biometric);
+  const located = location === null ? null : locationStep(location, zones);
   return (
     <Sheet live>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>Verificando</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>{`Marcando su ${markName}`}</Text>
       <View>
-        {withCode ? <Check label="Código del centro" state="done" /> : null}
-        <Check label="Su ubicación" state={located === null ? "working" : "done"} />
-        <Check label="Su llave" state="working" last />
+        {withCode ? <Step icon={ICONS.qr} title="Código del centro" detail="Leído" state="ok" /> : null}
+        {located === null ? null : <Step icon={ICONS.pin} title="Su ubicación" detail={located.detail} state={located.state} />}
+        <Step icon={kind === "face" ? ICONS.faceid : kind === "finger" ? ICONS.fingerprint : ICONS.pinCode} title="Que es usted" detail={signed ? "Listo" : `Esperando ${biometric}…`} state={signed ? "ok" : "run"} />
+        <Step icon={ICONS.send} title="Envío" detail={signed ? "Enviando…" : "Al terminar lo anterior"} state={signed ? "run" : "todo"} last />
       </View>
-      <Text style={[styles.hint, { color: theme.mutedForeground }]}>Cada paso se palomea con una vibración suave.</Text>
+      <Text style={[styles.hint, { color: theme.ink2 }]}>Cada paso se palomea con una vibración suave.</Text>
     </Sheet>
   );
 }
 
-/** No position came in time: the person searches again or marks without one, knowing it is told. */
-export function UnlocatedStep({ onRetry, onWithout }: { onRetry: () => void; onWithout: () => void }) {
+/** What the sheet says of marking with no position, as the server will take it. */
+const WITHOUT_WORDS: Record<Unlocated, string> = {
+  taken: "Si marca sin ubicación, la marca se guarda señalada sin ubicación.",
+  maybe: "Si su centro lo permite, la marca se guarda señalada sin ubicación; si no, se lo diremos.",
+  refused: "Su centro pide la ubicación para marcar.",
+};
+
+/** No position came in time: the person searches again or, where the server may take it, marks without one. */
+export function UnlocatedStep({ without, onRetry, onWithout, onBack }: { without: Unlocated; onRetry: () => void; onWithout: () => void; onBack: () => void }) {
   const theme = useTheme();
   return (
     <Sheet live>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>No encontramos su ubicación</Text>
-      <Text style={[styles.body, { color: theme.foreground }]}>
-        Su teléfono no la dio a tiempo. Salga a un lugar abierto o espere unos segundos e intente de nuevo. Si marca sin
-        ubicación, la marca se guarda señalada sin ubicación.
-      </Text>
+      <Shake style={styles.words}>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>No encontramos su ubicación</Text>
+        <Text style={[styles.body, { color: theme.ink }]}>
+          {`Su teléfono no la dio a tiempo. Salga a un lugar abierto o espere unos segundos e intente de nuevo. ${WITHOUT_WORDS[without]}`}
+        </Text>
+      </Shake>
       <Button title="Intentar de nuevo" onPress={onRetry} />
-      <Button title="Marcar sin ubicación" kind="secondary" onPress={onWithout} />
+      {without === "refused" ? <Button title="Volver" kind="plain" onPress={onBack} /> : <Button title="Marcar sin ubicación" kind="plain" onPress={onWithout} />}
     </Sheet>
   );
 }
 
-export function RefusedStep({ message, onBack }: { message: string; onBack: () => void }) {
+/** The server said no: why, in its words (with the distance the phone read), another try where it can help, and back. */
+export function RefusedStep({ message, onRetry, onBack }: { message: string; onRetry?: () => void; onBack: () => void }) {
   const theme = useTheme();
   return (
     <Sheet>
       <Shake style={styles.words}>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>No se registró la marca</Text>
-        <Text style={[styles.body, { color: theme.foreground }]}>{message}</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>No se registró la marca</Text>
+        <Text style={[styles.body, { color: theme.ink }]}>{message}</Text>
       </Shake>
-      <Button title="Volver" onPress={onBack} />
+      {onRetry === undefined ? null : <Button title="Intentar otra vez" onPress={onRetry} />}
+      <Button title="Volver" kind={onRetry === undefined ? "prominent" : "plain"} onPress={onBack} />
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { paddingTop: 10, paddingHorizontal: 20, paddingBottom: 24, gap: 12, marginHorizontal: 8 },
-  grabber: { alignSelf: "center", width: 36, height: 5, borderRadius: 3 },
-  title: { fontSize: 22, fontFamily: fonts.semibold, marginTop: 6 },
+  title: Platform.OS === "android" ? { fontSize: 24, lineHeight: 32, marginTop: 12 } : { fontSize: 22, lineHeight: 28, fontWeight: "700", marginTop: 12 },
   words: { gap: 12 },
-  body: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular },
-  hours: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 22 },
-  hoursText: { flex: 1 },
-  worked: { fontSize: 30, lineHeight: 34, fontFamily: fonts.semibold, letterSpacing: -0.3 },
-  rest: { fontSize: 15, lineHeight: 20, fontFamily: fonts.regular },
-  remaining: { fontFamily: fonts.semibold },
-  check: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
-  dot: { width: 26, height: 26, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  dotBox: { width: 26, height: 26 },
-  checkLabel: { flex: 1, fontSize: 17, fontFamily: fonts.regular },
-  checkState: { fontSize: 15, fontFamily: fonts.regular },
-  hint: { fontSize: 14, fontFamily: fonts.regular },
+  body: { fontSize: 15, lineHeight: 21, fontWeight: "400" },
+  step: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 64 },
+  mark: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  empty: { borderWidth: 2 },
+  stepText: { flex: 1, paddingVertical: 8 },
+  stepTitle: { fontSize: Platform.OS === "android" ? 16 : 17, lineHeight: 22, fontWeight: Platform.OS === "android" ? "500" : "600" },
+  stepDetail: { fontSize: 14, lineHeight: 19 },
+  hint: { fontSize: 14, fontWeight: "400" },
 });

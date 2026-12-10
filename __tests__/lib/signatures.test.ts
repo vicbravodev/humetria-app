@@ -3,6 +3,7 @@ import {
   actaHow,
   actaTitle,
   actaLine,
+  correctionLine,
   correctionTitle,
   documentSections,
   fetchActas,
@@ -65,8 +66,15 @@ describe("the lists of Mis firmas", () => {
 });
 
 describe("the words of Mis firmas", () => {
-  it("names an acta by its folio and its day", () => {
-    expect(actaLine(ACTA)).toBe("ACT-2026-7F3K92QD · 7 dic");
+  it("says of each acta what kind it is and its day, as the canvas lists them", () => {
+    expect(actaLine({ ...ACTA, kind: "attendance.agreement" })).toEqual({ icon: "signature", line: "Acuerdo · 7 dic" });
+    expect(actaLine({ ...ACTA, kind: "attendance.week" })).toEqual({ icon: "calendar", line: "Semana · firmada el 7 dic" });
+    expect(actaLine({ ...ACTA, kind: "onboarding.contract" })).toEqual({ icon: "document", line: "Contrato · acuse del 7 dic" });
+    expect(actaLine({ ...ACTA, kind: "disclosure.policy", kindLabel: "Política" })).toEqual({ icon: "document", line: "Política · 7 dic" });
+  });
+
+  it("says when a correction was asked", () => {
+    expect(correctionLine(CORRECTION)).toBe("Corrección · pedida el 7 dic");
   });
 
   it("names the week of a week's answer as a person reads it, not as a date of the database", () => {
@@ -88,12 +96,17 @@ describe("the words of Mis firmas", () => {
     expect(correctionTitle(CORRECTION)).toBe("Corrección del lunes 30");
   });
 
-  it("says how a mark was taken and what RH decided of one without internet", () => {
-    expect(markHow({ ...MARK, method: "qr_and_geofence", review: null })).toBe("Con el código del centro");
-    expect(markHow({ ...MARK, method: "geofence", review: null })).toBe("Con su ubicación");
-    expect(markHow(MARK)).toBe("Sin internet · Verificada");
-    expect(markHow({ ...MARK, review: "incorrect" })).toBe("Sin internet · No coincidió");
-    expect(markHow({ ...MARK, method: "offline_declared", review: null })).toBe("Sin internet · Por revisar");
+  it("says when and how a mark was taken («Hoy 18:24 · con su ubicación»: never «en zona», the method does not say), and what RH decided of one without internet", () => {
+    const today = "2026-12-05";
+    expect(markHow({ ...MARK, method: "qr_and_geofence", review: null }, today)).toBe("Hoy 15:02 · QR del centro · con su ubicación");
+    expect(markHow({ ...MARK, method: "geofence", review: null }, today)).toBe("Hoy 15:02 · con su ubicación");
+    expect(markHow({ ...MARK, method: "field_unlocated", review: null }, today)).toBe("Hoy 15:02 · en campo, sin ubicación");
+    expect(markHow({ ...MARK, method: "geofence", review: null }, "2026-12-06")).toBe("Ayer 15:02 · con su ubicación");
+    expect(markHow({ ...MARK, method: "geofence", review: null }, "2026-12-09")).toBe("15:02 · con su ubicación");
+    expect(markHow(MARK, today)).toBe("Hoy 15:02 · sin internet · verificada");
+    expect(markHow({ ...MARK, review: "incorrect" }, today)).toBe("Hoy 15:02 · sin internet · no coincidió");
+    expect(markHow({ ...MARK, method: "offline_declared", review: null }, today)).toBe("Hoy 15:02 · sin internet · por revisar");
+    expect(markHow({ ...MARK, method: "nuevo", review: null }, today)).toBe("Hoy 15:02 · con su llave");
   });
 
   it("puts actas and corrections together by month, the newest first", () => {

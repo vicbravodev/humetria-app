@@ -22,6 +22,8 @@ jest.mock("expo-secure-store", () => ({
 }));
 jest.mock("expo-haptics", () => ({
   notificationAsync: jest.fn(() => Promise.resolve()),
+  impactAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: "light" },
   selectionAsync: jest.fn(() => Promise.resolve()),
   NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
 }));
@@ -94,9 +96,11 @@ describe("Firmar el acuerdo", () => {
     expect(await screen.findByText("Acepto registrar mi asistencia con la llave de este teléfono.")).toBeTruthy();
     expect(screen.getByRole("header", { name: "Acuerdo de registro electrónico" })).toBeTruthy();
     expect(screen.getByRole("header", { name: "Cómo se registra" })).toBeTruthy();
+    expect(screen.getByText("Lo firma una vez antes de su primera marca.")).toBeTruthy();
     expect(screen.getByText("1 de 2 · Leer")).toBeTruthy();
-    expect(await screen.findByText("Alba del Bajío · versión vigente")).toBeTruthy();
-    expect(screen.getByText("Se firma una vez por versión.")).toBeTruthy();
+    expect(await screen.findByLabelText("Alba del Bajío")).toBeTruthy();
+    expect(screen.getByText("Versión 4")).toBeTruthy();
+    expect(screen.getByText("Se firma una vez por versión. Su acta queda en Mis firmas.")).toBeTruthy();
     expect(signAgreement).not.toHaveBeenCalled();
   });
 
@@ -116,7 +120,9 @@ describe("Firmar el acuerdo", () => {
 
     expect(screen.getByRole("header", { name: "Trace su firma" })).toBeTruthy();
     expect(screen.getByText("2 de 2")).toBeTruthy();
+    expect(screen.getByText("2 de 2 · Firmar")).toBeTruthy();
     expect(screen.getByText("Ximena Chávez · 7 de diciembre de 2026")).toBeTruthy();
+    expect(screen.getByText(/^Se abre con /)).toBeTruthy();
   });
 
   it("lets the phone turn sideways only while the person traces", async () => {
@@ -137,7 +143,9 @@ describe("Firmar el acuerdo", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
 
     expect(await screen.findByText("Acuerdo firmado")).toBeTruthy();
-    expect(screen.getByText("Ya puede marcar con este teléfono. Su acta queda en Cuenta.")).toBeTruthy();
+    expect(screen.getByRole("image", { name: /^Sello: acuerdo firmado, / })).toBeTruthy();
+    expect(screen.getByText("Ya puede marcar con este teléfono")).toBeTruthy();
+    expect(screen.getByText("Su acta queda en Cuenta › Mis firmas.")).toBeTruthy();
     expect(screen.getByText("Trazo y su llave")).toBeTruthy();
     expect(screen.getByText("Firmado")).toBeTruthy();
     expect(signAgreement).toHaveBeenCalledWith("alba", "s-1", 4, { w: 1000, h: 400, strokes: [[[0, 0], [1000, 400]]] });
@@ -159,7 +167,7 @@ describe("Firmar el acuerdo", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
     await fireEvent.press(screen.getByRole("button", { name: "No puedo trazar" }));
     expect(screen.getByRole("header", { name: "Firmar solo con su llave" })).toBeTruthy();
-    expect(screen.getByText("Si no puede trazar, firme solo con su llave. El acta lo dirá y mostrará su nombre: Ximena Chávez.")).toBeTruthy();
+    expect(screen.getByText("Vale igual. El acta dirá que no trazó y mostrará su nombre: Ximena Chávez.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Firmar con mi llave" }));
 
     expect(await screen.findByText("Acuerdo firmado")).toBeTruthy();
@@ -199,6 +207,16 @@ describe("Firmar el acuerdo", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Volver a trazar" }));
 
     expect(screen.getByRole("header", { name: "Trace su firma" })).toBeTruthy();
+  });
+
+  it("lowers the sheet back to the text, as dragging it down does", async () => {
+    await renderAgreement();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Firmar el acuerdo" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Bajar la hoja" }));
+
+    expect(screen.queryByRole("header", { name: "Trace su firma" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Firmar el acuerdo" })).toBeTruthy();
   });
 
   it("goes back to Inicio to mark once signed", async () => {

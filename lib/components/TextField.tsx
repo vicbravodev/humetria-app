@@ -1,6 +1,6 @@
 import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { fonts, spacing, useTheme } from "../tokens";
+import { spacing, useTheme } from "../tokens";
 
 interface TextFieldProps {
   label: string;
@@ -46,8 +46,8 @@ export function TextField({ label, value, onChange, error, accessibilityLabel, c
 
 const styles = StyleSheet.create({
   field: { gap: 6 },
-  label: { fontSize: 13, fontFamily: fonts.medium, marginHorizontal: spacing.md },
-  input: { minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 17, fontFamily: fonts.regular },
+  label: { fontSize: 13, fontWeight: "500", marginHorizontal: spacing.md },
+  input: { minHeight: 48, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 17, fontWeight: "400" },
   multiline: { minHeight: 80, textAlignVertical: "top" },
-  error: { fontSize: 14, fontFamily: fonts.regular, marginHorizontal: spacing.md },
+  error: { fontSize: 14, fontWeight: "400", marginHorizontal: spacing.md },
 });

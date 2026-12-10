@@ -60,7 +60,7 @@ export function MarkTimeline({ rows }: { rows: readonly TimelineRow[] }) {
               <View style={[styles.line, { backgroundColor: index < rows.length - 1 ? theme.separator : "transparent" }]} />
             </View>
             <Text style={[styles.time, { color: later ? theme.mutedForeground : theme.foreground, fontFamily: row.state === "done" ? fonts.semibold : fonts.regular }]}>{row.time ?? ""}</Text>
-            <Text style={[styles.label, { color: later ? theme.mutedForeground : theme.foreground, fontFamily: row.state === "next" ? fonts.semibold : fonts.regular }]}>{row.label}</Text>
+            <Text style={[styles.label, { color: later ? theme.mutedForeground : theme.foreground, fontWeight: row.state === "next" ? "600" : "400" }]}>{row.label}</Text>
             {proof}
           </Enter>
         );
@@ -71,7 +71,7 @@ export function MarkTimeline({ rows }: { rows: readonly TimelineRow[] }) {
 
 const styles = StyleSheet.create({
   box: { gap: 0 },
-  title: { fontSize: 14, fontFamily: fonts.medium, marginBottom: 6 },
+  title: { fontSize: 14, fontWeight: "500", marginBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", minHeight: 46, gap: 12 },
   rail: { width: 14, alignSelf: "stretch", alignItems: "center", gap: 4 },
   line: { flex: 1, width: 2 },
@@ -83,5 +83,5 @@ const styles = StyleSheet.create({
   label: { flex: 1, fontSize: 17 },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 10, flexShrink: 1 },
   chip: { flexDirection: "row", alignItems: "center", gap: 3 },
-  chipText: { fontSize: 13, fontFamily: fonts.regular },
+  chipText: { fontSize: 13, fontWeight: "400" },
 });
