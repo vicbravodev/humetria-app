@@ -16,7 +16,7 @@ import type { InvitationInput } from "./invitation-token";
 import { getItem, removeItem, setItem } from "./storage";
 
 const DEVICE_KEY = "worker_device";
-const PENDING_KEY = "worker_pending_registration";
+export const PENDING_KEY = "worker_pending_registration";
 
 export interface StoredDevice extends PhoneKey {
   slug: string;

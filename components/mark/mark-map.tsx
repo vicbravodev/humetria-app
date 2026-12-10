@@ -24,7 +24,7 @@ export function MarkMap({ at, zone, label, height }: MarkMapProps) {
   const zoom = fitZoom(view.center.latitude, view.reach, height);
 
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ height, backgroundColor: theme.container }}>
+    <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ height, overflow: "hidden", backgroundColor: theme.container }}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         {Platform.OS === "ios" ? (
           <AppleMaps.View

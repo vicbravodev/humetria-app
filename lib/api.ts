@@ -13,7 +13,7 @@ export function apiUrl(path: string, baseUrl: string = API_BASE_URL): string {
 }
 
 export const API_BASE = apiUrl("/api/worker/v1");
-export const APP_VERSION = "1.1.0";
+export const APP_VERSION = "1.1.1";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -34,6 +34,30 @@ export interface ApiRequestOptions {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: Record<string, unknown>;
   sessionToken?: string;
+}
+
+type SessionRejectedListener = (sessionToken: string) => void;
+const sessionRejectedListeners = new Set<SessionRejectedListener>();
+
+/**
+ * Hears every call whose session the server ended (a 401 with the token), wherever it was made: Hoy, a tab, a mark. The app
+ * asks to enter again right then, instead of letting the person move around a frozen screen. Returns how to stop hearing.
+ */
+export function onSessionRejected(listener: SessionRejectedListener): () => void {
+  sessionRejectedListeners.add(listener);
+  return () => {
+    sessionRejectedListeners.delete(listener);
+  };
+}
+
+// An unusable key ends more than the session (the device is forgotten): whoever entered handles it.
+function failed(code: string, status: number, payload: unknown, sessionToken: string | undefined): ApiError {
+  if (status === 401 && sessionToken !== undefined && code !== "key_unusable") {
+    sessionRejectedListeners.forEach((listener) => {
+      listener(sessionToken);
+    });
+  }
+  return new ApiError(code, status, payload);
 }
 
 function errorCode(body: unknown): string {
@@ -67,7 +91,7 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
   }
 
   const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(errorCode(payload), response.status, payload);
+  if (!response.ok) throw failed(errorCode(payload), response.status, payload, sessionToken);
   return payload;
 }
 
@@ -92,5 +116,5 @@ export async function apiFetchText(path: string, sessionToken: string): Promise<
   } catch {
     // A page, not the contract's error.
   }
-  throw new ApiError(errorCode(payload), response.status, payload);
+  throw failed(errorCode(payload), response.status, payload, sessionToken);
 }

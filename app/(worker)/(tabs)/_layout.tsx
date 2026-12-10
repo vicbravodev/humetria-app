@@ -16,6 +16,7 @@ export default function TabsLayout() {
   const { data } = useHome(session);
   useOfflineSync(session);
   useNotificationLinks();
+  const content = { backgroundColor: theme.background };
   const pending = data === undefined ? 0 : pendingTotal(data.sections);
   const company = data?.company;
 
@@ -26,20 +27,20 @@ export default function TabsLayout() {
 
   return (
     <NativeTabs tintColor={theme.primary}>
-      <NativeTabs.Trigger name="index">
+      <NativeTabs.Trigger name="index" contentStyle={content}>
         <NativeTabs.Trigger.Label>Hoy</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "clock", selected: "clock.fill" }} md="schedule" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="week">
+      <NativeTabs.Trigger name="week" contentStyle={content}>
         <NativeTabs.Trigger.Label>Semana</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="pending">
+      <NativeTabs.Trigger name="pending" contentStyle={content}>
         <NativeTabs.Trigger.Label>Pendientes</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "tray", selected: "tray.fill" }} md="inbox" />
         {pending > 0 ? <NativeTabs.Trigger.Badge>{String(pending)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="account">
+      <NativeTabs.Trigger name="account" contentStyle={content}>
         <NativeTabs.Trigger.Label>Cuenta</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "person", selected: "person.fill" }} md="person" />
       </NativeTabs.Trigger>
