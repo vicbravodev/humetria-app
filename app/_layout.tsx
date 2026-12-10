@@ -14,11 +14,13 @@ import { forgetPreviousInstall } from "../lib/fresh-install";
 import { defineArrivalReminder } from "../lib/arrival";
 import { navigationTheme } from "../lib/navigation-theme";
 import { defineOfflineDelivery } from "../lib/offline/background";
+import { showNoticesWhileOpen } from "../lib/push";
 import { useTheme } from "../lib/tokens";
 
 listenToAppFocus();
 defineOfflineDelivery();
 defineArrivalReminder();
+showNoticesWhileOpen();
 void keepPortrait();
 
 export default function RootLayout() {

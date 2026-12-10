@@ -18,12 +18,12 @@ jest.mock("expo-notifications", () => ({
   getLastNotificationResponse: jest.fn(() => null),
 }));
 
-function response(url: unknown): NotificationResponse {
+function response(url: unknown, kind?: string): NotificationResponse {
   return {
     actionIdentifier: "expo.modules.notifications.actions.DEFAULT",
     notification: {
       date: 0,
-      request: { identifier: "exit-reminder", content: { title: null, subtitle: null, body: null, data: { url }, sound: null, categoryIdentifier: null, launchImageName: null, badge: null, attachments: [], threadIdentifier: null }, trigger: null },
+      request: { identifier: "exit-reminder", content: { title: null, subtitle: null, body: null, data: kind === undefined ? { url } : { kind }, sound: null, categoryIdentifier: null, launchImageName: null, badge: null, attachments: [], threadIdentifier: null }, trigger: null },
     },
   };
 }
@@ -71,6 +71,16 @@ describe("useNotificationLinks", () => {
     });
 
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "end" } });
+  });
+
+  it("opens the screen of a notice of the server by its kind", async () => {
+    jest.mocked(getLastNotificationResponse).mockReturnValueOnce(response(undefined, "correction_resolved"));
+
+    await renderHook(() => {
+      useNotificationLinks();
+    });
+
+    expect(router.push).toHaveBeenCalledWith("/week");
   });
 
   it("follows a notification tapped while the app is open, and stops listening when it goes", async () => {
