@@ -1,4 +1,5 @@
 import appConfig from "../app.json";
+import { APP_VERSION } from "../lib/api";
 
 describe("app.json", () => {
   it("addresses the worker as «usted» in the Face ID permission", () => {
@@ -165,5 +166,40 @@ describe("the Android permissions Google Play reviews", () => {
 
   it("never draws over other apps: the system's template asks for it and Humetría does not use it", () => {
     expect(appConfig.expo.android.blockedPermissions).toEqual(expect.arrayContaining(["android.permission.SYSTEM_ALERT_WINDOW"]));
+  });
+});
+
+describe("the updates over the air", () => {
+  // An update only reaches builds with the same native fingerprint, so JavaScript never lands on a build without the native
+  // code it expects (the hardware key, the widget, a permission).
+  it("reach only builds whose native code is the same", () => {
+    expect(appConfig.expo.runtimeVersion).toEqual({ policy: "fingerprint" });
+  });
+
+  it("come from Humetría's EAS project", () => {
+    expect(appConfig.expo.updates.url).toBe(`https://u.expo.dev/${appConfig.expo.extra.eas.projectId}`);
+  });
+
+  // Checked at launch and downloaded in the background: opening the app never waits on the network to mark.
+  it("never make the app wait at launch", () => {
+    expect(appConfig.expo.updates.checkAutomatically).toBe("ON_LOAD");
+    expect(appConfig.expo.updates.fallbackToCacheTimeout).toBe(0);
+  });
+});
+
+describe("the version the app tells the server", () => {
+  // The server turns away versions under WORKER_APP_MIN_VERSION (426, «Actualice la app»), so the header has to move with
+  // every store release; the release workflow also refuses a tag that is not this version.
+  it("is the version in app.json", () => {
+    expect(APP_VERSION).toBe(appConfig.expo.version);
+  });
+});
+
+describe("the store release", () => {
+  // Each store release moves these three together; the stores refuse a build number they already have.
+  it("is 1.2.0, iOS build 3 and Android versionCode 4", () => {
+    expect(appConfig.expo.version).toBe("1.2.0");
+    expect(appConfig.expo.ios.buildNumber).toBe("3");
+    expect(appConfig.expo.android.versionCode).toBe(4);
   });
 });

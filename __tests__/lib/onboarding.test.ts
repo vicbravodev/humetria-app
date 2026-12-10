@@ -1,4 +1,4 @@
-import { ApiError, apiFetch } from "../../lib/api";
+import { APP_VERSION, ApiError, apiFetch } from "../../lib/api";
 import { fetchOnboarding, readSign, saveData, signDocument, uploadDocument, type Onboarding, type OnboardingData } from "../../lib/onboarding";
 import { withProof } from "../../lib/proof";
 import { signWithPhone } from "../../lib/unlock";
@@ -59,7 +59,7 @@ describe("uploadDocument", () => {
     const [url, init] = fetchSpy.mock.calls[1] ?? ["", undefined];
     expect(url).toBe("http://localhost/api/worker/v1/companies/alba/onboarding/documents/d-1");
     expect(init?.method).toBe("POST");
-    expect(init?.headers).toMatchObject({ Authorization: "Bearer s-1", "X-App-Version": "1.1.0" });
+    expect(init?.headers).toMatchObject({ Authorization: "Bearer s-1", "X-App-Version": APP_VERSION });
     expect(init?.body instanceof FormData ? init.body.get("file") : null).toBeInstanceOf(Blob);
   });
 
