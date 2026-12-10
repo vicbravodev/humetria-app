@@ -179,7 +179,7 @@ describe("Marcar", () => {
     serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
     await renderMark("start");
 
-    expect(await screen.findByText("Sin lectura: su marca irá sin ubicación")).toBeTruthy();
+    expect(await screen.findByText("Sin lectura a tiempo")).toBeTruthy();
     expect(screen.queryByText(/^Lista/)).toBeNull();
   });
 
@@ -282,73 +282,48 @@ describe("Marcar", () => {
     await expectMarked(null, null);
   });
 
+  // Victor, 2026-12-10: the app offers no way around the company's rules. Whether a mark is taken without a position is the
+  // policy RH set in the admin, and the server applies it: the phone never asks, never offers «Marcar sin ubicación».
   describe("when the phone gives no position in time", () => {
-    /** The mark answers what the person chose when it went with no position, as takeMark does. */
-    function markAsking() {
-      const chosen: (typeof POSITION | null)[] = [];
-      jest.mocked(takeMark).mockImplementation(async (attempt) => {
-        const at = await attempt.position;
-        if (at === null && attempt.onUnlocated !== undefined) chosen.push(await attempt.onUnlocated());
-        return taken;
-      });
-      return chosen;
-    }
+    const refusedWithout: MarkResult = { ok: false, reason: "no_location", next: ["start"], agreement: null, center: null };
 
     beforeEach(() => {
-      serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
-    });
-
-    // Victor, 2026-12-09: the first mark of the day went without a position, with nothing said.
-    it("asks before marking without it, and searches again when the person says so", async () => {
-      const chosen = markAsking();
-      jest.mocked(locate).mockResolvedValueOnce({ kind: "lost" }).mockResolvedValueOnce({ kind: "found", position: POSITION });
-      serve({ ...PUNCH, qrTypes: [], zones: [{ latitude: 20.58984, longitude: -100.39, radius: 80 }] }, home([], ["start"]));
-      await renderMark("start");
-
-      expect(await screen.findByText("No encontramos su ubicación")).toBeTruthy();
-      expect(notificationAsync).toHaveBeenCalledWith("warning");
-      await fireEvent.press(screen.getByText("Intentar de nuevo"));
-
-      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
-      expect(locate).toHaveBeenCalledTimes(2);
-      expect(chosen).toEqual([POSITION]);
-      // The mark went with the new reading: the sheet says it was inside the zone.
-      expect(screen.getByText("En la zona")).toBeTruthy();
-    });
-
-    it("asks again when the new search finds nothing either", async () => {
-      markAsking();
-      jest.mocked(locate).mockResolvedValue({ kind: "lost" });
-      await renderMark("start");
-
-      await fireEvent.press(await screen.findByText("Intentar de nuevo"));
-
-      expect(await screen.findByText("No encontramos su ubicación")).toBeTruthy();
-      expect(locate).toHaveBeenCalledTimes(2);
-    });
-
-    it("marks without it when the person chooses so", async () => {
-      const chosen = markAsking();
-      jest.mocked(locate).mockResolvedValue({ kind: "lost" });
-      await renderMark("start");
-
-      await fireEvent.press(await screen.findByText("Marcar sin ubicación"));
-
-      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
-      expect(chosen).toEqual([null]);
-      expect(locate).toHaveBeenCalledTimes(1);
-    });
-
-    // The server takes no mark without a position at a center with zones and no code (MarkPolicyCheck): it is not offered.
-    it("at a center with zones and no code, offers only another search or going back", async () => {
-      markAsking();
-      jest.mocked(locate).mockResolvedValue({ kind: "lost" });
       serve({ ...PUNCH, qrTypes: [], zones: [ZONE] }, home([], ["start"]));
+      jest.mocked(locate).mockResolvedValue({ kind: "lost" });
+    });
+
+    it("offers no way to mark without it: the mark goes and the policy of the server decides", async () => {
+      jest.mocked(takeMark).mockResolvedValue({ ...taken, flag: "no_location", evidence: "medium" });
       await renderMark("start");
 
-      expect(await screen.findByText(/Su centro pide la ubicación para marcar/)).toBeTruthy();
+      // Taken by the policy, flagged: the person reads it was marked without a position.
+      expect(await screen.findByText("Entrada registrada y señalada")).toBeTruthy();
+      expect(screen.getByText(/Marcó sin ubicación/)).toBeTruthy();
+      expect(screen.queryByText("No encontramos su ubicación")).toBeNull();
       expect(screen.queryByText("Marcar sin ubicación")).toBeNull();
-      await fireEvent.press(screen.getByText("Volver"));
+      await expectMarked(null, null);
+    });
+
+    it("says why when the policy asks for it, and searches again on another try, never offering to mark without it", async () => {
+      jest.mocked(takeMark).mockResolvedValueOnce(refusedWithout).mockResolvedValueOnce(taken);
+      jest.mocked(locate).mockResolvedValueOnce({ kind: "lost" }).mockResolvedValueOnce({ kind: "found", position: POSITION });
+      await renderMark("start");
+
+      expect(await screen.findByText("No se registró la marca")).toBeTruthy();
+      expect(screen.getByText(/Para marcar se necesita su ubicación en este momento/)).toBeTruthy();
+      expect(screen.queryByText("Marcar sin ubicación")).toBeNull();
+      await fireEvent.press(screen.getByText("Intentar otra vez"));
+
+      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+      expect(locate).toHaveBeenCalledTimes(2);
+      expect(await jest.mocked(takeMark).mock.calls[1]?.[0].position).toEqual(POSITION);
+    });
+
+    it("goes back without marking when the person leaves the refusal", async () => {
+      jest.mocked(takeMark).mockResolvedValue(refusedWithout);
+      await renderMark("start");
+
+      await fireEvent.press(await screen.findByText("Volver"));
 
       await waitFor(() => {
         expect(router.back).toHaveBeenCalled();
@@ -356,29 +331,12 @@ describe("Marcar", () => {
       expect(screen.queryByText("Entrada registrada")).toBeNull();
     });
 
-    // With the code read, the server takes it only if the center allows marks out of the zone: the phone cannot know.
-    it("with the code read at a center with zones, offers it saying the center may not take it", async () => {
-      const chosen = markAsking();
-      jest.mocked(locate).mockResolvedValue({ kind: "lost" });
-      serve({ ...PUNCH, zones: [ZONE] }, home([], ["start"]));
-      await renderMark("start");
-      await fireEvent.press(await screen.findByText("Cámara"));
-
-      expect(await screen.findByText(/Si su centro lo permite, la marca se guarda señalada sin ubicación/)).toBeTruthy();
-      await fireEvent.press(screen.getByText("Marcar sin ubicación"));
-
-      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
-      expect(chosen).toEqual([null]);
-    });
-
-    it("asks nothing when the person did not allow the location: the server says what to do", async () => {
-      const chosen = markAsking();
-      jest.mocked(locate).mockResolvedValue({ kind: "denied" });
+    it("says the reading did not come, never that the mark will go without it", async () => {
+      jest.mocked(takeMark).mockReturnValue(new Promise(() => undefined));
       await renderMark("start");
 
-      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
-      expect(screen.queryByText("No encontramos su ubicación")).toBeNull();
-      expect(chosen).toEqual([null]);
+      expect(await screen.findByText("Sin lectura a tiempo")).toBeTruthy();
+      expect(screen.queryByText(/irá sin ubicación/)).toBeNull();
     });
   });
 
