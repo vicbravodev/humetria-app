@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "../../lib/components/Button";
 import { CameraAsk } from "../../components/camera/camera-ask";
 import { readInvitation } from "../../lib/invitation-token";
-import { fonts } from "../../lib/tokens";
 
 /** The camera on the invitation's QR, from the letter or the screen of RH: one reading opens it. */
 export default function ScanInvitation() {
@@ -42,7 +41,7 @@ export default function ScanInvitation() {
       />
       <Text style={[styles.aim, { paddingTop: insets.top + 24 }]}>Apunte al código QR de su invitación</Text>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + 16 }]}>
-        <Button title="Cancelar" kind="secondary" onPress={() => { router.back(); }} />
+        <Button title="Cancelar" kind="secondary" glass onPress={() => { router.back(); }} />
       </View>
     </View>
   );
@@ -50,6 +49,6 @@ export default function ScanInvitation() {
 
 const styles = StyleSheet.create({
   camera: { flex: 1, backgroundColor: "#000000", justifyContent: "space-between" },
-  aim: { color: "#FFFFFF", fontSize: 22, fontFamily: fonts.semibold, textAlign: "center", paddingHorizontal: 24 },
+  aim: { color: "#FFFFFF", fontSize: 22, fontWeight: "600", textAlign: "center", paddingHorizontal: 24 },
   bottom: { paddingHorizontal: 24 },
 });

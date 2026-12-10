@@ -60,10 +60,11 @@ describe("Mis firmas", () => {
   it("lists the actas and the corrections, the newest first, and opens an acta", async () => {
     await renderSignatures();
 
-    expect(screen.getByText("Todo lo que firmó con la llave de este teléfono.")).toBeTruthy();
+    expect(screen.getByText("Lo que firmó con la llave de este teléfono.")).toBeTruthy();
     expect(await screen.findByText("Acuerdo para marcar")).toBeTruthy();
-    expect(screen.getByText("ACT-2026-7F3K92QD · 7 dic")).toBeTruthy();
+    expect(screen.getByText("Acuerdo · 7 dic")).toBeTruthy();
     expect(screen.getByText("Corrección del lunes 30")).toBeTruthy();
+    expect(screen.getByText(/^Corrección · pedida el /)).toBeTruthy();
     expect(screen.getByText("En revisión")).toBeTruthy();
 
     await fireEvent.press(screen.getByRole("button", { name: /Acuerdo para marcar/ }));
@@ -88,7 +89,7 @@ describe("Mis firmas", () => {
     await fireEvent.press(await screen.findByRole("tab", { name: "Marcas" }));
 
     expect(await screen.findByText("Regreso de comer")).toBeTruthy();
-    expect(screen.getByText("Sin internet · Verificada")).toBeTruthy();
+    expect(screen.getByText(/15:02 · sin internet · verificada$/)).toBeTruthy();
     expect(screen.getByText("15:02")).toBeTruthy();
   });
 

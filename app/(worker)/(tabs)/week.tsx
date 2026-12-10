@@ -1,11 +1,6 @@
 import WeekScreen from "../../../components/week/week-screen";
-import { FocusFade } from "../../../lib/components/Motion";
 
-/** Semana: its page enters each time the tab comes to the front. */
+/** Semana: the system switches the tab at once, without a fade (canvas «Cambiar de pestaña»). */
 export default function SemanaTab() {
-  return (
-    <FocusFade>
-      <WeekScreen />
-    </FocusFade>
-  );
+  return <WeekScreen />;
 }

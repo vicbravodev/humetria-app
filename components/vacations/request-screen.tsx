@@ -13,12 +13,16 @@ import { Segmented } from "../../lib/components/Segmented";
 import { Sheet } from "../../lib/components/Sheet";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { errorMessage } from "../../lib/error-messages";
-import { useFlash } from "../../lib/flash";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
-import { availableDays, LEAVE_REFUSALS, previewWords } from "../../lib/vacation-words";
-import { previewLeave, requestLeave, type Vacations } from "../../lib/vacations";
+import { spacing, useTheme } from "../../lib/tokens";
+import { Note } from "../../lib/components/Note";
+import { dayChips, LEAVE_REFUSALS, previewWords } from "../../lib/vacation-words";
+import { fetchVacations, previewLeave, requestLeave, type LeaveRequest, type Vacations } from "../../lib/vacations";
 import type { WorkerSession } from "../../types/worker";
 import { MonthCalendar } from "./month-calendar";
+import { SentScreen } from "./sent-screen";
+
+/** The requests whose days are taken: waiting or approved. */
+const TAKES_DAYS = ["requested", "approved"];
 
 type Kind = "vacation" | "leave";
 
@@ -68,6 +72,7 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
   const [month, setMonth] = useState(vacations.today.slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ request: LeaveRequest; after: Vacations | null } | null>(null);
   const leaveTypeId = kind === "leave" ? typeId : null;
   const { data: preview, error: previewError } = usePreview(session, range, leaveTypeId);
   const shown = preview?.kind === "preview" ? previewWords(preview.preview, range, vacations, leaveTypeId) : null;
@@ -84,9 +89,13 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
         setNotice(LEAVE_REFUSALS[result.reason] ?? "No se pudo enviar la solicitud. Intente de nuevo.");
         return;
       }
+      // The balance as Vacaciones will show it (the session may have been renewed while sending).
+      const now = useSession.getState().session ?? session;
+      const after = await queryClient
+        .query({ queryKey: ["vacations", now.slug, now.token, 1], queryFn: () => fetchVacations(now.slug, now.token, 1), staleTime: 0 })
+        .catch(() => null);
       void queryClient.invalidateQueries({ queryKey: ["vacations"] });
-      useFlash.getState().show({ title: "Solicitud enviada", body: "Le avisaremos cuando la respondan." });
-      router.back();
+      setSent({ request: result.request, after });
     } catch (error) {
       setNotice(errorMessage(error));
     } finally {
@@ -94,12 +103,15 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
     }
   }
 
-  const days = availableDays(vacations);
+  if (sent !== null) return <SentScreen request={sent.request} before={vacations} after={sent.after} />;
+
+  const days = dayChips(vacations).free;
+  const asked = vacations.requests.data.filter((request) => TAKES_DAYS.includes(request.status));
   return (
     <Sheet title="Pedir días" onClose={() => {
       router.back();
     }}>
-      <Text style={[styles.lead, { color: theme.mutedForeground }]}>{`Le quedan ${String(days)} ${days === 1 ? "día" : "días"}. Quien la apruebe verá su solicitud.`}</Text>
+      <Text style={[styles.lead, { color: theme.mutedForeground }]}>{`Le quedan ${String(days)} ${days === 1 ? "día libre" : "días libres"}. Quien la apruebe verá su solicitud.`}</Text>
       {vacations.types.length > 0 ? (
         <Segmented options={[{ value: "vacation", label: "Vacaciones" }, { value: "leave", label: "Permiso" }]} value={kind} onChange={setKind} />
       ) : null}
@@ -108,19 +120,14 @@ function RequestForm({ session, vacations }: { session: WorkerSession; vacations
         <DateCell label="Primer día" value={range.start} active={range.start === null || range.end !== null} />
         <DateCell label="Último día" value={range.end} active={range.start !== null && range.end === null} />
       </View>
-      <MonthCalendar month={month} range={range} holidays={vacations.holidays} today={vacations.today} onMonth={setMonth} onPick={(date) => {
+      <MonthCalendar month={month} range={range} asked={asked} holidays={vacations.holidays} today={vacations.today} onMonth={setMonth} onPick={(date) => {
         setRange(pickDay(range, date));
       }} />
       {shown !== null ? (
-        <View accessibilityRole="summary" style={[styles.preview, { backgroundColor: theme.accent }]}>
-          <Text style={[styles.previewTitle, { color: theme.foreground }]}>{shown.title}</Text>
-          {shown.body === "" ? null : <Text style={[styles.previewBody, { color: theme.foreground }]}>{shown.body}</Text>}
-        </View>
+        <Note kind="info" icon="umbrella" lead={`${shown.title}.`}>{shown.body}</Note>
       ) : null}
-      {refused !== null || previewError !== null ? (
-        <Text style={[styles.box, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{refused ?? errorMessage(previewError)}</Text>
-      ) : null}
-      {notice !== null ? <Text accessibilityRole="alert" style={[styles.box, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
+      {refused !== null || previewError !== null ? <Note kind="warn">{refused ?? errorMessage(previewError)}</Note> : null}
+      {notice !== null ? <Note kind="warn">{notice}</Note> : null}
       <Button title="Enviar solicitud" disabled={!ready} onPress={() => void send()} />
     </Sheet>
   );
@@ -136,13 +143,13 @@ export default function RequestScreen() {
 }
 
 const styles = StyleSheet.create({
-  lead: { fontSize: 15, fontFamily: fonts.regular, marginTop: -spacing.sm },
+  lead: { fontSize: 15, fontWeight: "400", marginTop: -spacing.sm },
   cells: { flexDirection: "row", gap: 10 },
   cell: { flex: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 2 },
-  cellLabel: { fontSize: 13, fontFamily: fonts.regular },
-  cellValue: { fontSize: 17, fontFamily: fonts.semibold },
+  cellLabel: { fontSize: 13, fontWeight: "400" },
+  cellValue: { fontSize: 17, fontWeight: "600" },
   preview: { padding: 14, borderRadius: 16, gap: 4 },
-  previewTitle: { fontSize: 17, fontFamily: fonts.semibold },
-  previewBody: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular },
-  box: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
+  previewTitle: { fontSize: 17, fontWeight: "600" },
+  previewBody: { fontSize: 15, lineHeight: 21, fontWeight: "400" },
+  box: { fontSize: 15, fontWeight: "500", padding: 12, borderRadius: 16, overflow: "hidden" },
 });

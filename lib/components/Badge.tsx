@@ -1,6 +1,6 @@
 import { StyleSheet, Text } from "react-native";
 
-import { fonts, useTheme } from "../tokens";
+import { useTheme } from "../tokens";
 
 export type BadgeTone = "warning" | "success" | "danger" | "muted";
 
@@ -24,5 +24,5 @@ export function Badge({ label, tone }: BadgeProps) {
 }
 
 const styles = StyleSheet.create({
-  badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", fontSize: 13, fontFamily: fonts.semibold },
+  badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden", fontSize: 13, fontWeight: "600" },
 });

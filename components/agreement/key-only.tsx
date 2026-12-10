@@ -1,11 +1,9 @@
 import { Platform, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { EntryFooter } from "../entry/entry-footer";
+import { BottomSheet } from "../../lib/components/BottomSheet";
 import { Button } from "../../lib/components/Button";
-import { GlassButton } from "../../lib/components/GlassButton";
 import { Icon, ICONS } from "../../lib/components/Icon";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 
 interface KeyOnlyProps {
   name: string;
@@ -14,40 +12,31 @@ interface KeyOnlyProps {
   onTrace: () => void;
 }
 
-/** When the person cannot trace: they sign with the key alone, and the acta says so with their name. */
+/** When the person cannot trace: a sheet over the paper; they sign with the key alone, and the acta says so with their name. */
 export function KeyOnly({ name, busy, onSign, onTrace }: KeyOnlyProps) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.page, { backgroundColor: Platform.OS === "android" ? theme.surface : theme.background }]}>
-      <View style={[styles.top, { paddingTop: insets.top + 14 }]}>
-        <GlassButton label="Atrás" onPress={onTrace}>
-          <Icon name={ICONS.back} color={theme.foreground} />
-        </GlassButton>
-      </View>
+    <BottomSheet scrim onDismiss={onTrace}>
       <View style={styles.middle}>
-        <View style={[styles.badge, { backgroundColor: theme.accent }]}>
-          <Icon name={ICONS.key} color={theme.primary} size={32} />
+        <View style={[styles.tile, { backgroundColor: theme.soft }]}>
+          <Icon name={ICONS.key} color={theme.onSoft} size={30} />
         </View>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>Firmar solo con su llave</Text>
-        <Text style={[styles.text, { color: theme.mutedForeground }]}>
-          {`Si no puede trazar, firme solo con su llave. El acta lo dirá y mostrará su nombre: ${name}.`}
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>Firmar solo con su llave</Text>
+        <Text style={[styles.text, { color: theme.ink2 }]}>
+          Vale igual. El acta dirá que no trazó y mostrará su nombre: <Text style={[styles.name, { color: theme.ink }]}>{name}</Text>.
         </Text>
       </View>
-      <EntryFooter>
-        <Button title="Firmar con mi llave" disabled={busy} onPress={onSign} />
-        <Button title="Volver a trazar" kind="plain" onPress={onTrace} />
-      </EntryFooter>
-    </View>
+      <Button title="Firmar con mi llave" icon={ICONS.key} disabled={busy} onPress={onSign} />
+      <Button title="Volver a trazar" kind="plain" onPress={onTrace} />
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  top: { paddingHorizontal: 20 },
-  middle: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 28, gap: 12 },
-  badge: { width: 64, height: 64, borderRadius: 17, alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 26, lineHeight: 32, fontFamily: fonts.semibold, textAlign: "center", marginTop: 8 },
-  text: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular, textAlign: "center" },
+  middle: { alignItems: "center", gap: 10, paddingTop: 16, paddingBottom: 8 },
+  tile: { width: 60, height: 60, borderRadius: Platform.OS === "android" ? 30 : 18, alignItems: "center", justifyContent: "center" },
+  title: Platform.OS === "android" ? { fontSize: 22, lineHeight: 28, marginTop: 6 } : { fontSize: 22, lineHeight: 28, fontWeight: "700", marginTop: 6 },
+  text: { fontSize: 15, lineHeight: 21, textAlign: "center" },
+  name: { fontWeight: "700" },
 });

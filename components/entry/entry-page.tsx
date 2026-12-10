@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GlassButton } from "../../lib/components/GlassButton";
 import { Icon, ICONS } from "../../lib/components/Icon";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import { BrandSymbol } from "./brand";
 import { EntryFooter } from "./entry-footer";
 
@@ -52,6 +52,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, gap: 20 },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   head: { gap: 6 },
-  title: { fontSize: 32, lineHeight: 38, fontFamily: fonts.semibold, letterSpacing: -0.3 },
-  subtitle: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular },
+  title: { fontSize: 32, lineHeight: 38, fontWeight: "600", letterSpacing: -0.3 },
+  subtitle: { fontSize: 16, lineHeight: 22, fontWeight: "400" },
 });

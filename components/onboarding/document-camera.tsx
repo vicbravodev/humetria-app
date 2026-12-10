@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../lib/components/Button";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { spacing, useTheme } from "../../lib/tokens";
 
 interface DocumentCameraProps {
   onTaken: (uri: string) => void;
@@ -45,7 +45,7 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
       <Text style={[styles.aim, { paddingTop: insets.top + spacing.md }]}>Encuadre la hoja completa, con buena luz</Text>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.md }]}>
         <Button title="Tomar foto" disabled={busy} onPress={() => void take()} />
-        <Button title="Cancelar" kind="secondary" onPress={onCancel} />
+        <Button title="Cancelar" kind="secondary" glass onPress={onCancel} />
       </View>
     </View>
   );
@@ -53,8 +53,8 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, padding: spacing.lg, gap: spacing.md },
-  text: { fontSize: 17, lineHeight: 24, fontFamily: fonts.regular },
+  text: { fontSize: 17, lineHeight: 24, fontWeight: "400" },
   camera: { flex: 1, backgroundColor: "#000000", justifyContent: "space-between" },
-  aim: { color: "#FFFFFF", fontSize: 17, fontFamily: fonts.semibold, textAlign: "center", paddingHorizontal: spacing.lg },
+  aim: { color: "#FFFFFF", fontSize: 17, fontWeight: "600", textAlign: "center", paddingHorizontal: spacing.lg },
   bottom: { padding: spacing.lg, gap: spacing.sm },
 });

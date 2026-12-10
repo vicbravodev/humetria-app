@@ -22,11 +22,12 @@ beforeEach(() => {
 });
 
 describe("Welcome", () => {
-  it("shows the Humetría logo and what the app is for", async () => {
+  it("shows a badge in blank, what the app will be, and what is needed first", async () => {
     await render(<Welcome />);
 
-    expect(screen.getByLabelText("humetría")).toBeTruthy();
-    expect(screen.getByText("Marque su asistencia, vea su semana y firme sus documentos desde su teléfono.")).toBeTruthy();
+    expect(screen.getByRole("image", { name: "Gafete en blanco" })).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Su gafete de trabajo, en su teléfono" })).toBeTruthy();
+    expect(screen.getByText("Marque su asistencia, vea su semana y firme sus documentos. Lo primero: la invitación que le dio Recursos Humanos.")).toBeTruthy();
   });
 
   it("scans the invitation as the main step", async () => {
@@ -48,7 +49,7 @@ describe("Welcome", () => {
   it("tells that the link of WhatsApp or the mail opens here", async () => {
     await render(<Welcome />);
 
-    expect(screen.getByText("¿Le llegó un enlace por WhatsApp o correo? Tóquelo y se abrirá aquí.")).toBeTruthy();
+    expect(screen.getByText("¿Le llegó un enlace por WhatsApp o correo? Tóquelo y se abre aquí.")).toBeTruthy();
   });
 
   it("goes straight to the key when this phone is already registered", async () => {

@@ -6,7 +6,7 @@ import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { Tile } from "../../lib/components/Tile";
 import type { QueuedMark } from "../../lib/offline/queue";
 import { markLine, refusedText, unsavedOnServer } from "../../lib/offline/words";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 
 const DISPLAY_ZONE = "America/Mexico_City";
 
@@ -51,4 +51,4 @@ export function OfflineQueue() {
   );
 }
 
-const styles = StyleSheet.create({ action: { fontSize: 15, fontFamily: fonts.semibold } });
+const styles = StyleSheet.create({ action: { fontSize: 15, fontWeight: "600" } });

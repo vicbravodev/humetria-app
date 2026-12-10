@@ -5,6 +5,14 @@ import { clockLabel, type Week, type WeekRequest } from "./week";
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 
 /** «mar 1»: the short weekday and the day of the month of a `Y-m-d` date. */
+const FULL_WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** «viernes 4»: the weekday in full and the day of the month, for a step or a title (Victor, 2026-12-09: never «vie 4»). */
+export function fullDay(date: string): string {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return `${FULL_WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? ""} ${String(day)}`;
+}
+
 export function shortDay(date: string): string {
   const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
   return `${WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? ""} ${String(day)}`;

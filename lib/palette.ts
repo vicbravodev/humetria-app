@@ -1,17 +1,51 @@
-/** Humetría's own colors: the neutral surfaces, and its jade where the company set no color. */
+/*
+ * The roles of the v3 design system (canvas «v3 sistema de diseño», «Color: roles que salen del color de la empresa»).
+ * The shape and the neutrals are Humetría's; the action, the band and the soft tone are the company's. iPhone keeps the
+ * system's grays; Android tints its neutrals with the company's hue, as Material 3 does.
+ */
 export interface Palette {
+  /** The page behind the groups and cards. */
+  page: string;
+  card: string;
+  /** Android's lowest container: sheets. On iPhone, the card. */
+  low: string;
+  /** The filled cell of the card (a mark done), a tonal button on iPhone, the track of a bar. */
+  fill: string;
+  ink: string;
+  ink2: string;
+  ink3: string;
+  line: string;
+  /** The color of the action: filled button, switch, link. Measured at 4.5:1 on the page. */
+  acc: string;
+  onAcc: string;
+  /** The soft tone of the company: the next cell, the active tab, the initials. */
+  soft: string;
+  onSoft: string;
+  /** The one amber of the app: what is flagged and what is missing. */
+  warnBg: string;
+  warn: string;
+  warnLine: string;
+  ok: string;
+  okBg: string;
+  danger: string;
+  dangerBg: string;
+  /** iPhone's glass controls (the «…» beside the main button). */
+  glass: string;
+  glassEdge: string;
+  /** Android's navigation bar. */
+  nav: string;
+
+  // The names the screens grew up with, kept as the same roles.
   primary: string;
   primaryForeground: string;
   background: string;
   foreground: string;
-  card: string;
   mutedForeground: string;
   border: string;
   separator: string;
   accent: string;
   warning: string;
   warningForeground: string;
-  danger: string;
   dangerBackground: string;
   surface: string;
   container: string;
@@ -20,45 +54,47 @@ export interface Palette {
   onSecondaryContainer: string;
 }
 
-export const colors = {
+/** The fixed part of a look: the neutrals of iPhone, and the signals (amber, green, red) of each platform. */
+export interface Neutrals {
+  page: string;
+  card: string;
+  low: string;
+  fill: string;
+  ink: string;
+  ink2: string;
+  ink3: string;
+  line: string;
+  warnBg: string;
+  warn: string;
+  warnLine: string;
+  ok: string;
+  okBg: string;
+  danger: string;
+  dangerBg: string;
+  glass: string;
+  glassEdge: string;
+  nav: string;
+}
+
+/** iPhone: the system's grouped grays. */
+export const IOS = {
   light: {
-    primary: "#0B7A6F",
-    primaryForeground: "#FFFFFF",
-    background: "#F2F6F5",
-    foreground: "#14211F",
-    card: "#FFFFFF",
-    mutedForeground: "#56635F",
-    border: "#DCE5E2",
-    separator: "#E3EAE7",
-    accent: "#E5F1EE",
-    warning: "#F6EEDC",
-    warningForeground: "#7A5714",
-    danger: "#B3261E",
-    dangerBackground: "#FBE7E4",
-    surface: "#F5FAF8",
-    container: "#E9F0EE",
-    containerHigh: "#DFE8E5",
-    secondaryContainer: "#CFE8E2",
-    onSecondaryContainer: "#05201C",
+    page: "#F2F2F7", card: "#FFFFFF", low: "#FFFFFF", fill: "#E9E9EE", ink: "#000000", ink2: "#5F5F66", ink3: "#86868B", line: "#E1E1E6",
+    warnBg: "#FFF1CC", warn: "#6B4A00", warnLine: "#C98A00", ok: "#1E7F4F", okBg: "#E3F4EA", danger: "#D70015", dangerBg: "#FDE7E9",
+    glass: "rgba(250, 250, 252, 0.8)", glassEdge: "rgba(0, 0, 0, 0.1)", nav: "#FFFFFF",
   },
   dark: {
-    primary: "#3CCFBD",
-    primaryForeground: "#0F1716",
-    background: "#0B1211",
-    foreground: "#F1FAF8",
-    card: "#162120",
-    mutedForeground: "#9DAEAA",
-    border: "#26332F",
-    separator: "#24312E",
-    accent: "#213330",
-    warning: "#33291A",
-    warningForeground: "#E9C886",
-    danger: "#FF8A7A",
-    dangerBackground: "#3A2220",
-    surface: "#0F1716",
-    container: "#18221F",
-    containerHigh: "#22302C",
-    secondaryContainer: "#1F4A43",
-    onSecondaryContainer: "#B8F5EC",
+    page: "#000000", card: "#1C1C1E", low: "#1C1C1E", fill: "#2C2C2E", ink: "#FFFFFF", ink2: "#AEAEB2", ink3: "#8D8D93", line: "#38383A",
+    warnBg: "#3A2E12", warn: "#F2CF85", warnLine: "#E0A93B", ok: "#4CD98A", okBg: "#123322", danger: "#FF6961", dangerBg: "#3A1A1A",
+    glass: "rgba(40, 40, 44, 0.78)", glassEdge: "rgba(255, 255, 255, 0.14)", nav: "#1C1C1E",
   },
-} as const satisfies Record<"light" | "dark", Palette>;
+} as const satisfies Record<"light" | "dark", Neutrals>;
+
+/** Android's signals; its neutrals come from the company's hue (`lib/brand.ts`). */
+export const ANDROID_SIGNALS = {
+  light: { warnBg: "#FFE9A8", warn: "#3D2E00", warnLine: "#B07A00", ok: "#1E7F4F", okBg: "#DDF3E5", danger: "#BA1A1A", dangerBg: "#FFDAD6" },
+  dark: { warnBg: "#4A3A00", warn: "#FFDF92", warnLine: "#E0B84A", ok: "#7BD9A4", okBg: "#173324", danger: "#FFB4AB", dangerBg: "#93000A" },
+} as const;
+
+/** Humetría's jade, the color of a company that set none. */
+export const HUMETRIA = { color: "#0B7A6F", onColor: "#FFFFFF", soft: "#E5F1EE", darkPrimary: "#3CCFBD", darkOnPrimary: "#0F1716", darkSoft: "#213330" } as const;

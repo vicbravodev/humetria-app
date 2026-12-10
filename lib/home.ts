@@ -1,7 +1,7 @@
-import type { HomeCompany, HomeData, HomeSection, Logo, NextMark } from "../types/worker";
+import type { Company, HomeCompany, HomeData, HomeSection, Logo, NextMark } from "../types/worker";
 import { companyColors } from "./brand";
 import { ApiError, apiFetch } from "./api";
-import type { Day, DayMark, MarkEvidence } from "./day";
+import type { Day, DayMark, LunchRule, MarkEvidence } from "./day";
 import { isRecord } from "./guards";
 
 const NEXT_MARKS: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
@@ -37,6 +37,11 @@ function companyOf(value: Record<string, unknown>, name: string): HomeCompany {
     logoDark: logoOf(value["logoDark"]),
     colors: companyColors(value["colors"]),
   };
+}
+
+/** The company's look as an invitation or the API brings it: Humetría's where it brings none. */
+export function lookOf(company: Company): HomeCompany {
+  return isRecord(company) ? companyOf(company, company.name) : { name: company.name, initials: "", logo: null, logoDark: null, colors: null };
 }
 
 function isSchedule(value: unknown): value is Day["schedule"] {
@@ -85,6 +90,22 @@ function isHomeData(value: unknown): value is RawHome {
   );
 }
 
+/** The schedule as the app reads it: the lunch only when it is a number of minutes. */
+const LUNCH_RULES: readonly LunchRule[] = ["continuous", "on_site", "discontinuous"];
+
+function scheduleOf(schedule: Day["schedule"]): Day["schedule"] {
+  if (schedule === null) return null;
+  const lunch: unknown = schedule.lunchMinutes;
+  const counted: unknown = schedule.lunchCountedMinutes;
+  const rule: unknown = schedule.lunchRule;
+  const lunchMinutes = typeof lunch === "number" && lunch >= 0 ? lunch : null;
+  // Never more than the lunch itself, and nothing without one.
+  const lunchCountedMinutes = lunchMinutes === null || typeof counted !== "number" || counted < 0 ? null : Math.min(counted, lunchMinutes);
+  // A rule the app does not know counts nothing: the hours never grow by a guess.
+  const lunchRule = LUNCH_RULES.find((known) => known === rule) ?? null;
+  return { start: schedule.start, minutes: schedule.minutes, lunchMinutes, lunchCountedMinutes, lunchRule };
+}
+
 export async function fetchHome(slug: string, sessionToken: string): Promise<HomeData> {
   const response = await apiFetch(`/companies/${encodeURIComponent(slug)}/home`, { sessionToken }).catch((error: unknown) => {
     // The company of the session is gone (or was never in this server): the session is over, not a page to retry.
@@ -95,6 +116,6 @@ export async function fetchHome(slug: string, sessionToken: string): Promise<Hom
   return {
     ...response,
     company: companyOf(response.company, response.company.name),
-    day: day === null ? null : { ...day, marks: day.marks.map((mark) => ({ ...mark, evidence: evidenceOf(mark.evidence) })) },
+    day: day === null ? null : { ...day, schedule: scheduleOf(day.schedule), marks: day.marks.map((mark) => ({ ...mark, evidence: evidenceOf(mark.evidence) })) },
   };
 }

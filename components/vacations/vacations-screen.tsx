@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
+import Svg, { Path } from "react-native-svg";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { EntryFooter } from "../entry/entry-footer";
@@ -11,30 +12,91 @@ import { Icon, ICONS } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Screen } from "../../lib/components/Screen";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
-import { availableDays, balanceNote, dateSpan, LEAVE_STATUS_TONE, requestSubtitle } from "../../lib/vacation-words";
+import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
+import { balanceNote, dayChips, type DayChips, dateSpan, LEAVE_STATUS_TONE, requestSubtitle } from "../../lib/vacation-words";
 import type { Vacations } from "../../lib/vacations";
+
+const ANDROID = Platform.OS === "android";
+
+/** One chip per day: filled when free, striped and outlined while it waits for an answer. */
+function Chip({ waiting }: { waiting: boolean }) {
+  const theme = useTheme();
+  if (!waiting) return <View style={[styles.chip, { backgroundColor: theme.acc }]} />;
+  return (
+    <View style={[styles.chip, { backgroundColor: theme.card, borderColor: theme.acc, borderWidth: 1.5, overflow: "hidden" }]}>
+      <Svg width="100%" height="100%">
+        {/* Diagonal stripes as lines (the chip clips them): a rotated SVG pattern came out as dots on iPhone. */}
+        {Array.from({ length: 12 }, (_, index) => (
+          <Path key={String(index)} d={`M${String(index * 6 - 40)} 40L${String(index * 6)} 0`} stroke={theme.soft} strokeWidth={3} />
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+/** The chips draw up to this many days; past it, two bars in the same proportion (a long-serving person). */
+const MAX_CHIPS = 40;
+
+function Chips({ chips }: { chips: DayChips }) {
+  const theme = useTheme();
+  if (chips.total === 0) return null;
+  const many = chips.total > MAX_CHIPS;
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={chips.label} style={styles.chips}>
+      {many ? (
+        <>
+          {chips.free > 0 ? <View style={[styles.chip, { flex: chips.free, backgroundColor: theme.acc }]} /> : null}
+          {chips.waiting > 0 ? <View style={{ flex: chips.waiting, flexDirection: "row" }}><Chip waiting /></View> : null}
+        </>
+      ) : (
+        Array.from({ length: chips.total }, (_, index) => <Chip key={index} waiting={index >= chips.free} />)
+      )}
+    </View>
+  );
+}
+
+function Legend({ chips }: { chips: DayChips }) {
+  const theme = useTheme();
+  if (chips.total === 0) return null;
+  return (
+    <View style={styles.legend} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View style={styles.legendItem}>
+        <View style={[styles.swatch, { backgroundColor: theme.acc }]} />
+        <Text style={[styles.legendText, { color: theme.ink2 }]}>{chips.free === 1 ? "1 libre" : `${String(chips.free)} libres`}</Text>
+      </View>
+      {chips.waiting > 0 ? (
+        <View style={styles.legendItem}>
+          <View style={[styles.swatch, { backgroundColor: theme.soft, borderColor: theme.acc, borderWidth: 1.5 }]} />
+          <Text style={[styles.legendText, { color: theme.ink2 }]}>{`${String(chips.waiting)} en espera`}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 function Balance({ vacations }: { vacations: Vacations }) {
   const theme = useTheme();
-  const android = Platform.OS === "android";
-  const box = [styles.card, { backgroundColor: android ? theme.container : theme.card, borderRadius: android ? 16 : 26 }];
+  const box = [styles.card, { backgroundColor: theme.card, borderRadius: ANDROID ? 20 : radius.card }];
   if (vacations.periods.length === 0) {
     return (
       <View style={box}>
-        <Text style={[styles.emptyTitle, { color: theme.foreground }]}>Aún no tiene días disponibles</Text>
-        <Text style={[styles.note, { color: theme.mutedForeground }]}>Sus días de vacaciones aparecerán aquí en su aniversario en la empresa.</Text>
+        <Text style={[styles.emptyTitle, { color: theme.ink }]}>Aún no tiene días disponibles</Text>
+        <Text style={[styles.note, { color: theme.ink2 }]}>Sus días de vacaciones aparecerán aquí en su aniversario en la empresa.</Text>
       </View>
     );
   }
-  const days = availableDays(vacations);
+  const chips = dayChips(vacations);
   return (
     <View style={box}>
-      <Text style={[styles.label, { color: theme.mutedForeground }]}>Días disponibles</Text>
-      <Text style={[styles.kpi, { color: theme.foreground }]}>{`${String(days)} ${days === 1 ? "día" : "días"}`}</Text>
-      <Text style={[styles.note, { color: theme.mutedForeground }]}>{balanceNote(vacations)}</Text>
+      <View style={styles.total} accessible accessibilityLabel={`${String(chips.total)} ${chips.total === 1 ? "día" : "días"} de vacaciones`}>
+        <Text style={[styles.kpi, { color: theme.ink }]}>{String(chips.total)}</Text>
+        <Text style={[styles.kpiWords, { color: theme.ink }]}>{chips.total === 1 ? "día de vacaciones" : "días de vacaciones"}</Text>
+      </View>
+      <Chips chips={chips} />
+      <Legend chips={chips} />
+      <Text style={[styles.note, { color: theme.ink2 }]}>{balanceNote(vacations)}</Text>
       {vacations.advanced > 0 ? (
-        <Text style={[styles.note, { color: theme.mutedForeground }]}>{`Le adelantaron ${String(vacations.advanced)} ${vacations.advanced === 1 ? "día" : "días"} de vacaciones que aún no le corresponden.`}</Text>
+        <Text style={[styles.note, { color: theme.ink2 }]}>{`Le adelantaron ${String(vacations.advanced)} ${vacations.advanced === 1 ? "día" : "días"} de vacaciones que aún no le corresponden.`}</Text>
       ) : null}
     </View>
   );
@@ -91,7 +153,7 @@ export default function VacationsScreen() {
   // «Pedir días» stays at the bottom, where the thumb reaches, as the canvas draws it.
   return (
     <View style={styles.page}>
-      <Screen title="Mis vacaciones" onBack={() => {
+      <Screen title="Vacaciones" onBack={() => {
         router.back();
       }}>
         <Balance vacations={data} />
@@ -111,11 +173,18 @@ export default function VacationsScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth },
-  card: { padding: 20, gap: spacing.xs },
-  label: { fontSize: 15, fontFamily: fonts.regular },
-  kpi: { fontSize: 48, lineHeight: 56, fontFamily: fonts.semibold, fontVariant: ["tabular-nums"] },
-  note: { fontSize: 15, lineHeight: 21, fontFamily: fonts.regular },
-  emptyTitle: { fontSize: 17, fontFamily: fonts.semibold },
+  card: { padding: 16 },
+  total: { flexDirection: "row", alignItems: "baseline", gap: 8 },
+  kpi: { fontFamily: fonts.extrabold, fontSize: 44, lineHeight: 48, letterSpacing: -1, fontVariant: ["tabular-nums"] },
+  kpiWords: { fontSize: 17, lineHeight: 22, fontWeight: "500" },
+  chips: { flexDirection: "row", gap: 3, marginTop: 12, height: 22 },
+  chip: { flex: 1, height: 22, borderRadius: 5 },
+  legend: { flexDirection: "row", gap: 16, marginTop: 10 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  swatch: { width: 12, height: 12, borderRadius: 3 },
+  legendText: { fontSize: 13, lineHeight: 18 },
+  note: { marginTop: 10, fontSize: 14, lineHeight: 19 },
+  emptyTitle: { fontSize: 17, fontWeight: "600" },
   requests: { gap: spacing.sm },
   trailing: { flexDirection: "row", alignItems: "center", gap: 6 },
 });

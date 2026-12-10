@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { notificationAsync } from "expo-haptics";
 
 import LinkEntry from "../../../app/(auth)/link-entry";
 import { useSession } from "../../../hooks/use-session";
@@ -17,6 +18,19 @@ jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
 jest.mock("../../../lib/auth");
+jest.mock("expo-haptics", () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: "light" },
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
+}));
+jest.mock("expo-local-authentication", () => ({
+  supportedAuthenticationTypesAsync: jest.fn(() => Promise.resolve([2])),
+  isEnrolledAsync: jest.fn(() => Promise.resolve(true)),
+  getEnrolledLevelAsync: jest.fn(() => Promise.resolve(3)),
+  AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2, IRIS: 3 },
+  SecurityLevel: { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 },
+}));
 
 const mockedPreview = jest.mocked(previewInvitation);
 const mockedRegister = jest.mocked(registerDevice);
@@ -30,14 +44,15 @@ const registration = {
   session: { token: "s-1", idleMinutes: 30, expiresAt: "2026-12-07T20:00:00Z" },
 };
 
+/** The eight letters complete: the app checks them at once, says whose invitation it is, and goes on. */
 async function typeCode(value: string) {
   await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), value);
+  await screen.findByText(/Código válido/);
   await fireEvent.press(screen.getByRole("button", { name: "Continuar" }));
 }
 
 async function activate() {
-  await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
-  await fireEvent.press(screen.getByRole("button", { name: "Activar mi llave" }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Activar mi llave con Face ID" }));
 }
 
 beforeEach(() => {
@@ -51,8 +66,7 @@ describe("LinkEntry: the code", () => {
     await render(<LinkEntry />);
 
     expect(screen.getByRole("header", { name: "Su código" })).toBeTruthy();
-    expect(screen.getByText("Se lo dio Recursos Humanos. Son 8 letras y números.")).toBeTruthy();
-    expect(screen.getByText("Sirve una sola vez.")).toBeTruthy();
+    expect(screen.getByText("Se lo dio Recursos Humanos. Son 8 letras y números; sirve una sola vez.")).toBeTruthy();
   });
 
   it("puts each letter in its box, in capitals, and waits for the eight", async () => {
@@ -90,47 +104,58 @@ describe("LinkEntry: the code", () => {
     expect(mockedPreview).toHaveBeenCalledWith({ token: "abc123" });
   });
 
+  it("says the code is good and whose invitation it is, as soon as the eight are in", async () => {
+    mockedPreview.mockResolvedValue(preview);
+    await render(<LinkEntry />);
+
+    await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "K7Q4MP2X");
+
+    expect(await screen.findByText("Código válido: es la invitación de Constructora Acme.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
+  });
+
   it("shows a loading state while previewing", async () => {
     mockedPreview.mockReturnValue(new Promise(() => undefined));
     await render(<LinkEntry />);
 
-    await typeCode("K7Q4MP2X");
+    await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "K7Q4MP2X");
 
     expect(screen.getByRole("button", { name: "Un momento…" })).toBeDisabled();
+  });
+
+  it("takes the red away as soon as the person writes again", async () => {
+    mockedPreview.mockRejectedValue(new ApiError("invitation_unusable", 410));
+    await render(<LinkEntry />);
+
+    await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "K7Q4MP2X");
+    expect(await screen.findByText("Ese código no existe o ya se usó.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "K7Q4MP2");
+
+    expect(screen.queryByText("Ese código no existe o ya se usó.")).toBeNull();
   });
 
   it("explains an unusable invitation", async () => {
     mockedPreview.mockRejectedValue(new ApiError("invitation_unusable", 410));
     await render(<LinkEntry />);
 
-    await typeCode("K7Q4MP2X");
+    await fireEvent.changeText(screen.getByLabelText("Código o enlace de invitación"), "K7Q4MP2X");
 
-    expect(await screen.findByText("Esta invitación ya no sirve.")).toBeTruthy();
+    // A typed code says so as a code (canvas «Código o Face ID no reconocido»).
+    expect(await screen.findByText("Ese código no existe o ya se usó.")).toBeTruthy();
+    // The boxes shake and the hand feels the error (canvas «Código o Face ID no reconocido»).
+    expect(notificationAsync).toHaveBeenCalledWith("error");
   });
 });
 
-describe("LinkEntry: the three steps", () => {
-  it("tells what the company uses Humetría for, the three steps and the promise of privacy", async () => {
-    mockedPreview.mockResolvedValue(preview);
-    await render(<LinkEntry />);
-
-    await typeCode("K7Q4MP2X");
-
-    expect(await screen.findByRole("header", { name: "Le damos la bienvenida, Ximena" })).toBeTruthy();
-    expect(screen.getByText("Constructora Acme usa Humetría para registrar su jornada. Son tres pasos y toman un par de minutos.")).toBeTruthy();
-    expect(screen.getByText("Cree su llave")).toBeTruthy();
-    expect(screen.getByText("Firme su acuerdo")).toBeTruthy();
-    expect(screen.getByText("Marque su primera entrada")).toBeTruthy();
-    expect(screen.getByText("Su rostro y su huella nunca salen del teléfono.")).toBeTruthy();
-  });
-
+describe("LinkEntry: opening the invitation", () => {
   it("shows the company logo when there is one", async () => {
     mockedPreview.mockResolvedValue({ ...preview, company: { ...company, logo: { url: "https://cdn.test/logo.png", width: 120, height: 32 } } });
     await render(<LinkEntry />);
 
     await typeCode("K7Q4MP2X");
 
-    expect(await screen.findByLabelText("Logotipo de Constructora Acme")).toBeTruthy();
+    // On the badge, in its chip.
+    expect(await screen.findByLabelText("Constructora Acme")).toBeTruthy();
   });
 
   it("opens the invitation of a link that opened the app, without asking anything", async () => {
@@ -138,7 +163,8 @@ describe("LinkEntry: the three steps", () => {
     mockedPreview.mockResolvedValue({ ...preview, token: "from-link" });
     await render(<LinkEntry />);
 
-    expect(await screen.findByRole("button", { name: "Empezar" })).toBeTruthy();
+    // Straight to the badge and the key, as the canvas: no page of steps in between.
+    expect(await screen.findByRole("button", { name: "Activar mi llave con Face ID" })).toBeTruthy();
     expect(mockedPreview).toHaveBeenCalledWith({ token: "from-link" });
     expect(mockedPreview).toHaveBeenCalledTimes(1);
   });
@@ -148,34 +174,34 @@ describe("LinkEntry: the three steps", () => {
     mockedPreview.mockResolvedValue(preview);
     await render(<LinkEntry />);
 
-    expect(await screen.findByRole("button", { name: "Empezar" })).toBeTruthy();
+    // Straight to the badge and the key, as the canvas: no page of steps in between.
+    expect(await screen.findByRole("button", { name: "Activar mi llave con Face ID" })).toBeTruthy();
     expect(mockedPreview).toHaveBeenCalledWith({ code: "K7Q4MP2X" });
   });
 });
 
 describe("LinkEntry: the key", () => {
-  it("names only the company where the person has no center in use", async () => {
-    mockedPreview.mockResolvedValue({ ...preview, center: null });
-    await render(<LinkEntry />);
-
-    await typeCode("K7Q4MP2X");
-    await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
-
-    expect(screen.getByText("Constructora Acme")).toBeTruthy();
-  });
-
-  it("says the phone will be the key, and that only one phone is active", async () => {
+  it("fills the badge with the company, the name and the center: the app is the company's now", async () => {
     mockedPreview.mockResolvedValue(preview);
     await render(<LinkEntry />);
 
     await typeCode("K7Q4MP2X");
-    await fireEvent.press(await screen.findByRole("button", { name: "Empezar" }));
 
-    expect(screen.getByRole("header", { name: "Hola, Ximena" })).toBeTruthy();
-    expect(screen.getByText("Constructora Acme · Oficinas Querétaro")).toBeTruthy();
-    expect(screen.getByText("Este teléfono será su llave")).toBeTruthy();
-    expect(screen.getByText(/Humetría no ve ni guarda esos datos/)).toBeTruthy();
-    expect(screen.getByText(/Solo puede haber un teléfono activo/)).toBeTruthy();
+    expect(screen.getByRole("image", { name: "Gafete de Constructora Acme, Ximena" })).toBeTruthy();
+    expect(await screen.findByText("Oficinas Querétaro")).toBeTruthy();
+    // The badge takes the company's mark from blank, and the hand feels it (canvas «El gafete toma la marca»).
+    expect(notificationAsync).toHaveBeenCalledWith("success");
+    expect(screen.getByRole("header", { name: "Le damos la bienvenida, Ximena" })).toBeTruthy();
+  });
+
+  it("says the phone makes the key, unlocked with Face ID, and that only one phone is active", async () => {
+    mockedPreview.mockResolvedValue(preview);
+    await render(<LinkEntry />);
+
+    await typeCode("K7Q4MP2X");
+
+    expect(await screen.findByText("Ahora su teléfono crea su llave: queda en el chip seguro y nunca sale de ahí. Con ella marca y firma; la desbloquea Face ID.")).toBeTruthy();
+    expect(screen.getByText("Humetría no ve ni guarda su rostro ni su huella. Solo puede haber un teléfono activo por persona.")).toBeTruthy();
   });
 
   it("registers the phone with the token the code brought, saves the session and goes to the portal", async () => {
@@ -202,7 +228,7 @@ describe("LinkEntry: the key", () => {
     await activate();
 
     expect(await screen.findByText("Revise su conexión e intente de nuevo.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Activar mi llave" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Activar mi llave con Face ID" })).toBeTruthy();
   });
 
   it("starts over after a 422 so a fresh challenge is requested", async () => {

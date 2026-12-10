@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { ApiError } from "../lib/api";
 import { fetchVacations } from "../lib/vacations";
@@ -14,5 +14,8 @@ export function useVacations(session: WorkerSession | null, page: number) {
     },
     enabled: session !== null,
     retry: false,
+    // A renewed session (Face ID on sending) changes the token in the key: keep showing what was there, so an open
+    // «Pedir días» is not torn down mid-send and can show «Solicitud enviada».
+    placeholderData: keepPreviousData,
   });
 }

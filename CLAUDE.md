@@ -11,7 +11,8 @@ App de React Native + Expo para la persona trabajadora de Humetría: marcar asis
 - **expo-secure-store** para la sesión (`worker_session`)
 - **MMKV (pendiente)** para almacenamiento offline rápido. `react-native-mmkv` v4 y `react-native-nitro-modules` usan código nativo (Nitro/C++) y rompen EAS Build en managed workflow; se desinstalaron. Reinstalarlos (con `--legacy-peer-deps`) cuando se configure un development build.
 - **Jest + jest-expo + Testing Library** para tests
-- **Expo EAS Build** para builds de preview (el dueño recibe QR, no instala herramientas)
+- **Expo EAS Build** para builds de preview (el dueño recibe QR, no instala herramientas) y para **todo build de tienda**:
+  nunca un archive de Xcode ni un build de Gradle en la Mac (`docs/lanzamiento.md`, con la lista antes de mandar a revisión)
 
 ## Reglas no negociables
 
@@ -63,6 +64,20 @@ de la API se hace primero allá, con su contrato, y la app lo sigue; nunca se in
 - `npm run types:check` limpio
 - `npm run lint` limpio
 - PR con CI en verde antes de merge a `main`
+
+## Despliegue y actualizaciones (OTA)
+
+- `runtimeVersion` = huella nativa (`fingerprint`): una OTA solo llega a builds con el mismo código nativo. JS, pantallas e
+  imágenes van por OTA; dependencias nativas, `modules/`, widget, permisos, ícono, splash y enlaces exigen build de tienda.
+- Canales: `development` (expo-dev-client), `preview` (instalación interna, contra staging) y `production` (tiendas).
+- Merge a `main` → `preview.yml`: OTA a preview, o build de prueba si cambió la huella. Etiqueta `vX.Y.Z` (= `version` de
+  `app.json` y `APP_VERSION`) → `release.yml`: builds de producción y envío a App Store Connect y a la prueba cerrada de Play.
+  `ota-production.yml` (a mano): publicar a un porcentaje, ampliar o regresar; se niega si no hay build de tienda con la huella.
+- `eas update` no lee el `env` de los perfiles: se publica siempre con `scripts/release/publish-update.sh`.
+- La app aplica una OTA al arrancar o al volver tras 15 min fuera (`hooks/use-fresh-update.ts`), nunca a mitad de un flujo.
+  Una OTA no toca la sesión, la llave ni la cola sin conexión: si cambia cómo se lee lo guardado, lee también el formato viejo.
+- Números de build en `app.json` (`appVersionSource: local`): el PR de cada salida a tienda sube `version`, `ios.buildNumber`,
+  `android.versionCode` y `APP_VERSION` juntos. Se requiere el secreto `EXPO_TOKEN` (robot `github-actions` de humetriadev) en GitHub.
 
 ## Flujo de trabajo
 

@@ -12,7 +12,7 @@ import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import { availableDays, dateSpan, holidaysIn, LEAVE_STATUS_TONE } from "../../lib/vacation-words";
 import { cancelLeave, type LeaveRequest, type Vacations } from "../../lib/vacations";
 import type { WorkerSession } from "../../types/worker";
@@ -34,7 +34,9 @@ function balanceLine(request: LeaveRequest, vacations: Vacations): string | null
   if (request.type !== null) return "Este permiso no usa días de vacaciones.";
   if (request.status !== "requested") return null;
   const today = availableDays(vacations);
-  return request.hadBalance ? `${String(today)} hoy · ${String(Math.max(0, today - request.workingDays))} si la aprueban` : `${String(today)} hoy · no le alcanzan: quien la apruebe lo verá`;
+  // What would be left counts every request still waiting (this one among them), as Vacaciones does.
+  const after = Math.max(0, today - Math.max(vacations.waiting, request.workingDays));
+  return request.hadBalance ? `${String(today)} hoy · ${String(after)} si la aprueban` : `${String(today)} hoy · no le alcanzan: quien la apruebe lo verá`;
 }
 
 function Facts({ request, vacations }: { request: LeaveRequest; vacations: Vacations }) {
@@ -107,5 +109,5 @@ export default function DetailScreen() {
 
 const styles = StyleSheet.create({
   badge: { flexDirection: "row", marginTop: -8 },
-  box: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
+  box: { fontSize: 15, fontWeight: "500", padding: 12, borderRadius: 16, overflow: "hidden" },
 });

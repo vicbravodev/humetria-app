@@ -5,7 +5,7 @@ import { useSession } from "../../hooks/use-session";
 import { ApiError } from "../api";
 import { forgetDevice } from "../auth";
 import { errorMessage } from "../error-messages";
-import { fonts, useTheme } from "../tokens";
+import { useTheme } from "../tokens";
 import { Button } from "./Button";
 import { Icon, ICONS } from "./Icon";
 import { Enter, Pulse } from "./Motion";
@@ -95,6 +95,6 @@ const styles = StyleSheet.create({
   card: { borderRadius: 26, padding: 20, gap: 14, marginTop: 8 },
   words: { gap: 6, marginBottom: 8, alignItems: "center" },
   seal: { width: 64, height: 64, borderRadius: 999, alignItems: "center", justifyContent: "center", marginBottom: 10 },
-  title: { fontSize: 22, fontFamily: fonts.semibold, textAlign: "center" },
-  detail: { fontSize: 16, lineHeight: 22, fontFamily: fonts.regular, textAlign: "center" },
+  title: { fontSize: 22, fontWeight: "600", textAlign: "center" },
+  detail: { fontSize: 16, lineHeight: 22, fontWeight: "400", textAlign: "center" },
 });

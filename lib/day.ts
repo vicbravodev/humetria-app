@@ -16,10 +16,24 @@ export interface DayMark {
   evidence?: MarkEvidence | null;
 }
 
+export type LunchRule = "continuous" | "on_site" | "discontinuous";
+
 export interface Day {
   center: string | null;
   timezone: string;
-  schedule: { start: string | null; minutes: number } | null;
+  /**
+   * `lunchMinutes`: how long the lunch lasts, where RH set it (null or absent: not set, the app never guesses one).
+   * `lunchCountedMinutes`: how much of it counts as worked (LFT 63 and 64): the half hour of a continuous day, all of it when
+   * the person cannot leave (`on_site`), none in a discontinuous one. `lunchRule` says which; without it nothing counts.
+   */
+  schedule: {
+    start: string | null;
+    /** The agreed worked time, with the counted part of the lunch already in it. */
+    minutes: number;
+    lunchMinutes?: number | null;
+    lunchCountedMinutes?: number | null;
+    lunchRule?: LunchRule | null;
+  } | null;
   marks: DayMark[];
   next: NextMark[];
 }
@@ -61,6 +75,38 @@ export function workedMinutes(marks: readonly DayMark[], now: Date): number {
   return Math.floor(total / 60_000);
 }
 
+/** The pauses of the day that ended: from each «Salir a comer» to its return. One still going counts once it ends. */
+function endedPauses(marks: readonly DayMark[]): number {
+  let total = 0;
+  let pausedAt: number | null = null;
+  for (const mark of marks) {
+    const at = Date.parse(mark.at);
+    if (mark.type === "break_start") pausedAt = at;
+    else if (pausedAt !== null) {
+      total += at - pausedAt;
+      pausedAt = null;
+    }
+  }
+  return Math.floor(total / 60_000);
+}
+
+/**
+ * How much of a pause of `minutes` counts as worked, per the schedule's rule (LFT 63 and 64): in a continuous day up to its
+ * counted part (the half hour), all of it where the person cannot leave (`on_site`), none in a discontinuous day or without
+ * a rule.
+ */
+export function countedOf(schedule: Day["schedule"], minutes: number): number {
+  const rule = schedule?.lunchRule ?? null;
+  if (rule === "on_site") return minutes;
+  if (rule === "continuous") return Math.min(minutes, schedule?.lunchCountedMinutes ?? 0);
+  return 0;
+}
+
+/** The worked time of the day as the law counts it, as the server does: the stretches between marks and the counted pauses. */
+export function dayWorked(day: Day, now: Date): number {
+  return workedMinutes(day.marks, now) + countedOf(day.schedule, endedPauses(day.marks));
+}
+
 export function durationLabel(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
@@ -68,7 +114,7 @@ export function durationLabel(minutes: number): string {
   return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
 }
 
-function clock(time: string): string {
+export function clock(time: string): string {
   return time.replace(/^0(\d)/, "$1");
 }
 
@@ -133,7 +179,7 @@ function actions(state: DayState, day: Day, worked: number): [DayAction | null, 
 /** The day as Inicio shows it: what is happening and the probable next step big, the other small (PWA logic). */
 export function dayPlan(day: Day, now: Date): DayPlan {
   const state = stateOf(day.marks, day.next);
-  const worked = workedMinutes(day.marks, now);
+  const worked = dayWorked(day, now);
   const [primary, secondary] = actions(state, day, worked);
   const big = allowed(day.next, primary);
   const small = allowed(day.next, secondary);
@@ -216,4 +262,17 @@ export function bandLine(day: Day, now: Date): string {
 export function bandDate(at: Date, timezone: string): string {
   const weekday = localField(at, timezone, "weekday");
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${localField(at, timezone, "day")} ${localField(at, timezone, "month").slice(0, 3)}`;
+}
+
+/** «2026-12-09»: the local date of a moment where the center is. */
+/** The middle and the date around a stamp: «8:58» and «9 dic 2026», in the center's zone. */
+export function stampParts(at: Date, timezone: string): { time: string; date: string } {
+  const hour = Number.parseInt(localField(at, timezone, "hour"), 10);
+  const minute = localField(at, timezone, "minute").padStart(2, "0");
+  const month = localField(at, timezone, "month").slice(0, 3);
+  return { time: `${String(hour)}:${minute}`, date: `${localField(at, timezone, "day")} ${month} ${localField(at, timezone, "year")}` };
+}
+
+export function localDate(at: Date, timezone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }

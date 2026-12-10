@@ -2,7 +2,15 @@
   "expo": {
     "name": "Humetría",
     "slug": "humetria",
-    "version": "1.1.1",
+    "version": "1.2.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/2f13fa9d-4b69-42e2-affa-0d70e12c242a",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,7 +25,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "mx.humetria.app",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "appleTeamId": "2U3D87N9YL",
       "associatedDomains": [
         "applinks:humetria.com.mx"
@@ -34,7 +42,7 @@
     },
     "android": {
       "package": "mx.humetria.app",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#FBFDFC",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -80,6 +88,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/with-release-guard",
       "expo-router",
       "expo-secure-store",
       "expo-background-task",
@@ -123,7 +132,9 @@
           "fonts": [
             "./assets/fonts/Figtree-Regular.ttf",
             "./assets/fonts/Figtree-Medium.ttf",
-            "./assets/fonts/Figtree-SemiBold.ttf"
+            "./assets/fonts/Figtree-SemiBold.ttf",
+            "./assets/fonts/Figtree-Bold.ttf",
+            "./assets/fonts/Figtree-ExtraBold.ttf"
           ]
         }
       ],

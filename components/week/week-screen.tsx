@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated from "react-native-reanimated";
 
 import { useHome } from "../../hooks/use-home";
@@ -9,81 +10,77 @@ import { useSession } from "../../hooks/use-session";
 import { useWeek } from "../../hooks/use-week";
 import { Badge, type BadgeTone } from "../../lib/components/Badge";
 import { Button } from "../../lib/components/Button";
-import { GlassButton } from "../../lib/components/GlassButton";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Screen } from "../../lib/components/Screen";
-import { durationLabel } from "../../lib/day";
 import { errorMessage } from "../../lib/error-messages";
 import { enterFrom } from "../../lib/motion";
-import { fonts, MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
-import { answerWeek, openingWeek, rangeLabel, type Week } from "../../lib/week";
-import { clockAt, type DayClock, openMinutes, weekPlanned } from "../../lib/week-bars";
-import { WeekBars } from "./week-bars";
-import { answeredLine, BLOCKED, REQUEST_STATUS, requestLine, WEEK_REFUSALS, WEEK_STATUS } from "../../lib/week-words";
+import { fonts, useTheme } from "../../lib/tokens";
+import { answerWeek, openingWeek, type Week } from "../../lib/week";
+import { clockAt } from "../../lib/week-bars";
+import { type WeekHead, weekAction, weekHead, weekRows } from "../../lib/week-table";
+import { Note } from "../../lib/components/Note";
+import { WeekTable } from "./week-table";
+import { answeredLine, BLOCKED, REQUEST_STATUS, requestLine, WEEK_REFUSALS } from "../../lib/week-words";
 import type { WorkerSession } from "../../types/worker";
 
 /** Where the week's days are counted, as the rest of the app shows them. */
 const DISPLAY_ZONE = "America/Mexico_City";
 
-function Nav({ week, onGo }: { week: Week; onGo: (start: string) => void }) {
+/** ‹ the dates and what the week waits for › : any week can be walked through. */
+function Stepper({ week, head, onGo }: { week: Week; head: WeekHead; onGo: (start: string) => void }) {
   const theme = useTheme();
   return (
     <View style={styles.nav}>
-      <GlassButton label="Semana anterior" onPress={() => {
-        onGo(week.previous);
-      }}>
-        <Icon name={ICONS.back} color={theme.foreground} />
-      </GlassButton>
-      <Text style={[styles.range, { color: theme.foreground }]}>{rangeLabel(week.week)}</Text>
-      {week.next !== null ? (
-        <GlassButton label="Semana siguiente" onPress={() => {
-          if (week.next !== null) onGo(week.next);
-        }}>
-          <Icon name={ICONS.chevron} color={theme.foreground} />
-        </GlassButton>
-      ) : <View style={styles.navButton} />}
-    </View>
-  );
-}
-
-function Total({ week, now }: { week: Week; now: DayClock }) {
-  const theme = useTheme();
-  const status = WEEK_STATUS[week.status];
-  // The server counts closed stretches; today's open one counts up to now, as in its row.
-  const worked = week.summary.ordinaryMinutes + week.summary.overtimeMinutes + week.days.reduce((total, day) => total + openMinutes(day, now), 0);
-  const planned = weekPlanned(week.days);
-  const tone = { warning: theme.warningForeground, danger: theme.danger, success: theme.primary, muted: theme.mutedForeground }[status.tone];
-  return (
-    <View style={styles.total}>
-      <View>
-        <Text style={[styles.totalHours, { color: theme.foreground }]}>{`${String(Math.floor(worked / 60))}:${String(worked % 60).padStart(2, "0")}`}</Text>
-        {planned > 0 ? <Text style={[styles.totalOf, { color: theme.mutedForeground }]}>{`de ${durationLabel(planned)} en la semana`}</Text> : null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Semana anterior" onPress={() => { onGo(week.previous); }} style={[styles.round, { backgroundColor: theme.fill }]}>
+        <Icon name={ICONS.back} color={theme.ink} size={18} />
+      </Pressable>
+      <View style={styles.rangeBox}>
+        <Text style={[styles.range, { color: theme.ink }]}>{head.range}</Text>
+        <Text style={[styles.state, { color: head.warn ? theme.warn : theme.ink2 }]}>{head.status}</Text>
       </View>
-      <Text style={[styles.status, { color: tone }]}>{status.label}</Text>
+      {week.next !== null ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Semana siguiente" onPress={() => { if (week.next !== null) onGo(week.next); }} style={[styles.round, { backgroundColor: theme.fill }]}>
+          <Icon name={ICONS.chevron} color={theme.ink} size={18} />
+        </Pressable>
+      ) : <View style={styles.round} />}
     </View>
   );
 }
 
-function Vacations() {
+function Summary({ head }: { head: WeekHead }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.summary}>
+      <View>
+        <Text style={[styles.worked, { color: theme.ink }]}>{head.worked}</Text>
+        <Text style={[styles.of, { color: theme.ink2 }]}>{head.planned === null ? "Toque un día para corregirlo" : `${head.planned} · toque un día para corregirlo`}</Text>
+      </View>
+      <View style={styles.summaryRight}>
+        {head.missing === null ? null : <Text style={[styles.missing, { color: theme.warn }]}>{head.missing}</Text>}
+        {head.extra === null ? null : <Text style={[styles.extra, { color: theme.acc }]}>{head.extra}</Text>}
+      </View>
+    </View>
+  );
+}
+
+/** «Vacaciones», top right: in iPhone's gray capsule, Material 3's tonal button on Android. */
+function VacationsButton() {
   const theme = useTheme();
   const session = useSession((state) => state.session);
   const { data } = useHome(session);
-  const section = data?.sections.find((item) => item.key === "vacations");
-  if (section === undefined) return null;
+  if (data?.sections.find((item) => item.key === "vacations") === undefined) return null;
+  const android = Platform.OS === "android";
   return (
-    <ListGroup>
-      <ListRow
-        first
-        title={section.label}
-        subtitle={section.description}
-        trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />}
-        onPress={() => {
-          router.push("/vacations");
-        }}
-      />
-    </ListGroup>
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => { router.push("/vacations"); }}
+      style={[styles.vacations, { backgroundColor: android ? theme.soft : theme.fill, minHeight: android ? 40 : 36, borderRadius: android ? 20 : 18 }]}
+    >
+      <Icon name={ICONS.umbrella} color={android ? theme.onSoft : theme.acc} size={18} />
+      <Text style={[styles.vacationsText, { color: android ? theme.onSoft : theme.acc }]}>Vacaciones</Text>
+    </Pressable>
   );
 }
 
@@ -116,10 +113,11 @@ function WeekView({ session, week, onGo, onRefresh }: { session: WorkerSession; 
   const now = clockAt(new Date(), DISPLAY_ZONE);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const asked = new Set(week.requests.filter((request) => request.status === "pending").map((request) => request.day));
   const blocked = week.status === "pending" && week.blocked !== null ? BLOCKED[week.blocked] : undefined;
   const answered = answeredLine(week);
   const [direction, setDirection] = useState<1 | -1>(1);
+  // The last day must scroll clear of the step fixed over the tabs, whatever its height (a note, a second row).
+  const [dockHeight, setDockHeight] = useState(120);
 
   function go(start: string) {
     setDirection(start < week.week.start ? -1 : 1);
@@ -142,25 +140,56 @@ function WeekView({ session, week, onGo, onRefresh }: { session: WorkerSession; 
     }
   }
 
+  const head = weekHead(week, now);
+  const rows = weekRows(week, now);
+  const action = weekAction(week);
+  const blockedNote = action?.note ?? blocked ?? null;
+  const insets = useSafeAreaInsets();
+  const android = Platform.OS === "android";
+
   return (
-    <Screen title="Semana" onRefresh={onRefresh}>
-      <Nav week={week} onGo={go} />
-      {/* Another week slides in from the side it comes from; the bars grow again. */}
-      <Animated.View key={week.week.start} entering={enterFrom(direction)} style={styles.days}>
-        <Total week={week} now={now} />
-        {notice !== null ? <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
-        <WeekBars week={week} asked={asked} now={now} />
-      </Animated.View>
-      <Text style={[styles.hint, { color: theme.mutedForeground }]}>Toque un día para corregirlo.</Text>
-      {blocked !== undefined ? <Text style={[styles.hint, { color: theme.foreground }]}>{blocked}</Text> : null}
-      {answered !== null ? <Text style={[styles.hint, { color: theme.mutedForeground }]}>{answered}</Text> : null}
-      {week.mayConfirm ? <Button title="Confirmar mi semana" disabled={busy} onPress={() => void confirm()} /> : null}
-      {week.mayDispute ? <Button title="No estoy de acuerdo" kind="plain" onPress={() => {
-        router.push({ pathname: "/dispute", params: { start: week.week.start } });
-      }} /> : null}
-      <Requests week={week} />
-      <Vacations />
-    </Screen>
+    <View style={styles.page}>
+      <Screen title="Semana" trailing={<VacationsButton />} onRefresh={onRefresh}>
+        <Stepper week={week} head={head} onGo={go} />
+        {/* Another week slides in from the side it comes from. */}
+        <Animated.View key={week.week.start} entering={enterFrom(direction)} style={styles.days}>
+          <Summary head={head} />
+          {notice !== null ? <Note kind="warn">{notice}</Note> : null}
+          <WeekTable week={week} rows={rows} />
+        </Animated.View>
+        {answered !== null ? <Text style={[styles.hint, { color: theme.ink2 }]}>{answered}</Text> : null}
+        <Requests week={week} />
+        {/* Room for the step fixed over the tabs. */}
+        {action === null ? null : <View style={{ height: dockHeight + 12 }} />}
+      </Screen>
+      {action === null ? null : (
+        <View onLayout={(event) => { setDockHeight(event.nativeEvent.layout.height); }} style={[styles.dock, { bottom: insets.bottom + 12, left: android ? 16 : 20, right: android ? 16 : 20, backgroundColor: theme.page }]}>
+          {blockedNote === null ? null : <Text style={[styles.dockNote, { color: theme.warn }]}>{blockedNote}</Text>}
+          <View style={styles.dockRow}>
+            {action.primary === null ? null : (
+              <View style={styles.dockMain}>
+                <Button
+                  title={action.primary.label}
+                  disabled={busy}
+                  onPress={() => {
+                    const primary = action.primary;
+                    if (primary?.kind === "correct") router.push({ pathname: "/correction", params: { start: week.week.start, date: primary.date } });
+                    else void confirm();
+                  }}
+                />
+              </View>
+            )}
+            {action.dispute ? (
+              <View style={action.primary === null ? styles.dockMain : styles.dockSide}>
+                <Button title="Desacuerdo" kind="secondary" onPress={() => {
+                  router.push({ pathname: "/dispute", params: { start: week.week.start } });
+                }} />
+              </View>
+            ) : null}
+          </View>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -181,14 +210,29 @@ export default function WeekScreen() {
 }
 
 const styles = StyleSheet.create({
-  days: { gap: 18 },
-  nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  navButton: { width: MIN_TOUCH_TARGET, height: MIN_TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
-  range: { fontSize: 17, fontFamily: fonts.semibold },
-  total: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 },
-  totalHours: { fontSize: 48, lineHeight: 54, fontFamily: fonts.semibold, letterSpacing: -1, fontVariant: ["tabular-nums"] },
-  totalOf: { fontSize: 15, fontFamily: fonts.regular },
-  status: { fontSize: 15, fontFamily: fonts.semibold, paddingBottom: 4 },
-  hint: { fontSize: 14, fontFamily: fonts.regular, textAlign: "center" },
-  notice: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
+  page: { flex: 1 },
+  days: { gap: 10 },
+  nav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 10 },
+  round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  rangeBox: { flex: 1, alignItems: "center", paddingHorizontal: 8 },
+  range: { fontSize: 16, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  state: { fontSize: 13, lineHeight: 17, fontWeight: "500", textAlign: "center" },
+  summary: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: 12, marginHorizontal: 4, marginTop: 8 },
+  worked: { fontFamily: fonts.extrabold, fontSize: 40, lineHeight: 44, letterSpacing: -1, fontVariant: ["tabular-nums"] },
+  of: { fontSize: 14, lineHeight: 19, marginTop: 2 },
+  // Never shrinks (it then broke letter by letter beside the total): with large text it drops to its own line, and grows to
+  // the right edge there, so «faltan» and «extra» keep it.
+  summaryRight: { flexGrow: 1, flexShrink: 0, alignItems: "flex-end" },
+  missing: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, fontVariant: ["tabular-nums"] },
+  extra: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, fontVariant: ["tabular-nums"] },
+  vacations: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 6 },
+  vacationsText: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
+  hint: { fontSize: 14, lineHeight: 19, textAlign: "center" },
+  dock: { position: "absolute", gap: 8, paddingTop: 8 },
+  dockNote: { fontSize: 13, lineHeight: 18, marginHorizontal: 6 },
+  // Each button as wide as its words, never split: side by side where both fit, «Desacuerdo» under the step where not
+  // (a narrow iPhone with «Corregir miércoles 2», or large text). What room is left goes mostly to the main step.
+  dockRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  dockMain: { flexGrow: 2, flexShrink: 0, maxWidth: "100%" },
+  dockSide: { flexGrow: 1, flexShrink: 0, maxWidth: "100%" },
 });

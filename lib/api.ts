@@ -1,19 +1,45 @@
 export const DEFAULT_API_BASE_URL = "http://localhost";
+export const PRODUCTION_API_BASE_URL = "https://humetria.com.mx";
 
-export function resolveApiBaseUrl(configured: string | undefined): string {
-  if (configured === undefined || configured === "") return DEFAULT_API_BASE_URL;
-  return configured.replace(/\/+$/, "");
+// The phone itself, an emulator's host, the Wi-Fi of the office or a Mac on it: never a server a store build can reach.
+function isLocal(url: string): boolean {
+  const host = /^[a-z]+:\/\/([^/:]+)/i.exec(url)?.[1]?.toLowerCase() ?? "";
+  return (
+    host === "localhost" ||
+    host.endsWith(".local") ||
+    host.startsWith("127.") ||
+    host.startsWith("10.") ||
+    host.startsWith("192.168.") ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+  );
+}
+
+/**
+ * Without EXPO_PUBLIC_API_URL, development talks to the local Sail backend and a release build to production. A release build
+ * never talks to the phone, the local network or plain http, unless it was built on purpose for the Mac (`allowLocal`):
+ * iOS 1.1.1 (build 2) was archived in Xcode, which never reads eas.json, and shipped pointing at localhost («Sin conexión»).
+ */
+export function resolveApiBaseUrl(configured: string | undefined, developing: boolean, allowLocal = false): string {
+  if (configured === undefined || configured === "") return developing ? DEFAULT_API_BASE_URL : PRODUCTION_API_BASE_URL;
+  const url = configured.replace(/\/+$/, "");
+  if (developing || allowLocal) return url;
+  return url.startsWith("https://") && !isLocal(url) ? url : PRODUCTION_API_BASE_URL;
 }
 
 // Configurable per environment with EXPO_PUBLIC_API_URL (Expo inlines it at build time).
-export const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL);
+export const API_BASE_URL = resolveApiBaseUrl(
+  process.env.EXPO_PUBLIC_API_URL,
+  __DEV__,
+  // Only for a release build installed by hand against the Mac (`.env.local`); never set in EAS.
+  process.env.EXPO_PUBLIC_ALLOW_LOCAL_API === "1",
+);
 
 export function apiUrl(path: string, baseUrl: string = API_BASE_URL): string {
   return `${baseUrl}${path}`;
 }
 
 export const API_BASE = apiUrl("/api/worker/v1");
-export const APP_VERSION = "1.1.0";
+export const APP_VERSION = "1.2.0";
 
 export class ApiError extends Error {
   readonly code: string;

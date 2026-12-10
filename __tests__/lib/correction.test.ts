@@ -1,4 +1,4 @@
-import { clockDate, correctionChanges, dayDraft, draftLine, draftProblem, missingMarks, nextDate, timeOfClock, withMark, type DraftEntry } from "../../lib/correction";
+import { clockDate, correctionChanges, dayDraft, draftLine, draftProblem, missingMarks, nextDate, proposedDraft, timeOfClock, withMark, type DraftEntry } from "../../lib/correction";
 import type { WeekDay, WeekMark } from "../../lib/week";
 import type { NextMark } from "../../types/worker";
 
@@ -90,11 +90,41 @@ describe("missingMarks and withMark", () => {
     expect(missingMarks(only(["start", "break_start"]))).toEqual(["end"]);
   });
 
-  it("adds the missing marks blank and in the order of the day", () => {
-    const draft = withMark(withMark(only(["end"]), "start"), "lunch");
+  it("adds the missing marks in the order of the day, at a proposed hour", () => {
+    const draft = withMark(withMark(only(["end"]), "start", 480), "lunch", 480);
 
     expect(draft.map((entry) => entry.type)).toEqual(["start", "break_start", "break_end", "end"]);
-    expect(draft[0]).toEqual({ markId: null, type: "start", was: null, time: "", nextDay: false });
+    expect(draft[0]).toEqual({ markId: null, type: "start", was: null, time: "02:00", nextDay: false });
+    expect(draft[1]).toEqual({ markId: null, type: "break_start", was: null, time: "14:00", nextDay: false });
+    expect(draft[2]).toEqual({ markId: null, type: "break_end", was: null, time: "15:00", nextDay: false });
+  });
+
+  it("proposes the exit as the entry plus the day's hours and its lunch", () => {
+    const day = only(["start", "break_start", "break_end"]).map((entry, index) => ({ ...entry, time: ["09:14", "14:00", "14:45"][index] ?? "" }));
+
+    expect(withMark(day, "end", 480).at(-1)?.time).toBe("17:59");
+    expect(withMark(only(["start"]), "end", 0).at(-1)?.time).toBe("18:00");
+    expect(withMark(only(["start"]).map((entry) => ({ ...entry, time: "20:00" })), "end", 480).at(-1)?.time).toBe("18:00");
+  });
+
+  it("proposes the entry as the exit less the day's hours, or the usual one", () => {
+    expect(withMark(only(["end"]).map((entry) => ({ ...entry, time: "18:30" })), "start", 480)[0]?.time).toBe("10:30");
+    expect(withMark(only(["end"]).map((entry) => ({ ...entry, time: "06:00" })), "start", 480)[0]?.time).toBe("09:00");
+  });
+});
+
+describe("proposedDraft", () => {
+  it("brings the exit the day forgot, already proposed", () => {
+    const forgot: WeekDay = { ...DAY, marks: [mark("a", "start", "09:14")], missingEnd: true };
+
+    expect(proposedDraft(forgot)).toEqual([
+      { markId: "a", type: "start", was: "09:14", time: "09:14", nextDay: false },
+      { markId: null, type: "end", was: null, time: "17:14", nextDay: false },
+    ]);
+  });
+
+  it("leaves a whole day as it was taken", () => {
+    expect(proposedDraft(DAY)).toEqual(dayDraft(DAY));
   });
 });
 

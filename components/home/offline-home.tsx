@@ -6,7 +6,7 @@ import { Icon, ICONS } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { Screen } from "../../lib/components/Screen";
 import { FEW_TICKETS } from "../../lib/offline/words";
-import { fonts, useTheme } from "../../lib/tokens";
+import { useTheme } from "../../lib/tokens";
 import type { NextMark } from "../../types/worker";
 import { OfflineQueue } from "./offline-queue";
 
@@ -44,4 +44,4 @@ export function OfflineHome() {
   );
 }
 
-const styles = StyleSheet.create({ box: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" } });
+const styles = StyleSheet.create({ box: { fontSize: 15, fontWeight: "500", padding: 12, borderRadius: 16, overflow: "hidden" } });

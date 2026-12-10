@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 
+import { useFreshUpdate } from "../hooks/use-fresh-update";
 import { keepPortrait } from "../hooks/use-turnable";
 import { useSession } from "../hooks/use-session";
 import { restoreBrand } from "../hooks/use-brand";
@@ -27,6 +28,7 @@ export default function RootLayout() {
   const [hydrated, setHydrated] = useState(false);
   const session = useSession((state) => state.session);
   const loadFromStorage = useSession((state) => state.loadFromStorage);
+  useFreshUpdate();
   const theme = useTheme();
   const scheme = useColorScheme() === "dark" ? "dark" : "light";
 

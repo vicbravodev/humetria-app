@@ -36,26 +36,27 @@ beforeEach(() => {
 });
 
 describe("Acta", () => {
-  it("shows the folio, when and how it was signed, and its verification code", async () => {
+  it("shows a view of the acta, when and how it was signed, and its verification code", async () => {
     await render(<ActaScreen />);
 
-    expect(screen.getByText("Acuerdo para marcar")).toBeTruthy();
-    expect(screen.getByText("ACT-2026-7F3K92QD")).toBeTruthy();
+    expect(screen.getByRole("header", { name: "Acuerdo para marcar" })).toBeTruthy();
+    expect(screen.getByRole("image", { name: "Vista previa del acta ACT-2026-7F3K92QD: Acuerdo para marcar, firmada por Ximena el 7 dic 2026 · 9:01, trazo y su llave" })).toBeTruthy();
+    expect(screen.getByText("Acta de firma electrónica", { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText("7 dic 2026 · 9:01")).toBeTruthy();
     expect(screen.getByText("Trazo y su llave")).toBeTruthy();
     expect(screen.getByText("K7Q2-M9XD")).toBeTruthy();
-    expect(screen.getByText("Cualquiera puede comprobar el acta con el código QR que trae impreso.")).toBeTruthy();
+    expect(screen.getByText("Cualquiera comprueba el acta con el QR impreso o con este código.")).toBeTruthy();
   });
 
   it("says where the PDF is kept as each phone calls it", async () => {
     jest.replaceProperty(Platform, "OS", "ios");
     const ios = await render(<ActaScreen />);
-    expect(screen.getByText("PDF: guárdelo en Archivos o compártalo.")).toBeTruthy();
+    expect(screen.getByText("Guárdela en Archivos o compártala.")).toBeTruthy();
     await ios.unmount();
 
     jest.replaceProperty(Platform, "OS", "android");
     await render(<ActaScreen />);
-    expect(screen.getByText("PDF: guárdelo en su teléfono o compártalo.")).toBeTruthy();
+    expect(screen.getByText("Guárdela en su teléfono o compártala.")).toBeTruthy();
   });
 
   it("opens the acta as a PDF to save or share", async () => {

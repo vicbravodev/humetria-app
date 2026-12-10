@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import CorrectionScreen from "../../../components/week/correction-screen";
@@ -16,9 +16,15 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
+let mockLeave: { prevent: boolean; onLeave: (event: { data: { action: { type: string } } }) => void } | null = null;
+const mockDispatch = jest.fn();
 jest.mock("expo-router", () => ({
   router: { back: jest.fn() },
   useLocalSearchParams: () => ({ start: "2026-11-30", date: "2026-12-01" }),
+  useNavigation: () => ({ dispatch: mockDispatch }),
+  usePreventRemove: (prevent: boolean, onLeave: (event: { data: { action: { type: string } } }) => void) => {
+    mockLeave = { prevent, onLeave };
+  },
 }));
 jest.mock("../../../lib/week", () => ({
   ...jest.requireActual<typeof import("../../../lib/week")>("../../../lib/week"),
@@ -31,6 +37,7 @@ jest.mock("../../../lib/components/TimeField", () => {
     TimeField: ({ label, value, onChange }: { label: string; value: string; onChange: (time: string) => void }) => (
       <TextInput accessibilityLabel={label} value={value} onChangeText={onChange} />
     ),
+    TimeWheel: ({ label, value }: { label: string; value: string }) => <TextInput accessibilityLabel={`rueda ${label}`} value={value} />,
   };
 });
 
@@ -82,7 +89,7 @@ describe("Corregir un día", () => {
   it("opens the day of the week with its marks as they were taken", async () => {
     await renderCorrection();
 
-    expect(await screen.findByText("Corregir mar 1")).toBeTruthy();
+    expect(await screen.findByText("Corregir martes 1")).toBeTruthy();
     expect(fetchWeek).toHaveBeenCalledWith("alba", "s-1", "2026-11-30");
     expect(screen.getByLabelText("Entrada").props.value).toBe("09:14");
     expect(screen.getByLabelText("Salida").props.value).toBe("18:00");
@@ -106,14 +113,15 @@ describe("Corregir un día", () => {
     expect(router.back).toHaveBeenCalled();
   });
 
-  it("adds the lunch the day lacks and asks for both hours", async () => {
+  it("adds the lunch the day lacks at a proposed hour and puts the wheel on it", async () => {
     await renderCorrection();
     await fireEvent.press(await screen.findByRole("button", { name: "Agregar comida" }));
 
     expect(screen.queryByRole("button", { name: "Agregar comida" })).toBeNull();
-    expect(screen.getByText("Escriba la hora de la salida a comer.")).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText("Salida a comer"), "14:00");
-    await fireEvent.changeText(screen.getByLabelText("Regreso de comer"), "15:00");
+    expect(screen.queryByText(/Escriba la hora/)).toBeNull();
+    expect(screen.getByLabelText("Salida a comer").props.value).toBe("14:00");
+    expect(screen.getByLabelText("Regreso de comer").props.value).toBe("15:00");
+    expect(screen.getByLabelText("rueda Salida a comer")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Motivo"), REASON);
     await fireEvent.press(screen.getByRole("button", { name: "Enviar a RH" }));
 
@@ -170,6 +178,38 @@ describe("Corregir un día", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Cancelar" }));
 
     expect(router.back).toHaveBeenCalled();
+    expect(mockLeave?.prevent).toBe(false);
     expect(requestCorrection).not.toHaveBeenCalled();
+  });
+
+  it("opens a day that forgot its exit with the exit proposed from its hours", async () => {
+    jest.mocked(fetchWeek).mockResolvedValue({ ...WEEK, days: [{ ...day("2026-12-01", [mark("c", "start", "09:14")]), missingEnd: true }] });
+    await renderCorrection();
+
+    expect((await screen.findByLabelText("Salida")).props.value).toBe("17:14");
+    expect(screen.getByText("Así quedaría su día: 9:14 a 17:14")).toBeTruthy();
+  });
+
+  it("asks before throwing away what was written, and keeps it if the person stays", async () => {
+    await renderCorrection();
+    await fireEvent.changeText(await screen.findByLabelText("Entrada"), "09:00");
+    expect(mockLeave?.prevent).toBe(true);
+
+    await act(() => {
+      mockLeave?.onLeave({ data: { action: { type: "GO_BACK" } } });
+    });
+    expect(screen.getByText("¿Descartar la corrección?")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Seguir corrigiendo" }));
+    expect(screen.queryByText("¿Descartar la corrección?")).toBeNull();
+    expect(screen.getByLabelText("Entrada").props.value).toBe("09:00");
+
+    await act(() => {
+      mockLeave?.onLeave({ data: { action: { type: "GO_BACK" } } });
+    });
+    await fireEvent.press(screen.getByRole("button", { name: "Descartar" }));
+    // The guard is lifted before the close runs again, so it does not ask a second time.
+    expect(mockLeave?.prevent).toBe(false);
+    expect(mockDispatch).toHaveBeenCalledWith({ type: "GO_BACK" });
+    expect(screen.queryByText("¿Descartar la corrección?")).toBeNull();
   });
 });

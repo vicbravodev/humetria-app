@@ -3,7 +3,9 @@ import { Platform } from "react-native";
 import type { ReactNode } from "react";
 
 import { Toggle } from "../../../lib/components/Toggle";
-import { colors } from "../../../lib/palette";
+import { renderHook } from "@testing-library/react-native";
+
+import { useTheme } from "../../../lib/tokens";
 
 interface SwiftToggleProps {
   label?: string;
@@ -53,12 +55,16 @@ describe("Toggle", () => {
 
   it("dresses the Android knob in the company's colors too, not the app's own accent", async () => {
     Platform.OS = "android";
+    const { result } = await renderHook(() => useTheme());
+    const theme = result.current;
     const { rerender } = await render(<Toggle label="Recordarme" value onChange={onChange} />);
-    const light = colors.light;
 
-    expect(screen.getByLabelText("Recordarme").props.thumbTintColor).toBe(light.primaryForeground);
+    // The company's tone, as every control of the app (v3), never Humetría's teal under a client's color.
+    expect(screen.getByLabelText("Recordarme").props.thumbTintColor).toBe(theme.onAcc);
 
+    // Off, Material's outline tones: the track has to read against the white card (the fill tone vanished on it).
     await rerender(<Toggle label="Recordarme" value={false} onChange={onChange} />);
-    expect(screen.getByLabelText("Recordarme").props.thumbTintColor).toBe(light.mutedForeground);
+    expect(screen.getByLabelText("Recordarme").props.thumbTintColor).toBe(theme.ink3);
+    expect(screen.getByLabelText("Recordarme").props.trackTintColor).toBe(theme.line);
   });
 });

@@ -7,6 +7,7 @@ import { useOfflineSync } from "../../../hooks/use-offline";
 import { useNotificationLinks } from "../../../hooks/use-notification-links";
 import { usePushRegistration } from "../../../hooks/use-push-registration";
 import { useSession } from "../../../hooks/use-session";
+import { selectionFeel } from "../../../lib/feel";
 import { pendingTotal } from "../../../lib/pending";
 import { useTheme } from "../../../lib/tokens";
 
@@ -18,7 +19,7 @@ export default function TabsLayout() {
   useOfflineSync(session);
   useNotificationLinks();
   usePushRegistration(session, data !== undefined);
-  const content = { backgroundColor: theme.background };
+  const content = { backgroundColor: theme.page };
   const pending = data === undefined ? 0 : pendingTotal(data.sections);
   const company = data?.company;
 
@@ -27,8 +28,10 @@ export default function TabsLayout() {
     if (company !== undefined) void useBrand.getState().remember(company);
   }, [company]);
 
+  // Android: the four labels always show (Material 3's navigation bar, canvas «barra con 4 etiquetas»); the active one sits
+  // on the company's soft tone. Another tab ticks with the selection haptic; the bar draws its own symbol and pill motion.
   return (
-    <NativeTabs tintColor={theme.primary}>
+    <NativeTabs tintColor={theme.primary} labelVisibilityMode="labeled" indicatorColor={theme.soft} screenListeners={{ tabPress: selectionFeel }}>
       <NativeTabs.Trigger name="index" contentStyle={content}>
         <NativeTabs.Trigger.Label>Hoy</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "clock", selected: "clock.fill" }} md="schedule" />

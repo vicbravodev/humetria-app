@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { spacing, useTheme } from "../../lib/tokens";
 
 interface CameraAskProps {
   reason: string;
@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: spacing.lg },
   middle: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
   badge: { width: 80, height: 80, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  title: { fontSize: 24, lineHeight: 30, fontFamily: fonts.semibold, textAlign: "center" },
-  body: { fontSize: 16, lineHeight: 23, fontFamily: fonts.regular, textAlign: "center", maxWidth: 320 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: "600", textAlign: "center" },
+  body: { fontSize: 16, lineHeight: 23, fontWeight: "400", textAlign: "center", maxWidth: 320 },
   actions: { gap: spacing.sm },
 });

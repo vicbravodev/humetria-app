@@ -21,7 +21,7 @@ export function Toggle({ label, value, disabled = false, onChange }: ToggleProps
   if (Platform.OS === "ios") {
     return (
       <Host matchContents>
-        <SwiftToggle label={label} isOn={value} onIsOnChange={onChange} modifiers={[labelsHidden(), tint(theme.primary), disable(disabled)]} />
+        <SwiftToggle label={label} isOn={value} onIsOnChange={onChange} modifiers={[labelsHidden(), tint(theme.acc), disable(disabled)]} />
       </Host>
     );
   }
@@ -31,8 +31,9 @@ export function Toggle({ label, value, disabled = false, onChange }: ToggleProps
       accessibilityLabel={label}
       value={value}
       disabled={disabled}
-      trackColor={{ true: theme.primary, false: theme.containerHigh }}
-      thumbColor={value ? theme.primaryForeground : theme.mutedForeground}
+      // Off: Material's outline tones, so the track reads on a white card (the fill tone vanished there).
+      trackColor={{ true: theme.acc, false: theme.line }}
+      thumbColor={value ? theme.onAcc : theme.ink3}
       onValueChange={onChange}
     />
   );

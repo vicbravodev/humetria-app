@@ -9,7 +9,7 @@ import {
 } from "expo-notifications";
 import { Platform } from "react-native";
 
-import { type Day, workedMinutes } from "./day";
+import { type Day, dayWorked } from "./day";
 
 /*
  * «Salida olvidada»: a reminder on the phone itself, an hour after the planned day is worked, while the exit was not marked.
@@ -28,7 +28,7 @@ export function exitReminderAt(day: Day | null, now: Date): Date | null {
   const last = day.marks.at(-1);
   if (last === undefined || last.type === "end") return null;
 
-  const remaining = (day.schedule.minutes + GRACE_MINUTES - workedMinutes(day.marks, now)) * MINUTE;
+  const remaining = (day.schedule.minutes + GRACE_MINUTES - dayWorked(day, now)) * MINUTE;
   const resumes = last.type === "break_start" ? Math.max(Date.parse(last.at) + SUPPOSED_BREAK_MINUTES * MINUTE, now.getTime()) : now.getTime();
   return new Date(Math.max(resumes + remaining, now.getTime() + MINUTE));
 }

@@ -7,18 +7,38 @@ import {
   apiUrl,
   onSessionRejected,
   DEFAULT_API_BASE_URL,
+  PRODUCTION_API_BASE_URL,
   resolveApiBaseUrl,
 } from "../../lib/api";
 
 describe("api", () => {
-  it("defaults to the local Sail backend", () => {
+  it("defaults to the local Sail backend while developing", () => {
     expect(DEFAULT_API_BASE_URL).toBe("http://localhost");
-    expect(resolveApiBaseUrl(undefined)).toBe("http://localhost");
-    expect(resolveApiBaseUrl("")).toBe("http://localhost");
+    expect(resolveApiBaseUrl(undefined, true)).toBe("http://localhost");
+    expect(resolveApiBaseUrl("", true)).toBe("http://localhost");
+  });
+
+  // iOS 1.1.1 (build 2) was archived in Xcode, which never reads eas.json: it shipped pointing at localhost (2026-12-10).
+  it("defaults to production in a release build that came without the URL", () => {
+    expect(PRODUCTION_API_BASE_URL).toBe("https://humetria.com.mx");
+    expect(resolveApiBaseUrl(undefined, false)).toBe("https://humetria.com.mx");
+    expect(resolveApiBaseUrl("", false)).toBe("https://humetria.com.mx");
+  });
+
+  it("never lets a release build talk to the phone, the local network or plain http", () => {
+    for (const local of ["http://localhost", "http://127.0.0.1:8080", "http://192.168.68.59:8080", "http://10.0.2.2", "http://172.20.1.4", "http://mac.local:8080", "http://humetria.com.mx"]) {
+      expect(resolveApiBaseUrl(local, false)).toBe("https://humetria.com.mx");
+    }
+    expect(resolveApiBaseUrl("https://staging.humetria.com.mx", false)).toBe("https://staging.humetria.com.mx");
+  });
+
+  it("lets a release build reach the Mac only when it says so", () => {
+    expect(resolveApiBaseUrl("http://192.168.68.59:8080", false, true)).toBe("http://192.168.68.59:8080");
   });
 
   it("uses the configured base URL without trailing slashes", () => {
-    expect(resolveApiBaseUrl("https://api.humetria.test/")).toBe("https://api.humetria.test");
+    expect(resolveApiBaseUrl("https://api.humetria.test/", false)).toBe("https://api.humetria.test");
+    expect(resolveApiBaseUrl("http://192.168.68.59:8080", true)).toBe("http://192.168.68.59:8080");
   });
 
   it("builds worker API URLs", () => {
@@ -54,7 +74,7 @@ describe("apiFetch", () => {
 
     expect(fetchSpy).toHaveBeenCalledWith("http://localhost/api/worker/v1/ping", {
       method: "GET",
-      headers: { Accept: "application/json", "X-App-Version": "1.1.0" },
+      headers: { Accept: "application/json", "X-App-Version": APP_VERSION },
       credentials: "omit",
     });
   });
@@ -68,7 +88,7 @@ describe("apiFetch", () => {
       method: "POST",
       headers: {
         Accept: "application/json",
-        "X-App-Version": "1.1.0",
+        "X-App-Version": APP_VERSION,
         "Content-Type": "application/json",
         Authorization: "Bearer s-1",
       },

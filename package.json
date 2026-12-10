@@ -13,6 +13,7 @@
     "expo-camera": "^58.0.14",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
+    "expo-dev-client": "~58.0.22",
     "expo-file-system": "~58.0.16",
     "expo-font": "~58.0.12",
     "expo-glass-effect": "~58.0.6",
@@ -33,6 +34,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-task-manager": "~58.0.15",
+    "expo-updates": "~58.0.23",
     "expo-widgets": "~58.0.31",
     "lucide-react-native": "^1.88.0",
     "react": "19.3.0",
@@ -66,7 +68,8 @@
     "test": "jest --watchAll=false",
     "test:watch": "jest --watchAll",
     "lint": "oxlint && eslint .",
-    "types:check": "tsc --noEmit"
+    "types:check": "tsc --noEmit",
+    "eas-build-pre-install": "bash scripts/release/check-release-build.sh"
   },
   "jest": {
     "preset": "jest-expo",

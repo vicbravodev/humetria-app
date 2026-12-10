@@ -71,11 +71,18 @@ beforeEach(() => {
 });
 
 describe("Pedir días", () => {
+  it("counts as left only the free days, not the ones already waiting", async () => {
+    jest.mocked(fetchVacations).mockResolvedValue({ ...VACATIONS, waiting: 2 });
+    await renderRequest();
+
+    expect(await screen.findByText("Le quedan 10 días libres. Quien la apruebe verá su solicitud.")).toBeTruthy();
+  });
+
   it("opens on the month of today with the holidays marked and the past closed", async () => {
     await renderRequest();
 
     expect(await screen.findByText("Diciembre 2026")).toBeTruthy();
-    expect(screen.getByText("Le quedan 12 días. Quien la apruebe verá su solicitud.")).toBeTruthy();
+    expect(screen.getByText("Le quedan 12 días libres. Quien la apruebe verá su solicitud.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "viernes 25 de diciembre, festivo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "jueves 3 de diciembre" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Enviar solicitud" })).toBeDisabled();
@@ -87,15 +94,16 @@ describe("Pedir días", () => {
 
     expect(screen.getByText("mar 22 dic")).toBeTruthy();
     expect(screen.getByText("sáb 26 dic")).toBeTruthy();
-    expect(await screen.findByText("Son 3 días laborables")).toBeTruthy();
-    expect(screen.getByText("El 25 de diciembre es festivo y no cuenta. Le quedarían 9.")).toBeTruthy();
+    expect(await screen.findByText("Son 3 días laborables. El 25 de diciembre es festivo y no cuenta. Le quedarían 9.")).toBeTruthy();
     expect(previewLeave).toHaveBeenCalledWith("alba", "s-1", { startsOn: "2026-12-22", endsOn: "2026-12-26", leaveTypeId: null });
   });
 
-  it("sends the request and goes back with the notice", async () => {
+  it("sends the request and stamps it before going back", async () => {
+    // Read again after sending: the 3 days now wait, as Vacaciones will show.
+    jest.mocked(fetchVacations).mockResolvedValueOnce(VACATIONS).mockResolvedValue({ ...VACATIONS, waiting: 3 });
     await renderRequest();
     await pickRange();
-    await screen.findByText("Son 3 días laborables");
+    await screen.findByText(/^Son 3 días laborables\./);
     await fireEvent.press(screen.getByRole("button", { name: "Enviar solicitud" }));
 
     expect(requestLeave).toHaveBeenCalledWith(
@@ -103,8 +111,43 @@ describe("Pedir días", () => {
       { startsOn: "2026-12-22", endsOn: "2026-12-26", leaveTypeId: null, note: "" },
       expect.any(Function),
     );
-    expect(useFlash.getState().message?.title).toBe("Solicitud enviada");
+    expect(await screen.findByRole("header", { name: "Solicitud enviada" })).toBeTruthy();
+    expect(screen.getByRole("image", { name: "Sello: vacaciones solicitadas, 3 días, del 22 al 26 de diciembre de 2026" })).toBeTruthy();
+    expect(screen.getByText("La verá quien la aprueba")).toBeTruthy();
+    expect(screen.getByText("Le avisamos cuando responda. Mientras, esos 3 días cuentan como «en espera» y le quedan 9 libres.")).toBeTruthy();
+    expect(useFlash.getState().message).toBeNull();
+    expect(router.back).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Listo" }));
+
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it("keeps the stamp when sending renewed the session with Face ID (a new token)", async () => {
+    jest.mocked(requestLeave).mockImplementation(async (session, _ask, onRenewed) => {
+      await onRenewed({ ...session, token: "s-2" });
+      return { kind: "sent", request: SENT };
+    });
+    await renderRequest();
+    await pickRange();
+    await screen.findByText(/^Son 3 días laborables\./);
+    await fireEvent.press(screen.getByRole("button", { name: "Enviar solicitud" }));
+
+    expect(await screen.findByRole("header", { name: "Solicitud enviada" })).toBeTruthy();
+    expect(useSession.getState().session?.token).toBe("s-2");
+  });
+
+  it("outlines the days already asked for, and explains the marks under the month", async () => {
+    jest.mocked(fetchVacations).mockResolvedValue({ ...VACATIONS, requests: { data: [{ ...SENT, startsOn: "2026-12-14", endsOn: "2026-12-18" }], page: 1, lastPage: 1, total: 1 } });
+    await renderRequest();
+
+    expect(await screen.findByRole("button", { name: "lunes 14 de diciembre, ya pedido" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "viernes 18 de diciembre, ya pedido" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "sábado 19 de diciembre" })).toBeTruthy();
+    // The legend says in words what each day already says to a screen reader.
+    expect(screen.getByText("Festivo de su empresa, no cuenta", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText("Lo que pide", { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText("Ya pedidos", { includeHiddenElements: true })).toBeTruthy();
   });
 
   it("asks a leave of the type chosen, without speaking of the balance", async () => {
@@ -113,7 +156,7 @@ describe("Pedir días", () => {
     await fireEvent.press(screen.getByRole("radio", { name: "Permiso sin goce" }));
     await pickRange();
 
-    expect(await screen.findByText("Son 3 días laborables")).toBeTruthy();
+    expect(await screen.findByText(/^Son 3 días laborables\./)).toBeTruthy();
     expect(previewLeave).toHaveBeenLastCalledWith("alba", "s-1", { startsOn: "2026-12-22", endsOn: "2026-12-26", leaveTypeId: "t-2" });
     expect(screen.queryByText(/Le quedarían/)).toBeNull();
   });
@@ -131,10 +174,10 @@ describe("Pedir días", () => {
     jest.mocked(requestLeave).mockRejectedValue(new ApiError("network_error", 0));
     await renderRequest();
     await pickRange();
-    await screen.findByText("Son 3 días laborables");
+    await screen.findByText(/^Son 3 días laborables\./);
     await fireEvent.press(screen.getByRole("button", { name: "Enviar solicitud" }));
 
-    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await screen.findByRole("alert", { name: "Revise su conexión e intente de nuevo." })).toBeTruthy();
     expect(router.back).not.toHaveBeenCalled();
   });
 

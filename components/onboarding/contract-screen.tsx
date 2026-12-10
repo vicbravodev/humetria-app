@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { NotificationFeedbackType, notificationAsync } from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useActa } from "../../hooks/use-acta";
 import { useOnboarding } from "../../hooks/use-onboarding";
 import { useSession } from "../../hooks/use-session";
+import { successFeel } from "../../lib/feel";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { LoadState } from "../../lib/components/LoadState";
@@ -15,9 +16,17 @@ import { fullDate } from "../../lib/day";
 import { errorMessage } from "../../lib/error-messages";
 import { readSign, signDocument } from "../../lib/onboarding";
 import type { Stroke } from "../../lib/stroke";
-import { fonts, spacing, useTheme } from "../../lib/tokens";
+import { spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
-import { ReceiptSigner } from "./receipt-signer";
+import { useBrand } from "../../hooks/use-brand";
+import { useTurnable } from "../../hooks/use-turnable";
+import { agreementSections } from "../../lib/agreement-sections";
+import { Note } from "../../lib/components/Note";
+import type { PadDrawing } from "../../lib/components/SignaturePad";
+import { toStroke } from "../../lib/stroke";
+import { AgreementPaper } from "../agreement/agreement-paper";
+import { KeyOnly } from "../agreement/key-only";
+import { TraceSheet } from "../agreement/trace-sheet";
 
 type SignRef = { kind: string; reference: string };
 
@@ -45,26 +54,38 @@ function Signed({ acta, signedAt }: { acta: SignedActa | null; signedAt: string 
   );
 }
 
+type Step = "read" | "trace" | "no_trace";
+
+const EMPTY: PadDrawing = { lines: [], width: 0, height: 0 };
+
 function ContractSigning({ session, sign }: { session: WorkerSession; sign: SignRef }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const setSession = useSession((state) => state.setSession);
+  const company = useBrand((state) => state.company);
   const read = useQuery({ queryKey: ["sign", session.slug, sign.reference], queryFn: () => readSign(session, sign, setSession), retry: false });
   const [acta, setActa] = useState<SignedActa | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<Step>("read");
+  const [drawing, setDrawing] = useState<PadDrawing>(EMPTY);
+  const stroke = toStroke(drawing.lines, drawing.width, drawing.height);
+  useTurnable(step === "trace");
 
-  async function receive(stroke: Stroke | null) {
+  async function receive(signature: Stroke | null) {
     setBusy(true);
     setNotice(null);
     try {
-      const result = await signDocument(session, sign, stroke);
+      const result = await signDocument(session, sign, signature);
       if (result.kind === "changed") {
         await read.refetch();
+        setStep("read");
+        setDrawing(EMPTY);
         setNotice("El contrato cambió. Léalo de nuevo antes de firmar.");
         return;
       }
-      void notificationAsync(NotificationFeedbackType.Success);
+      successFeel();
       void queryClient.invalidateQueries({ queryKey: ["onboarding"] });
       setActa({ id: result.acta, folio: result.folio });
     } catch (error) {
@@ -79,14 +100,34 @@ function ContractSigning({ session, sign }: { session: WorkerSession; sign: Sign
   if (read.data.kind === "signed") return <Signed acta={{ id: read.data.acta, folio: read.data.folio }} signedAt={read.data.signedAt} />;
 
   return (
-    <Screen title={read.data.title} onBack={back}>
-      {notice === null ? null : <Text accessibilityRole="alert" style={[styles.notice, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text>}
-      <Text style={[styles.body, { color: theme.foreground }]}>{read.data.text}</Text>
-      <View style={[styles.panel, { backgroundColor: theme.card }]}>
-        <Text style={[styles.note, { color: theme.mutedForeground }]}>Este acuse no sustituye su firma en papel.</Text>
-        <ReceiptSigner key={read.dataUpdatedAt} busy={busy} onSign={(stroke) => void receive(stroke)} />
+    <View style={styles.page}>
+      <Screen title="Su contrato" subtitle={read.data.title} onBack={back}>
+        {notice === null ? null : <Note kind="warn">{notice}</Note>}
+        <AgreementPaper company={company} version="Para su acuse" sections={agreementSections(read.data.text)} />
+        <Note kind="info" icon="document">
+          <Text style={[styles.noteText, { color: theme.onSoft }]}>
+            Firma que <Text style={styles.strong}>lo recibió</Text>. Este acuse no sustituye su firma en papel.
+          </Text>
+        </Note>
+      </Screen>
+      <View style={[styles.foot, { bottom: insets.bottom + (Platform.OS === "android" ? 16 : 8), left: 20, right: 20 }]}>
+        <Button title="Firmar que lo recibí" icon={ICONS.signature} onPress={() => { setStep("trace"); }} />
+        <Text style={[styles.caption, { color: theme.ink2 }]}>Con trazo o solo con su llave, como el acuerdo.</Text>
       </View>
-    </Screen>
+      {step === "trace" ? (
+        <TraceSheet
+          drawing={drawing}
+          onChange={setDrawing}
+          signer={`${session.name} · ${fullDate(new Date(), "America/Mexico_City")}`}
+          canSign={stroke !== null && !busy}
+          onClear={() => { setDrawing(EMPTY); }}
+          onNoTrace={() => { setStep("no_trace"); }}
+          onSign={() => void receive(stroke)}
+          onClose={() => { setStep("read"); }}
+        />
+      ) : null}
+      {step === "no_trace" ? <KeyOnly name={session.name} busy={busy} onSign={() => void receive(null)} onTrace={() => { setStep("trace"); }} /> : null}
+    </View>
   );
 }
 
@@ -108,10 +149,13 @@ export default function ContractScreen() {
 }
 
 const styles = StyleSheet.create({
-  folio: { fontSize: 20, fontFamily: fonts.semibold },
-  body: { fontSize: 17, lineHeight: 25, fontFamily: fonts.regular },
-  note: { fontSize: 15, fontFamily: fonts.medium },
-  notice: { fontSize: 15, fontFamily: fonts.medium, padding: 12, borderRadius: 16, overflow: "hidden" },
-  panel: { padding: spacing.md, borderRadius: 24, gap: spacing.sm },
+  folio: { fontSize: 20, fontWeight: "600" },
+  body: { fontSize: 17, lineHeight: 25, fontWeight: "400" },
+  note: { fontSize: 15, fontWeight: "500" },
+  page: { flex: 1 },
+  noteText: { flex: 1, fontSize: 15, lineHeight: 20 },
+  strong: { fontWeight: "700" },
+  foot: { position: "absolute", gap: 6 },
+  caption: { fontSize: 13, lineHeight: 18, textAlign: "center" },
   signed: { alignItems: "center", gap: spacing.md },
 });
