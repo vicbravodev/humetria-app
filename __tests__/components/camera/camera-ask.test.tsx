@@ -11,12 +11,12 @@ beforeEach(() => {
 });
 
 describe("CameraAsk", () => {
-  it("says why the camera is needed and asks for it while the phone can still ask", async () => {
+  it("says why the camera is needed and goes on to the phone's own question while it can still ask", async () => {
     await render(<CameraAsk reason="Para leer el código QR de su centro." canAsk onAllow={onAllow} onCancel={onCancel} />);
 
-    expect(screen.getByText("Permita la cámara")).toBeTruthy();
+    expect(screen.getByText("Uso de la cámara")).toBeTruthy();
     expect(screen.getByText("Para leer el código QR de su centro.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Permitir la cámara" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Continuar" }));
 
     expect(onAllow).toHaveBeenCalled();
   });
@@ -25,12 +25,19 @@ describe("CameraAsk", () => {
     const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
     await render(<CameraAsk reason="Para leer el código QR de su centro." canAsk={false} onAllow={onAllow} onCancel={onCancel} />);
 
-    expect(screen.queryByRole("button", { name: "Permitir la cámara" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
     expect(screen.getByText("Actívela en los ajustes del teléfono, en Permisos, Cámara.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Abrir ajustes" }));
 
     expect(openSettings).toHaveBeenCalled();
     expect(onAllow).not.toHaveBeenCalled();
+  });
+
+  // App Review 5.1.1(iv): the screen before the phone's question may not push the person to say yes.
+  it("never words its button or title as granting the permission", async () => {
+    await render(<CameraAsk reason="Para leer el código QR de su centro." canAsk onAllow={onAllow} onCancel={onCancel} />);
+
+    expect(screen.queryByText(/permit/i)).toBeNull();
   });
 
   it("lets the person leave", async () => {
