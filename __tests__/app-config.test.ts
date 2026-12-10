@@ -194,3 +194,12 @@ describe("the version the app tells the server", () => {
     expect(APP_VERSION).toBe(appConfig.expo.version);
   });
 });
+
+describe("the store release", () => {
+  // Each store release moves these three together; the stores refuse a build number they already have.
+  it("is 1.2.0, iOS build 3 and Android versionCode 4", () => {
+    expect(appConfig.expo.version).toBe("1.2.0");
+    expect(appConfig.expo.ios.buildNumber).toBe("3");
+    expect(appConfig.expo.android.versionCode).toBe(4);
+  });
+});

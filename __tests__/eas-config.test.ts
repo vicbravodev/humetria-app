@@ -9,9 +9,11 @@ describe("the production build", () => {
     expect(easConfig.build.production.env.EXPO_PUBLIC_API_URL).toBe("https://humetria.com.mx");
   });
 
-  it("lets EAS count the builds, so every upload to Play carries a new version code", () => {
-    expect(easConfig.cli.appVersionSource).toBe("remote");
-    expect(easConfig.build.production.autoIncrement).toBe(true);
+  // The numbers live in app.json, set in the PR that prepares each store release (1.1.1 was iOS 2 / Android 3, built partly
+  // outside EAS), so EAS never guesses them and a build from any machine carries the same ones.
+  it("takes the build numbers from app.json, never counting on its own", () => {
+    expect(easConfig.cli.appVersionSource).toBe("local");
+    expect(easConfig.build.production).not.toHaveProperty("autoIncrement");
   });
 });
 

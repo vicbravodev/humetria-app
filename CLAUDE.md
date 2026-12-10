@@ -75,7 +75,8 @@ de la API se hace primero allá, con su contrato, y la app lo sigue; nunca se in
 - `eas update` no lee el `env` de los perfiles: se publica siempre con `scripts/release/publish-update.sh`.
 - La app aplica una OTA al arrancar o al volver tras 15 min fuera (`hooks/use-fresh-update.ts`), nunca a mitad de un flujo.
   Una OTA no toca la sesión, la llave ni la cola sin conexión: si cambia cómo se lee lo guardado, lee también el formato viejo.
-- Números de build: los lleva EAS (`appVersionSource: remote`). Se requiere el secreto `EXPO_TOKEN` (token de robot) en GitHub.
+- Números de build en `app.json` (`appVersionSource: local`): el PR de cada salida a tienda sube `version`, `ios.buildNumber`,
+  `android.versionCode` y `APP_VERSION` juntos. Se requiere el secreto `EXPO_TOKEN` (robot `github-actions` de humetriadev) en GitHub.
 
 ## Flujo de trabajo
 
