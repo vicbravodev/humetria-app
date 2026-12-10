@@ -1,6 +1,6 @@
 import * as Updates from "expo-updates";
 
-import { AWAY_LONG_ENOUGH_MS, applyFreshUpdate, awayLongEnough, expoUpdater, type Updater } from "../../lib/fresh-update";
+import { AWAY_LONG_ENOUGH_MS, applyFreshUpdate, awayLongEnough, expoUpdater, runningUpdate, type Updater } from "../../lib/fresh-update";
 
 jest.mock("expo-updates", () => ({
   ...jest.requireActual<object>("expo-updates/build/Updates.types"),
@@ -117,5 +117,19 @@ describe("expoUpdater", () => {
     await expoUpdater.restart();
 
     expect(Updates.reloadAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Victor, 2026-12-10: from Cuenta he could not tell whether the update over the air had arrived. The store version stays (an
+// update never changes it); the line says when the update it runs was published.
+describe("runningUpdate", () => {
+  it("says when the update that runs was published, in the phone's time", () => {
+    expect(runningUpdate({ enabled: true, embedded: false, createdAt: new Date(2026, 11, 10, 17, 5) })).toBe("actualizada el 10 dic, 17:05");
+  });
+
+  it("says nothing for the code the store build carries, nor where updates are off", () => {
+    expect(runningUpdate({ enabled: true, embedded: true, createdAt: new Date(2026, 11, 10, 7, 30) })).toBe("");
+    expect(runningUpdate({ enabled: false, embedded: false, createdAt: null })).toBe("");
+    expect(runningUpdate({ enabled: true, embedded: false, createdAt: null })).toBe("");
   });
 });
