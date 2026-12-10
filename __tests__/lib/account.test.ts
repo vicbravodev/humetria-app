@@ -23,6 +23,12 @@ describe("signOut", () => {
     expect(apiFetch).toHaveBeenCalledWith("/companies/alba%20del%20baj%C3%ADo/session", { method: "DELETE", sessionToken: "s-1" });
   });
 
+  it("gives the phone's notices up first, while the session still holds", async () => {
+    await signOut(session);
+
+    expect(jest.mocked(apiFetch).mock.calls.map(([path]) => path)).toEqual(["/companies/alba%20del%20baj%C3%ADo/push", "/companies/alba%20del%20baj%C3%ADo/session"]);
+  });
+
   it("still lets the person out when the server cannot be reached", async () => {
     jest.mocked(apiFetch).mockRejectedValue(new ApiError("network_error", 0));
 
@@ -38,6 +44,12 @@ describe("removePhone", () => {
 
     expect(withProof).toHaveBeenCalledWith(session, expect.any(Function), onRenewed);
     expect(apiFetch).toHaveBeenCalledWith("/companies/alba%20del%20baj%C3%ADo/device", { method: "DELETE", sessionToken: "s-1" });
+  });
+
+  it("gives the phone's notices up before the key goes", async () => {
+    await removePhone(session, jest.fn());
+
+    expect(jest.mocked(apiFetch).mock.calls.map(([path]) => path)).toEqual(["/companies/alba%20del%20baj%C3%ADo/push", "/companies/alba%20del%20baj%C3%ADo/device"]);
   });
 
   it("fails when the server does not revoke it, so the phone keeps its key", async () => {
