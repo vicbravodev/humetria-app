@@ -3,6 +3,7 @@ import { addListener, type Action, initial } from "expo-quick-actions";
 import { type Href, router } from "expo-router";
 import { useEffect } from "react";
 
+import { noticeLinkOf } from "../lib/push";
 import type { NextMark } from "../types/worker";
 
 const MARKS: readonly NextMark[] = ["start", "break_start", "break_end", "end"];
@@ -22,8 +23,10 @@ export function linkOf(url: unknown): Href | null {
   return isMark(mark) ? { pathname: "/mark", params: { type: mark } } : "/";
 }
 
+/** A reminder of the app names its page (`url`); a notice of the server, only its kind. */
 function follow(response: NotificationResponse | null): void {
-  const link = linkOf(response?.notification.request.content.data?.["url"]);
+  const data = response?.notification.request.content.data;
+  const link = linkOf(data?.["url"]) ?? noticeLinkOf(data?.["kind"]);
   if (link !== null) router.push(link);
 }
 
@@ -38,8 +41,8 @@ function followAction(action: Action): void {
 }
 
 /**
- * A tap on the reminder, on the ongoing notification or on an action of the icon opens the step it names, whether the app was
- * closed or open.
+ * A tap on the reminder, on the ongoing notification, on a notice of the server or on an action of the icon opens the step it
+ * names, whether the app was closed or open.
  */
 export function useNotificationLinks(): void {
   useEffect(() => {
