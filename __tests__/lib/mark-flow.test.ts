@@ -1,11 +1,11 @@
 import { authenticateAsync } from "expo-local-authentication";
-import { PermissionStatus, requestForegroundPermissionsAsync, watchPositionAsync } from "expo-location";
+import { getLastKnownPositionAsync, PermissionStatus, requestForegroundPermissionsAsync, watchPositionAsync } from "expo-location";
 
 import { ApiError } from "../../lib/api";
 import { readDevice } from "../../lib/auth";
 import { HardwareKey } from "../../modules/hardware-key";
 import { signChallenge } from "../../lib/crypto";
-import { currentPosition, signAgreement, takeMark } from "../../lib/mark-flow";
+import { currentPosition, locate, signAgreement, takeMark } from "../../lib/mark-flow";
 import type { MarkResult } from "../../lib/punch";
 import { acceptAgreement, beginAgreement, markChallenge, sendMark } from "../../lib/punch";
 import type { Stroke } from "../../lib/stroke";
@@ -16,6 +16,7 @@ jest.mock("expo-location", () => ({
   PermissionStatus: { GRANTED: "granted", DENIED: "denied" },
   requestForegroundPermissionsAsync: jest.fn(),
   watchPositionAsync: jest.fn(),
+  getLastKnownPositionAsync: jest.fn(),
 }));
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -28,6 +29,7 @@ jest.mock("../../modules/hardware-key", () => ({ HardwareKey: { isSupported: jes
 const mockedAuthenticate = jest.mocked(authenticateAsync);
 const mockedPermission = jest.mocked(requestForegroundPermissionsAsync);
 const mockedWatch = jest.mocked(watchPositionAsync);
+const mockedLastKnown = jest.mocked(getLastKnownPositionAsync);
 const mockedRead = jest.mocked(readDevice);
 const mockedSign = jest.mocked(signChallenge);
 const mockedChallenge = jest.mocked(markChallenge);
@@ -88,6 +90,44 @@ describe("takeMark", () => {
     expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", expect.objectContaining({ position }));
   });
 
+  // Victor, 2026-12-09: the first mark of the day went without a position because the phone gave none in time.
+  it("without a position, asks the person before sending, and sends the one found on a new search", async () => {
+    const found = { latitude: 19.4, longitude: -99.1, accuracy: 9 };
+    const onUnlocated = jest.fn(() => Promise.resolve(found));
+
+    await expect(takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: null, onUnlocated })).resolves.toEqual(TAKEN);
+
+    expect(onUnlocated).toHaveBeenCalledTimes(1);
+    expect(mockedAuthenticate).toHaveBeenCalledTimes(1);
+    expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", { type: "start", challenge: "chal", signature: "sig", qr: null, position: found });
+  });
+
+  it("sends without a position when the person chooses so, and asks nothing when there is one", async () => {
+    const onUnlocated = jest.fn(() => Promise.resolve(null));
+    await takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: null, onUnlocated });
+    expect(mockedSend).toHaveBeenLastCalledWith("acme", "s-1", expect.objectContaining({ position: null }));
+
+    onUnlocated.mockClear();
+    const position = { latitude: 19.4, longitude: -99.1, accuracy: 12 };
+    await takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position, onUnlocated });
+    expect(onUnlocated).not.toHaveBeenCalled();
+  });
+
+  it("signs a fresh challenge again when the person took long to answer: the first one is good for a minute", async () => {
+    const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
+    mockedChallenge.mockResolvedValueOnce("chal").mockResolvedValueOnce("chal-2");
+    const onUnlocated = jest.fn(() => {
+      now.mockReturnValue(1_000_000 + 41_000);
+      return Promise.resolve(null);
+    });
+
+    await takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: null, onUnlocated });
+
+    expect(mockedAuthenticate).toHaveBeenCalledTimes(2);
+    expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", expect.objectContaining({ challenge: "chal-2", position: null }));
+    now.mockRestore();
+  });
+
   it("marks nothing when the person does not confirm", async () => {
     mockedAuthenticate.mockResolvedValue({ success: false, error: "user_cancel" });
 
@@ -136,6 +176,7 @@ describe("currentPosition", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    mockedLastKnown.mockResolvedValue(null);
     mockedPermission.mockResolvedValue({ granted: true, status: PermissionStatus.GRANTED, canAskAgain: true, expires: "never" });
     mockedWatch.mockImplementation((_options, callback) => {
       send = callback;
@@ -169,22 +210,68 @@ describe("currentPosition", () => {
     expect(remove).toHaveBeenCalled();
   });
 
-  it("gives none without permission, without any reading in time, or when the phone cannot tell", async () => {
+  it("with no reading at all after three seconds, takes where the phone was in the last two minutes", async () => {
+    mockedLastKnown.mockResolvedValue({ timestamp: 0, coords: { latitude: 19.43, longitude: -99.1, accuracy: 30, altitude: null, altitudeAccuracy: null, heading: null, speed: null } });
+
+    const found = currentPosition();
+    await jest.advanceTimersByTimeAsync(3_000);
+
+    await expect(found).resolves.toEqual({ latitude: 19.43, longitude: -99.1, accuracy: 30 });
+    expect(mockedLastKnown).toHaveBeenCalledWith({ maxAge: 120_000 });
+    expect(remove).toHaveBeenCalled();
+  });
+
+  // A cold GPS in the morning, or indoors, can take more than three seconds for its first reading.
+  it("with nothing recent either, keeps listening and takes the first reading that comes", async () => {
+    const found = currentPosition();
+    await jest.advanceTimersByTimeAsync(9_000);
+    send(reading(160, 19.44));
+
+    await expect(found).resolves.toEqual({ latitude: 19.44, longitude: -99.1, accuracy: 160 });
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it("gives none without permission, without any reading in fifteen seconds, or when the phone cannot tell", async () => {
     mockedPermission.mockResolvedValueOnce({ granted: false, status: PermissionStatus.DENIED, canAskAgain: true, expires: "never" });
     await expect(currentPosition()).resolves.toBeNull();
     expect(mockedWatch).not.toHaveBeenCalled();
 
     const silent = currentPosition();
-    await jest.advanceTimersByTimeAsync(3_000);
+    let settled = false;
+    void silent.then(() => {
+      settled = true;
+    });
+    await jest.advanceTimersByTimeAsync(14_000);
+    expect(settled).toBe(false);
+    await jest.advanceTimersByTimeAsync(1_000);
     await expect(silent).resolves.toBeNull();
 
     const blind = currentPosition();
     await jest.advanceTimersByTimeAsync(0);
     send(reading(null));
-    await jest.advanceTimersByTimeAsync(3_000);
+    await jest.advanceTimersByTimeAsync(15_000);
     await expect(blind).resolves.toBeNull();
+
+    mockedLastKnown.mockRejectedValueOnce(new Error("Location unavailable"));
+    const failing = currentPosition();
+    await jest.advanceTimersByTimeAsync(15_000);
+    await expect(failing).resolves.toBeNull();
 
     mockedWatch.mockRejectedValueOnce(new Error("Location unavailable"));
     await expect(currentPosition()).resolves.toBeNull();
+  });
+
+  it("tells a phone that cannot say where it is from a person who did not allow it", async () => {
+    mockedPermission.mockResolvedValueOnce({ granted: false, status: PermissionStatus.DENIED, canAskAgain: true, expires: "never" });
+    await expect(locate()).resolves.toEqual({ kind: "denied" });
+
+    const lost = locate();
+    await jest.advanceTimersByTimeAsync(15_000);
+    await expect(lost).resolves.toEqual({ kind: "lost" });
+
+    const found = locate();
+    await jest.advanceTimersByTimeAsync(0);
+    send(reading(14));
+    await expect(found).resolves.toEqual({ kind: "found", position: { latitude: 19.4, longitude: -99.1, accuracy: 14 } });
   });
 });
