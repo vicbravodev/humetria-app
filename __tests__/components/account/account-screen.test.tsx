@@ -9,6 +9,7 @@ import { removePhone, signOut } from "../../../lib/account";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { chooseLook } from "../../../lib/appearance";
 import { forgetDevice, readDevice } from "../../../lib/auth";
+import { runningUpdate } from "../../../lib/fresh-update";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -23,6 +24,7 @@ jest.mock("../../../lib/api", () => ({
   apiFetch: jest.fn(),
 }));
 jest.mock("../../../lib/account");
+jest.mock("../../../lib/fresh-update", () => ({ runningUpdate: jest.fn(() => ""), currentLaunch: jest.fn(() => ({ enabled: false, embedded: true, createdAt: null })) }));
 jest.mock("../../../lib/auth");
 jest.mock("../../../lib/appearance", () => ({
   ...jest.requireActual<typeof import("../../../lib/appearance")>("../../../lib/appearance"),
@@ -162,6 +164,13 @@ describe("Cuenta", () => {
 
     expect(await screen.findByText("Necesitará otra invitación")).toBeTruthy();
     expect(screen.getByText(/^Versión /)).toBeTruthy();
+  });
+
+  it("says when the update over the air it runs was published, under the version", async () => {
+    jest.mocked(runningUpdate).mockReturnValue("actualizada el 10 dic, 17:05");
+    await renderAccount();
+
+    expect(await screen.findByText(/^Versión .* · actualizada el 10 dic, 17:05$/)).toBeTruthy();
   });
 
   it("offers the reminder on arrival, off until the person turns it on", async () => {

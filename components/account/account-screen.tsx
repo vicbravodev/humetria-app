@@ -11,6 +11,7 @@ import { useSession } from "../../hooks/use-session";
 import { removePhone, signOut } from "../../lib/account";
 import { APP_VERSION } from "../../lib/api";
 import { forgetDevice } from "../../lib/auth";
+import { currentLaunch, runningUpdate } from "../../lib/fresh-update";
 import { useBiometricName } from "../../hooks/use-biometric-name";
 import { useKeyPlace } from "../../hooks/use-key-place";
 import { Dialog } from "../../lib/components/Dialog";
@@ -23,6 +24,13 @@ import { Tile } from "../../lib/components/Tile";
 import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
 import { MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
+
+/** The store version, and when the update over the air it runs was published, if it runs one. */
+function versionLine(android: boolean): string {
+  const update = runningUpdate(currentLaunch());
+  const version = `Versión ${APP_VERSION}${android ? " para Android" : " para iPhone"}`;
+  return update === "" ? version : `${version} · ${update}`;
+}
 
 interface ActionProps {
   title: string;
@@ -139,7 +147,7 @@ export default function AccountScreen() {
         <View style={styles.brand}>
           <Mark color={theme.ink2} />
           <Text style={[styles.version, { color: theme.ink2 }]}>
-            {`Versión ${APP_VERSION}${android ? " para Android" : " para iPhone"}`}
+            {versionLine(android)}
           </Text>
         </View>
       </Screen>
