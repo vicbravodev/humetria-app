@@ -1,8 +1,9 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AndroidImportance, dismissNotificationAsync, scheduleNotificationAsync, setNotificationChannelAsync } from "expo-notifications";
 import { Platform } from "react-native";
 
 import { AndroidGlance } from "../modules/android-glance";
-import DayActivity from "../widgets/day-activity";
+import DayActivity, { type DayActivityHandle } from "../widgets/day-activity";
 import DayWidget from "../widgets/day-widget";
 import type { HomeCompany, NextMark } from "../types/worker";
 import { arcFill } from "./arc";
@@ -55,6 +56,8 @@ export interface DayGlance {
   worked: string;
   /** ISO time from which a running timer shows the time worked (or, in the lunch, the lunch); "" when nothing runs. */
   timerFrom: string;
+  /** ISO time of the last mark, "" without one: each mark starts a fresh Live Activity, and the exit says when it leaves. */
+  markedAt: string;
   /** The share of the agreed day worked, 0 to 1: the arc. */
   share: number;
   steps: GlanceStep[];
@@ -125,7 +128,7 @@ function steps(day: Day, next: NextMark | null): GlanceStep[] {
 export function dayGlance(day: Day | null, now: Date, company: HomeCompany | null = null): DayGlance {
   const look = dress(company);
   if (day === null) {
-    return { state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: HOY, markUrl: "", ...look, status: "", since: "", worked: "", timerFrom: "", share: 0, steps: [] };
+    return { state: "none", title: "Hoy no tiene marcas por hacer", detail: "", next: "", url: HOY, markUrl: "", ...look, status: "", since: "", worked: "", timerFrom: "", markedAt: "", share: 0, steps: [] };
   }
   const plan = dayPlan(day, now);
   const last = day.marks.at(-1);
@@ -143,6 +146,7 @@ export function dayGlance(day: Day | null, now: Date, company: HomeCompany | nul
     since: since === undefined ? "" : `desde las ${clock(since.time)}`,
     worked: hoursLabel(dayWorked(day, now)),
     timerFrom: plan.state === "working" ? workedTimerFrom(day) : plan.state === "on_break" && last !== undefined ? new Date(Date.parse(last.at)).toISOString() : "",
+    markedAt: last === undefined ? "" : new Date(Date.parse(last.at)).toISOString(),
     share: arcFill(day, now).worked,
     steps: steps(day, plan.primary?.type ?? null),
   };
@@ -162,20 +166,51 @@ export function extensionsOn(value: string | undefined): boolean {
 
 const EXTENSIONS = extensionsOn(process.env.EXPO_PUBLIC_IOS_EXTENSIONS);
 
+/** The mark the Live Activity on screen follows: ActivityKit keeps no props the app can read back. */
+const ACTIVITY_MARK = "humetria-live-day-activity";
+
+const HOUR = 3_600_000;
+
+/** iOS stops a Live Activity 8 hours after it starts and leaves it frozen on the locked screen; from then on it is stale. */
+const ACTIVITY_LIFE = 8 * HOUR;
+
+/** How long the ended day stays on the locked screen after the exit: long enough to see it closed, not the 4 hours of iOS. */
+const CLOSED_SHOWN = 15 * 60_000;
+
+async function endActivity(glance: DayGlance, current: DayActivityHandle[]): Promise<void> {
+  await AsyncStorage.removeItem(ACTIVITY_MARK);
+  if (glance.state !== "finished") {
+    await Promise.all(current.map((activity) => activity.end("immediate")));
+    return;
+  }
+  // It ends saying the day is over: an ended Live Activity keeps showing its last content, «Siguiente: marcar salida».
+  const until = Date.parse(glance.markedAt) + CLOSED_SHOWN;
+  const dismissal = until > Date.now() ? { after: new Date(until) } : "immediate";
+  await Promise.all(current.map((activity) => activity.end(dismissal, glance)));
+}
+
 async function syncActivity(glance: DayGlance, extensions: boolean, live: boolean): Promise<void> {
   const current = DayActivity.getInstances();
   if (!extensions || !live) {
+    await AsyncStorage.removeItem(ACTIVITY_MARK);
     await Promise.all(current.map((activity) => activity.end("immediate")));
     return;
   }
   if (!isOpen(glance)) {
-    await Promise.all(current.map((activity) => activity.end("default")));
+    await endActivity(glance, current);
     return;
   }
+  const stale = new Date(Date.parse(glance.markedAt) + ACTIVITY_LIFE);
   const [first, ...extra] = current;
   await Promise.all(extra.map((activity) => activity.end("immediate")));
-  if (first === undefined) DayActivity.start(glance, glance.url);
-  else await first.update(glance);
+  if (first !== undefined && (await AsyncStorage.getItem(ACTIVITY_MARK)) === glance.markedAt) {
+    await first.update(glance, stale);
+    return;
+  }
+  // A new mark starts a fresh Live Activity, so it lives 8 hours from there and not from the entry.
+  if (first !== undefined) await first.end("immediate");
+  DayActivity.start(glance, glance.url, stale);
+  await AsyncStorage.setItem(ACTIVITY_MARK, glance.markedAt);
 }
 
 /** Android 16 and later: the day as a Live Update, drawn by the app's own module; before, the plain ongoing notification. */
