@@ -220,8 +220,9 @@ const styles = StyleSheet.create({
   summary: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", columnGap: 12, marginHorizontal: 4, marginTop: 8 },
   worked: { fontFamily: fonts.extrabold, fontSize: 40, lineHeight: 44, letterSpacing: -1, fontVariant: ["tabular-nums"] },
   of: { fontSize: 14, lineHeight: 19, marginTop: 2 },
-  // Grows to the right edge: on its own line (large text) «faltan» and «extra» keep the right edge instead of sitting indented.
-  summaryRight: { flexGrow: 1, flexShrink: 1, alignItems: "flex-end" },
+  // Never shrinks (it then broke letter by letter beside the total): with large text it drops to its own line, and grows to
+  // the right edge there, so «faltan» and «extra» keep it.
+  summaryRight: { flexGrow: 1, flexShrink: 0, alignItems: "flex-end" },
   missing: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, fontVariant: ["tabular-nums"] },
   extra: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19, fontVariant: ["tabular-nums"] },
   vacations: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 6 },
