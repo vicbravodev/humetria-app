@@ -43,6 +43,7 @@
     "android": {
       "package": "mx.humetria.app",
       "versionCode": 4,
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FBFDFC",
         "foregroundImage": "./assets/android-icon-foreground.png",

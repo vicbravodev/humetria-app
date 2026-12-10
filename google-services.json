@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "189991029587",
+    "project_id": "humetria-7f38a",
+    "storage_bucket": "humetria-7f38a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:189991029587:android:730921761772d5033eafa6",
+        "android_client_info": {
+          "package_name": "mx.humetria.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDCOgjCwF-Uzi3GhxpFS_tv-Dmjbrl8H3I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

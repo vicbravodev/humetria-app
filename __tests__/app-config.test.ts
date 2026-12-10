@@ -203,3 +203,16 @@ describe("the store release", () => {
     expect(appConfig.expo.android.versionCode).toBe(4);
   });
 });
+
+describe("the Android push", () => {
+  // FCM needs the Firebase config inside the build: without it the phone gets no token and no notice reaches it.
+  it("builds with the Firebase file of the Humetria project, for this package", () => {
+    const { android } = appConfig.expo;
+    expect(android).toHaveProperty("googleServicesFile", "./google-services.json");
+    const firebase: unknown = jest.requireActual("../google-services.json");
+    expect(firebase).toMatchObject({
+      project_info: { project_id: "humetria-7f38a" },
+      client: [{ client_info: { android_client_info: { package_name: android.package } } }],
+    });
+  });
+});
