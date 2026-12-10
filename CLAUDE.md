@@ -11,7 +11,8 @@ App de React Native + Expo para la persona trabajadora de Humetría: marcar asis
 - **expo-secure-store** para la sesión (`worker_session`)
 - **MMKV (pendiente)** para almacenamiento offline rápido. `react-native-mmkv` v4 y `react-native-nitro-modules` usan código nativo (Nitro/C++) y rompen EAS Build en managed workflow; se desinstalaron. Reinstalarlos (con `--legacy-peer-deps`) cuando se configure un development build.
 - **Jest + jest-expo + Testing Library** para tests
-- **Expo EAS Build** para builds de preview (el dueño recibe QR, no instala herramientas)
+- **Expo EAS Build** para builds de preview (el dueño recibe QR, no instala herramientas) y para **todo build de tienda**:
+  nunca un archive de Xcode ni un build de Gradle en la Mac (`docs/lanzamiento.md`, con la lista antes de mandar a revisión)
 
 ## Reglas no negociables
 

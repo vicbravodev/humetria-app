@@ -11,6 +11,8 @@ module.exports = [
       "coverage/**",
       "*.config.js",
       "babel.config.js",
+      // Expo config plugins: Node loads them at prebuild, outside the app's TypeScript.
+      "plugins/**/*.js",
     ],
   },
   ...tsPlugin.configs["flat/strict-type-checked"],
