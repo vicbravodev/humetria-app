@@ -27,6 +27,7 @@ import { dayGlance, syncGlances } from "../../lib/glance";
 import { planReminders, syncReminders } from "../../lib/reminders";
 import { useTheme } from "../../lib/tokens";
 import type { Week } from "../../lib/week";
+import { weekPlanned } from "../../lib/week-bars";
 import type { HomeData, NextMark } from "../../types/worker";
 import { AgreementCard } from "./agreement-card";
 import { DayBand, useHoursVisible } from "./day-band";
@@ -49,7 +50,7 @@ function correct(date: string) {
 function weekHours(week: Week | undefined, today: string): WeekHours | null {
   if (week === undefined) return null;
   const before = week.days.filter((day) => day.date < today).reduce((total, day) => total + day.workedMinutes, 0);
-  const scheduled = week.days.reduce((total, day) => total + day.scheduledMinutes, 0);
+  const scheduled = weekPlanned(week.days);
   return scheduled > 0 ? { before, scheduled } : null;
 }
 

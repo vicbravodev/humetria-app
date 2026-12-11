@@ -1,4 +1,4 @@
-import type { WeekDay } from "./week";
+import { agreedMinutes, type WeekDay } from "./week";
 
 /** A stretch worked, in minutes from the day's midnight; `to` is null while it is open. */
 export interface Segment {
@@ -42,8 +42,8 @@ export function dayGaps(day: WeekDay): Segment[] {
 /** What a closed day lacks to its agreed hours; none while it is open, without its exit, or with nothing agreed. */
 export function dayShortfall(day: WeekDay): number {
   const last = day.marks.at(-1);
-  if (last?.type !== "end" || day.missingEnd || day.scheduledMinutes === 0) return 0;
-  return Math.max(0, day.scheduledMinutes - day.workedMinutes);
+  if (last?.type !== "end" || day.missingEnd || agreedMinutes(day) === 0) return 0;
+  return Math.max(0, agreedMinutes(day) - day.workedMinutes);
 }
 
 function clock(total: number): string {
@@ -54,8 +54,8 @@ function clock(total: number): string {
 /** What a closed day worked past its agreed hours; none while it is open or with nothing agreed. */
 export function dayExtra(day: WeekDay): number {
   const last = day.marks.at(-1);
-  if (last?.type !== "end" || day.missingEnd || day.scheduledMinutes === 0) return 0;
-  return Math.max(0, day.workedMinutes - day.scheduledMinutes);
+  if (last?.type !== "end" || day.missingEnd || agreedMinutes(day) === 0) return 0;
+  return Math.max(0, day.workedMinutes - agreedMinutes(day));
 }
 
 /** The date and the minute of the day where the company is: what «now» means for a day of the week. */
@@ -113,7 +113,7 @@ export function weekScale(days: readonly WeekDay[], now: DayClock): number {
 
 /** The minutes agreed for the week. */
 export function weekPlanned(days: readonly WeekDay[]): number {
-  return days.reduce((total, day) => total + day.scheduledMinutes, 0);
+  return days.reduce((total, day) => total + agreedMinutes(day), 0);
 }
 
 /** A piece of the agreed bar, in minutes from its start: worked, lunch, today's open stretch or what is missing. */
