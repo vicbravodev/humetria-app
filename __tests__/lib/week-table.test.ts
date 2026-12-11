@@ -53,6 +53,16 @@ describe("weekRows: the week as a time card, one row a day, each mark in its col
     expect(rows[4]).toMatchObject({ cells: ["9:05", "—", "—", "falta"], tone: "open", missing: true });
   });
 
+  it("shows a holiday without marks as its own row, never joined with the rest days around it", () => {
+    const days = [...DAYS.slice(0, 4), day("2026-12-04", [], { holiday: true, required: false }), day("2026-12-05", [], { holiday: true, restDay: true, required: false, scheduledMinutes: 0 }), DAYS[6]].filter((value) => value !== undefined);
+    const rows = weekRows({ ...WEEK, days }, MONDAY_AFTER);
+    expect(rows.slice(4)).toEqual([
+      { kind: "rest", date: "2026-12-04", label: "vie 4", rest: "Festivo" },
+      { kind: "rest", date: "2026-12-05", label: "sáb 5", rest: "Festivo" },
+      { kind: "rest", date: "2026-12-06", label: "dom 6", rest: "Descanso" },
+    ]);
+  });
+
   it("joins the rest days that follow each other in one row", () => {
     const rows = weekRows(WEEK, MONDAY_AFTER);
     expect(rows).toHaveLength(6);
@@ -81,6 +91,13 @@ describe("weekRows: the week as a time card, one row a day, each mark in its col
 
     expect(weekRows(back, MONDAY_AFTER)[0]).toMatchObject({ cells: ["9:00", "", "", ""], more: "Salió 12:00 · volvió 14:06" });
     expect(weekRows(closed, MONDAY_AFTER)[0]).toMatchObject({ cells: ["9:00", "—", "—", "18:00"], more: "Salió 12:00 · volvió 14:06" });
+  });
+});
+
+describe("weekHead: a holiday", () => {
+  it("leaves the hours agreed on a holiday out of the week's total and of what is missing", () => {
+    const days = DAYS.map((value) => (value.date === "2026-12-04" ? day("2026-12-04", [], { holiday: true, required: false }) : value));
+    expect(weekHead({ ...WEEK, days }, MONDAY_AFTER)).toMatchObject({ planned: "de 32 h", missing: null });
   });
 });
 

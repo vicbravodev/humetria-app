@@ -7,6 +7,7 @@ import { useHome } from "../../hooks/use-home";
 import { AppearanceRow } from "./appearance-row";
 import { ArrivalSwitch } from "./arrival-switch";
 import { LiveDaySwitch } from "./live-day-switch";
+import { ReminderSwitch } from "./reminder-switch";
 import { useSession } from "../../hooks/use-session";
 import { removePhone, signOut } from "../../lib/account";
 import { APP_VERSION } from "../../lib/api";
@@ -115,6 +116,7 @@ export default function AccountScreen() {
         <BadgeCard company={data.company} fullName={data.person.fullName} place={data.day?.center ?? data.company.name} keyPlace={keyPlace} />
         <ListGroup title="Avisos">
           <ArrivalSwitch session={current} />
+          <ReminderSwitch />
           <LiveDaySwitch />
         </ListGroup>
         <ListGroup>

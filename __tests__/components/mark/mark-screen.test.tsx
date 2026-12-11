@@ -13,6 +13,7 @@ import { useFlash } from "../../../lib/flash";
 import { askLiveDay } from "../../../lib/live-day";
 import { locate, takeMark } from "../../../lib/mark-flow";
 import type { MarkResult, PunchScreen } from "../../../lib/punch";
+import { cancelRemindersFor } from "../../../lib/reminders";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -69,6 +70,10 @@ jest.mock("expo-status-bar", () => {
 });
 jest.mock("../../../lib/arrival", () => ({ refreshArrival: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../../lib/live-day", () => ({ askLiveDay: jest.fn(() => Promise.resolve()) }));
+jest.mock("../../../lib/reminders", () => ({
+  ...jest.requireActual<typeof import("../../../lib/reminders")>("../../../lib/reminders"),
+  cancelRemindersFor: jest.fn(() => Promise.resolve()),
+}));
 
 const ZONE = { latitude: 20.58984, longitude: -100.39, radius: 80 };
 const POSITION = { latitude: 20.59, longitude: -100.39, accuracy: 12 };
@@ -217,6 +222,14 @@ describe("Marcar", () => {
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
     expect(useSession.getState().verifiedAt).not.toBeNull();
+  });
+
+  it("takes away the reminder the mark answers as soon as the server takes it", async () => {
+    await renderMark("start");
+    await fireEvent.press(await screen.findByRole("button", { name: "Cámara" }));
+
+    expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+    expect(cancelRemindersFor).toHaveBeenCalledWith("start");
   });
 
   it("turns the clock and the battery light over the camera", async () => {

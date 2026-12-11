@@ -19,6 +19,7 @@ import {
   type WeekTotals,
 } from "../../lib/pending-tasks";
 import type { Week } from "../../lib/week";
+import { weekPlanned } from "../../lib/week-bars";
 import { radius, spacing, useTheme } from "../../lib/tokens";
 import { useHoursVisible } from "../home/day-band";
 
@@ -109,7 +110,7 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** What last week worked and agreed, while it waits to be confirmed. */
 function waitingTotals(week: Week | undefined): WeekTotals | null {
   if (week?.status !== "pending") return null;
-  return week.days.reduce((sum, day) => ({ worked: sum.worked + day.workedMinutes, scheduled: sum.scheduled + day.scheduledMinutes }), { worked: 0, scheduled: 0 });
+  return { worked: week.days.reduce((total, day) => total + day.workedMinutes, 0), scheduled: weekPlanned(week.days) };
 }
 
 export default function PendingScreen() {
