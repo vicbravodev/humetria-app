@@ -24,6 +24,8 @@ export interface WeekDay {
   restDay: boolean;
   missingEnd: boolean;
   absence: string | null;
+  /** A holiday: those of the law always and, with Vacaciones y permisos, the company's. A server before it sends none. */
+  holiday?: boolean;
   required: boolean;
   uncovered: boolean;
 }
@@ -184,9 +186,15 @@ export function dayLine(day: WeekDay): string {
     if (day.missingEnd) return "Falta la salida";
     return last.type === "end" ? `${clockLabel(first.time)} a ${clockLabel(last.time)}` : `Desde las ${clockLabel(first.time)}`;
   }
+  if (day.holiday === true) return "Festivo";
   if (day.absence !== null) return ABSENCES[day.absence] ?? "Ausencia justificada";
   if (day.restDay) return "Descanso";
   return day.uncovered ? "Sin marcas" : "—";
+}
+
+/** The minutes agreed for a day: none on a holiday, which nobody owes, worked or not. */
+export function agreedMinutes(day: WeekDay): number {
+  return day.holiday === true ? 0 : day.scheduledMinutes;
 }
 
 /**

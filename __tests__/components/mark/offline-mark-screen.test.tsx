@@ -11,6 +11,7 @@ import { readDevice } from "../../../lib/auth";
 import { useFlash } from "../../../lib/flash";
 import { locate } from "../../../lib/mark-flow";
 import { signOffline } from "../../../lib/offline/remote";
+import { cancelRemindersFor } from "../../../lib/reminders";
 import type { OfflineContext } from "../../../lib/offline/tickets";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -44,6 +45,10 @@ jest.mock("expo-camera", () => {
 jest.mock("../../../lib/mark-flow", () => ({ locate: jest.fn() }));
 jest.mock("../../../lib/offline/remote", () => ({ signOffline: jest.fn(), fetchTickets: jest.fn(), deliverQueue: jest.fn() }));
 jest.mock("../../../lib/auth", () => ({ readDevice: jest.fn() }));
+jest.mock("../../../lib/reminders", () => ({
+  ...jest.requireActual<typeof import("../../../lib/reminders")>("../../../lib/reminders"),
+  cancelRemindersFor: jest.fn(() => Promise.resolve()),
+}));
 
 const CONTEXT: OfflineContext = { tenantId: "t", employeeId: "e-1", centerId: "c", agreementVersion: 4, rpId: "x", offline: true, qrTypes: ["start", "end"], remote: false };
 
@@ -79,6 +84,8 @@ describe("Marcar sin conexión", () => {
     expect(queued?.item).toMatchObject({ type: "start", qr: "CODE1", lat_e5: 2059000, lng_e5: -10039000, accuracy_m: 12, signer: "app_key", device_key_id: "k-1", signature: "sig" });
     expect(screen.getByText("Aún no la recibe Recursos Humanos. Se enviará sola en cuanto el teléfono tenga internet.")).toBeTruthy();
     expect(useOffline.getState().marks).toHaveLength(1);
+    // Kept in the phone, it still answers the reminder: the person marked.
+    expect(cancelRemindersFor).toHaveBeenCalledWith("start");
 
     await fireEvent.press(screen.getByRole("button", { name: "Listo" }));
     expect(router.back).toHaveBeenCalled();

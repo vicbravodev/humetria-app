@@ -3,6 +3,7 @@ import { create } from "zustand";
 
 import { onSessionRejected } from "../lib/api";
 import { isRecord } from "../lib/guards";
+import { cancelAllReminders } from "../lib/reminders";
 import { useBrand } from "./use-brand";
 import { getItem, removeItem, setItem } from "../lib/storage";
 import type { WorkerSession } from "../types/worker";
@@ -60,6 +61,8 @@ export const useSession = create<SessionState>((set) => ({
     if (useSession.getState().session?.token !== token) return;
     set({ session: null, verifiedAt: null, expired: true });
     await removeItem(SESSION_STORAGE_KEY);
+    // Without a session the reminders to mark would speak of a day the app can no longer show.
+    await cancelAllReminders();
   },
   forgetExpired: () => {
     set({ expired: false });
@@ -68,6 +71,7 @@ export const useSession = create<SessionState>((set) => ({
     await removeItem(SESSION_STORAGE_KEY);
     set({ session: null, verifiedAt: null });
     await useBrand.getState().forget();
+    await cancelAllReminders();
   },
   // A keychain that cannot be read opens the app without a session (the person enters again), never a blank screen.
   // A read that fails (the keychain is locked) tries again when the person unlocks the phone and the app comes forward.

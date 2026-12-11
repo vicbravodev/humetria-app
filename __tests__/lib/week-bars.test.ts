@@ -27,6 +27,10 @@ describe("weekPlanned", () => {
   it("adds the minutes agreed for the days that count", () => {
     expect(weekPlanned([FULL, day([], { restDay: true, required: false, scheduledMinutes: 0 }), FULL])).toBe(960);
   });
+
+  it("counts nothing agreed on a holiday, worked or not", () => {
+    expect(weekPlanned([FULL, day([], { holiday: true, required: false }), day([mark("start", "09:00"), mark("end", "13:00")], { holiday: true, workedMinutes: 240 })])).toBe(480);
+  });
 });
 
 describe("dayGaps", () => {
@@ -40,6 +44,10 @@ describe("dayShortfall", () => {
   it("is what a closed day lacks to its agreed hours", () => {
     expect(dayShortfall(day([mark("start", "09:00"), mark("end", "16:00")], { workedMinutes: 420 }))).toBe(60);
     expect(dayShortfall(day([mark("start", "09:00"), mark("end", "18:30")], { workedMinutes: 570 }))).toBe(0);
+  });
+
+  it("asks nothing of a holiday someone worked", () => {
+    expect(dayShortfall(day([mark("start", "09:00"), mark("end", "13:00")], { workedMinutes: 240, holiday: true }))).toBe(0);
   });
 
   it("counts nothing while the day is open, without its exit, or with nothing agreed", () => {
@@ -91,6 +99,10 @@ describe("dayExtra", () => {
   it("is what a closed day worked past its agreed hours", () => {
     expect(dayExtra(day([mark("start", "08:58"), mark("end", "19:01")], { workedMinutes: 528 }))).toBe(48);
     expect(dayExtra(day([mark("start", "09:00"), mark("end", "16:00")], { workedMinutes: 420 }))).toBe(0);
+  });
+
+  it("counts no extra on a holiday someone worked, as on a rest day: it is paid apart", () => {
+    expect(dayExtra(day([mark("start", "08:00"), mark("end", "18:00")], { workedMinutes: 600, holiday: true }))).toBe(0);
   });
 
   it("counts nothing while the day is open or with nothing agreed", () => {

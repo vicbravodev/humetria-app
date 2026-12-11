@@ -17,6 +17,7 @@ import { prepareMark, type NotReady } from "../../lib/offline/offline-mark";
 import { signOffline } from "../../lib/offline/remote";
 import { LOSS_WARNING, markLine, SAVED_BODY, SAVED_TITLE } from "../../lib/offline/words";
 import { type Position, qrCodeFrom } from "../../lib/punch";
+import { cancelRemindersFor } from "../../lib/reminders";
 import { spacing, useTheme } from "../../lib/tokens";
 import type { NextMark, WorkerSession } from "../../types/worker";
 import { ScanStep } from "./scan-step";
@@ -77,6 +78,8 @@ function useOfflineMark(session: WorkerSession, type: NextMark, readQr: string |
     );
     await refreshOffline(session.slug);
     if (prepared.kind === "saved") {
+      // Kept in the phone, the mark still answers its reminder: the person marked.
+      void cancelRemindersFor(type);
       successFeel();
       setPhase({ kind: "saved", line: markLine(type, now, DISPLAY_ZONE) });
     } else if (prepared.kind === "cancelled") {

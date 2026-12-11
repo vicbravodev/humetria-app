@@ -1,6 +1,6 @@
 import type { Week, WeekDay } from "./week";
-import { clockLabel } from "./week";
-import { type DayClock, dayExtra, dayShortfall, openMinutes } from "./week-bars";
+import { agreedMinutes, clockLabel } from "./week";
+import { type DayClock, dayExtra, dayShortfall, openMinutes, weekPlanned } from "./week-bars";
 import { fullDay, shortDay } from "./week-words";
 
 /*
@@ -93,7 +93,7 @@ function workRow(day: WeekDay, now: DayClock, asked: boolean): WorkRow {
     cells: cellsOf(day, today),
     total: hours(worked),
     tone,
-    share: day.scheduledMinutes > 0 ? Math.min(1, worked / day.scheduledMinutes) : 0,
+    share: agreedMinutes(day) > 0 ? Math.min(1, worked / agreedMinutes(day)) : 0,
     missing: tone === "miss" || tone === "open",
     extra: dayExtra(day),
     asked,
@@ -107,6 +107,10 @@ export function weekRows(week: Week, now: DayClock): WeekRow[] {
   const asked = new Set(week.requests.filter((request) => request.status === "pending" && !request.superseded).map((request) => request.day));
   for (const day of week.days) {
     const absence = day.absence === null ? undefined : (ABSENCES[day.absence] ?? "Ausencia");
+    if (day.holiday === true && day.marks.length === 0) {
+      rows.push({ kind: "rest", date: day.date, label: shortDay(day.date), rest: "Festivo" });
+      continue;
+    }
     if (absence !== undefined && day.marks.length === 0) {
       rows.push({ kind: "rest", date: day.date, label: shortDay(day.date), rest: absence });
       continue;
@@ -152,7 +156,7 @@ export function weekHead(week: Week, now: DayClock): WeekHead {
   const when = current ? "Esta semana" : past ? (daysBetween(week.week.end, now.date) <= 7 ? "Semana pasada" : null) : null;
   const status = STATUS[week.status];
   const worked = week.summary.ordinaryMinutes + week.summary.overtimeMinutes + week.days.reduce((total, day) => total + openMinutes(day, now), 0);
-  const planned = week.days.reduce((total, day) => total + day.scheduledMinutes, 0);
+  const planned = weekPlanned(week.days);
   const extra = week.days.reduce((total, day) => total + dayExtra(day), 0);
   const missing = Math.max(0, planned - worked);
   return {

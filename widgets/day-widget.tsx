@@ -103,6 +103,7 @@ const EMPTY: DayGlance = {
   since: "",
   worked: "",
   timerFrom: "",
+  markedAt: "",
   share: 0,
   steps: [],
 };

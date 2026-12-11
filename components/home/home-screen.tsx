@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type LayoutChangeEvent, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,6 +9,7 @@ import { todayFlags, useMarkFlags } from "../../hooks/use-mark-flags";
 import { useOffline } from "../../hooks/use-offline";
 import { usePunch } from "../../hooks/use-punch";
 import { useSession } from "../../hooks/use-session";
+import { useUpcoming } from "../../hooks/use-upcoming";
 import { useWeek } from "../../hooks/use-week";
 import { ApiError } from "../../lib/api";
 import { Button } from "../../lib/components/Button";
@@ -22,10 +23,11 @@ import { mondayOf } from "../../lib/calendar";
 import { bandDate, type Day, dayPlan, durationLabel, localDate } from "../../lib/day";
 import { dayCard, type Flagged } from "../../lib/day-card";
 import { daySummary, scheduleSummary, weekLine, type WeekHours } from "../../lib/day-summary";
-import { syncExitReminder } from "../../lib/exit-reminder";
 import { dayGlance, syncGlances } from "../../lib/glance";
+import { planReminders, syncReminders } from "../../lib/reminders";
 import { useTheme } from "../../lib/tokens";
 import type { Week } from "../../lib/week";
+import { weekPlanned } from "../../lib/week-bars";
 import type { HomeData, NextMark } from "../../types/worker";
 import { AgreementCard } from "./agreement-card";
 import { DayBand, useHoursVisible } from "./day-band";
@@ -48,7 +50,7 @@ function correct(date: string) {
 function weekHours(week: Week | undefined, today: string): WeekHours | null {
   if (week === undefined) return null;
   const before = week.days.filter((day) => day.date < today).reduce((total, day) => total + day.workedMinutes, 0);
-  const scheduled = week.days.reduce((total, day) => total + day.scheduledMinutes, 0);
+  const scheduled = weekPlanned(week.days);
   return scheduled > 0 ? { before, scheduled } : null;
 }
 
@@ -170,6 +172,11 @@ function Today({ data, onRefresh }: { data: HomeData; onRefresh: () => Promise<u
 export default function HomeScreen() {
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useHome(session);
+  const offline = useOffline((state) => state.marks);
+  const today = data === undefined || data.day === null ? null : localDate(new Date(data.now), data.day.timezone);
+  const upcoming = useUpcoming(today === null ? null : session, today);
+  // While the next days are first read, the reminders wait: putting today's alone would take the others away a moment.
+  const reading = upcoming.isPending && upcoming.fetchStatus === "fetching";
 
   // The amber of today's flagged marks, kept in the phone (Hoy's API does not say it).
   useEffect(() => {
@@ -178,10 +185,29 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (data === undefined) return;
-    const now = new Date(data.now);
-    void syncExitReminder(data.day, now);
-    void syncGlances(dayGlance(data.day, now, data.company));
+    void syncGlances(dayGlance(data.day, new Date(data.now), data.company));
   }, [data]);
+
+  // What the reminders were last reckoned from.
+  const reckoned = useRef<{ data: HomeData; queued: number } | null>(null);
+
+  // The reminders to mark, each time Hoy reads the day: from its marks, the ones waiting in the phone and the next days.
+  useEffect(() => {
+    if (data === undefined || reading) return;
+    // A server without the next days yet (404) leaves today's from the marks; any other failure leaves them all as they are.
+    const missing = upcoming.error instanceof ApiError && upcoming.error.status === 404;
+    if (upcoming.isError && upcoming.data === undefined && !missing) return;
+    const queued = offline.filter((item) => item.state === "queued").map((item) => ({ type: item.item.type, at: item.createdAt }));
+    const last = reckoned.current;
+    reckoned.current = { data, queued: queued.length };
+    // A mark kept in the phone that was just delivered is not yet in the day Hoy shows: the day is read again first, or the
+    // reminder it answered would come back.
+    if (last !== null && last.data === data && queued.length < last.queued) {
+      void refetch();
+      return;
+    }
+    void syncReminders(planReminders(data.day, upcoming.data ?? null, queued, new Date(data.now)));
+  }, [data, offline, reading, refetch, upcoming.data, upcoming.error, upcoming.isError]);
 
   if (data === undefined) {
     if (error instanceof ApiError && error.code === "network_error") return <OfflineHome />;

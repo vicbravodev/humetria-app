@@ -10,8 +10,8 @@ import { useSession } from "../../../hooks/use-session";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { forgetDevice } from "../../../lib/auth";
 import { isRecord } from "../../../lib/guards";
-import { syncExitReminder } from "../../../lib/exit-reminder";
 import { syncGlances } from "../../../lib/glance";
+import { syncReminders } from "../../../lib/reminders";
 import { useFlash } from "../../../lib/flash";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -48,7 +48,10 @@ jest.mock("../../../lib/api", () => ({
   apiFetch: jest.fn(),
 }));
 jest.mock("../../../lib/auth");
-jest.mock("../../../lib/exit-reminder", () => ({ syncExitReminder: jest.fn(() => Promise.resolve()) }));
+jest.mock("../../../lib/reminders", () => ({
+  ...jest.requireActual<typeof import("../../../lib/reminders")>("../../../lib/reminders"),
+  syncReminders: jest.fn(() => Promise.resolve()),
+}));
 jest.mock("../../../lib/glance", () => ({
   ...jest.requireActual<typeof import("../../../lib/glance")>("../../../lib/glance"),
   syncGlances: jest.fn(() => Promise.resolve()),
@@ -158,12 +161,77 @@ describe("Hoy", () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: "/mark", params: { type: "end" } });
   });
 
-  it("puts the reminder of a forgotten exit at the time of the day as it stands", async () => {
+  it("puts the reminders to mark from the day as it stands and the next days", async () => {
+    mockedFetch.mockImplementation((path: string) =>
+      Promise.resolve(
+        path.endsWith("/schedule")
+          ? { timezone: "America/Mexico_City", days: [{ date: "2026-12-08", off: null, schedule: { startsAt: "2026-12-08T15:00:00Z", endsAt: "2026-12-08T23:00:00Z" } }] }
+          : home(day([start], ["break_start", "end"])),
+      ),
+    );
     await renderHome();
 
     await screen.findByText("Trabajando desde las 9:02");
-    const asSent = day([start], ["break_start", "end"]);
-    expect(syncExitReminder).toHaveBeenCalledWith({ ...asSent, schedule: { start: "09:00", minutes: 480, lunchMinutes: null, lunchCountedMinutes: null, lunchRule: null } }, new Date("2026-12-07T18:12:00Z"));
+    await waitFor(() => {
+      expect(jest.mocked(syncReminders).mock.calls.at(-1)?.[0].map((item) => item.id)).toEqual([
+        "reminder:exit_soon:2026-12-07",
+        "reminder:exit_missed:2026-12-07",
+        "reminder:entry:2026-12-08",
+        "reminder:exit_soon:2026-12-08",
+      ]);
+    });
+  });
+
+  it("leaves the reminders as they are when the next days fail to load for another reason", async () => {
+    mockedFetch.mockImplementation((path: string) =>
+      path.endsWith("/schedule") ? Promise.reject(new ApiError("server_error", 503)) : Promise.resolve(home(day([start], ["break_start", "end"]))),
+    );
+    await renderHome();
+
+    await screen.findByText("Trabajando desde las 9:02");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(syncReminders).not.toHaveBeenCalled();
+  });
+
+  it("reads the day again before the reminders when a mark kept in the phone was just delivered", async () => {
+    mockedFetch.mockImplementation((path: string) =>
+      path.endsWith("/schedule") ? Promise.reject(new ApiError("not_found", 404)) : Promise.resolve(home(day([start], ["break_start", "end"]))),
+    );
+    useOffline.setState({
+      marks: [{ schema: 1, seq: 1, employeeId: "e-1", createdAt: Date.parse("2026-12-07T18:10:00Z"), item: { seq: 1, type: "end", ticket: "t", center_id: "c", declared_at: 1_796_666_600, agreement_version: 1, signer: "app_key", device_key_id: "k", signature: "s" }, state: "queued", reason: null }],
+    });
+    await renderHome();
+    await screen.findByText("Trabajando desde las 9:02");
+    await waitFor(() => {
+      expect(syncReminders).toHaveBeenCalled();
+    });
+    const homeReads = () => mockedFetch.mock.calls.filter(([path]) => path.endsWith("/home")).length;
+    const before = homeReads();
+    const syncs = jest.mocked(syncReminders).mock.calls.length;
+
+    await act(async () => {
+      useOffline.setState({ marks: [] });
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(homeReads()).toBe(before + 1);
+    });
+    expect(jest.mocked(syncReminders).mock.calls.length).toBe(syncs);
+  });
+
+  it("puts today's reminders from the marks alone when the server does not give the next days yet", async () => {
+    mockedFetch.mockImplementation((path: string) =>
+      path.endsWith("/schedule") ? Promise.reject(new ApiError("not_found", 404)) : Promise.resolve(home(day([start], ["break_start", "end"]))),
+    );
+    await renderHome();
+
+    await screen.findByText("Trabajando desde las 9:02");
+    await waitFor(() => {
+      expect(jest.mocked(syncReminders).mock.calls.at(-1)?.[0].map((item) => item.id)).toEqual(["reminder:exit_soon:2026-12-07", "reminder:exit_missed:2026-12-07"]);
+    });
   });
 
   it("puts the day on the widget and the locked screen", async () => {

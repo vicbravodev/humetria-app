@@ -10,6 +10,7 @@ import {
 } from "../hooks/use-session";
 import { useBrand } from "../hooks/use-brand";
 import { ApiError, apiFetch } from "../lib/api";
+import { cancelAllReminders } from "../lib/reminders";
 import type { WorkerSession } from "../types/worker";
 
 jest.mock("expo-secure-store", () => {
@@ -45,6 +46,8 @@ jest.mock("@react-native-async-storage/async-storage", () => {
     },
   };
 });
+
+jest.mock("../lib/reminders", () => ({ cancelAllReminders: jest.fn(() => Promise.resolve()) }));
 
 const session: WorkerSession = {
   slug: "acme",
@@ -115,6 +118,13 @@ describe("useSession", () => {
     expect(useSession.getState().session).toBeNull();
     expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith("worker_session");
     expect(await readStoredSession()).toBeNull();
+  });
+
+  it("clearSession takes the reminders to mark off the phone: the next person is someone else", async () => {
+    await useSession.getState().setSession(session);
+    await useSession.getState().clearSession();
+
+    expect(cancelAllReminders).toHaveBeenCalled();
   });
 
   it("clearSession leaves the company's look: the next person may be of another company", async () => {
@@ -196,6 +206,7 @@ describe("a session the server ended", () => {
     expect(useSession.getState().expired).toBe(true);
     expect(await readStoredSession()).toBeNull();
     expect(useBrand.getState().company?.name).toBe("Alba");
+    expect(cancelAllReminders).toHaveBeenCalled();
   });
 
   it("keeps a newer session when an old call comes back late", async () => {
@@ -205,6 +216,7 @@ describe("a session the server ended", () => {
 
     expect(useSession.getState().session?.token).toBe("tok-new");
     expect(useSession.getState().expired).toBe(false);
+    expect(cancelAllReminders).not.toHaveBeenCalled();
   });
 
   it("forgets why once the person enters again", async () => {
