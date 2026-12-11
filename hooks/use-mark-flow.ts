@@ -13,6 +13,7 @@ import type { Confirmation } from "../lib/mark-confirm";
 import { type Locating, locate, takeMark } from "../lib/mark-flow";
 import { refusalMessage } from "../lib/mark-messages";
 import { type MarkResult, type Position, type PunchScreen, qrCodeFrom } from "../lib/punch";
+import { cancelRemindersFor } from "../lib/reminders";
 import type { NextMark, WorkerSession } from "../types/worker";
 import { flagReason, useMarkFlags } from "./use-mark-flags";
 
@@ -89,6 +90,8 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
         // The mark was signed by the key, unlocked by the face or the fingerprint: that is the person's confirmation, and Hoy
         // shows the hours (and when the person leaves) without asking again.
         useSession.getState().markVerified();
+        // The reminder this mark answers goes at once, before Hoy reads the day again.
+        void cancelRemindersFor(type);
         // Inicio reloads at once: it puts the next step on the widget and the Live Activity even if the person never taps Listo.
         void queryClient.invalidateQueries({ queryKey: ["home"] });
         // A flagged mark stayed, but the hand feels a warning: Recursos Humanos will see it.
