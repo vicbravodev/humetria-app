@@ -318,7 +318,7 @@ export async function fetchExpenseRequest(slug: string, token: string, id: strin
 }
 
 /** The file on disk as a Blob, under the name it was picked with: the server reads what it is from its content. */
-export async function append(form: FormData, field: string, file: PickedReceipt): Promise<void> {
+export async function append(form: FormData, field: string, file: Pick<PickedReceipt, "uri" | "name">): Promise<void> {
   const blob = await (await fetch(file.uri)).blob();
   form.append(field, blob, file.name);
 }
