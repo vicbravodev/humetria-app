@@ -1,7 +1,10 @@
 import {
   advanceTask,
   attentionLine,
+  dayWords,
   draftLine,
+  holderLine,
+  lineReceipt,
   EXPENSE_STATUS_TONE,
   missingTask,
   money,
@@ -10,8 +13,11 @@ import {
   QUEUE_WORDS,
   receiptBadge,
   receiptsWords,
+  receiptWords,
+  rowLine,
   rowSubtitle,
   sentLine,
+  sentStampWords,
   shortDay,
   shortSpan,
   statusWords,
@@ -186,5 +192,74 @@ describe("«Pendientes»", () => {
       line: "Visita a la planta de Monterrey · faltan $1,650.00 por comprobar",
       action: "Comprobar anticipo",
     });
+  });
+});
+
+describe("the day of an expense", () => {
+  it("says «Hoy» and «Ayer», and the day with its month before that", () => {
+    expect(dayWords("2026-12-08", "2026-12-08")).toBe("Hoy");
+    expect(dayWords("2026-12-07", "2026-12-08")).toBe("Ayer");
+    expect(dayWords("2026-11-30", "2026-12-01")).toBe("Ayer");
+    expect(dayWords("2026-12-06", "2026-12-08")).toBe("6 dic");
+    expect(dayWords("2025-12-31", "2026-01-01")).toBe("Ayer");
+    expect(dayWords("2025-12-08", "2026-12-08")).toBe("8 dic 2025");
+  });
+});
+
+describe("what proves an expense, in words", () => {
+  it("says it as the list says it, and shorter on sending and in a request", () => {
+    expect(receiptWords("photo", "list")).toBe("Foto del ticket");
+    expect(receiptWords("xml", "list")).toBe("Factura XML");
+    expect(receiptWords("pdf", "list")).toBe("PDF");
+    expect(receiptWords("photo", "short")).toBe("Foto");
+    expect(receiptWords("xml", "short")).toBe("Factura XML");
+    expect(receiptWords("pdf", "short")).toBe("PDF");
+    expect(receiptWords(null, "list")).toBeNull();
+  });
+
+  it("reads what proves a line of a request: its invoice first, then its PDF, then its photo", () => {
+    expect(lineReceipt(["xml", "pdf"])).toBe("xml");
+    expect(lineReceipt(["pdf"])).toBe("pdf");
+    expect(lineReceipt(["photo"])).toBe("photo");
+    expect(lineReceipt(["pdf", "photo"])).toBe("pdf");
+    expect(lineReceipt([])).toBeNull();
+    expect(lineReceipt(["zip"])).toBeNull();
+  });
+
+  it("says the day and what proves it under the category, the day alone without receipt", () => {
+    expect(rowLine("2026-12-08", "photo", "2026-12-08", "list")).toBe("Hoy · Foto del ticket");
+    expect(rowLine("2026-12-07", "xml", "2026-12-08", "list")).toBe("Ayer · Factura XML");
+    expect(rowLine("2026-12-08", "photo", "2026-12-08", "short")).toBe("Hoy · Foto");
+    expect(rowLine("2026-12-08", null, "2026-12-08", "list")).toBe("Hoy");
+  });
+});
+
+describe("the stamp of a reimbursement asked", () => {
+  it("says how much, in how many expenses, who reviews it first and that the person hears when it is paid", () => {
+    expect(sentStampWords({ amount: "2350.00", count: 2, approver: "Jorge Treviño" })).toEqual({
+      top: "REEMBOLSO · PEDIDO",
+      title: "Reembolso pedido",
+      body: "$2,350.00 en 2 gastos. Primero lo revisa su jefe, Jorge Treviño; después, contabilidad.",
+      after: "Le avisamos cuando se lo paguen.",
+    });
+  });
+
+  it("says one expense in the singular, and no name when it could not be read", () => {
+    expect(sentStampWords({ amount: "450.00", count: 1, approver: null }).body).toBe("$450.00 en 1 gasto. Primero lo revisa su jefe; después, contabilidad.");
+  });
+});
+
+describe("who has a reimbursement", () => {
+  const request = { status: "awaiting_manager", approver: "Jorge Treviño", escalationDays: 2 };
+
+  it("says who has it and when it moves on, while the manager has it", () => {
+    expect(holderLine(request)).toBe("Lo tiene Jorge Treviño. Si no responde en 2 días hábiles, pasa a quien sigue.");
+    expect(holderLine({ ...request, escalationDays: 1 })).toBe("Lo tiene Jorge Treviño. Si no responde en 1 día hábil, pasa a quien sigue.");
+    expect(holderLine({ ...request, escalationDays: null })).toBe("Lo tiene Jorge Treviño.");
+  });
+
+  it("says nothing once it left the manager, or without a name", () => {
+    expect(holderLine({ ...request, status: "awaiting_accounting" })).toBeNull();
+    expect(holderLine({ ...request, approver: null })).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 import type { BadgeTone } from "./components/Badge";
-import type { Draft, DraftReceipt, ExpenseAttention, ExpenseRow } from "./expenses";
+import { addDays } from "./calendar";
+import type { Draft, DraftReceipt, ExpenseAttention, ExpenseDetail, ExpenseRow } from "./expenses";
 import { toCents } from "./expense-form";
 import { dateSpan } from "./vacation-words";
 
@@ -157,4 +158,62 @@ export function missingTask(detail: { missingReceipts: number; missingTotal: str
 /** An advance being proven, in «Pendientes». */
 export function advanceTask(advance: { reason: string; left: string }): ExpenseTask {
   return { title: "Compruebe su anticipo", line: `${advance.reason} · faltan ${money(advance.left)} por comprobar`, action: "Comprobar anticipo" };
+}
+
+/** The day of an expense as the boards say it: «Hoy», «Ayer», then «8 dic». */
+export function dayWords(date: string, today: string): string {
+  if (date === today) return "Hoy";
+  if (date === addDays(today, -1)) return "Ayer";
+  return shortDay(date, today);
+}
+
+const RECEIPT_WORDS: Record<DraftReceipt, { list: string; short: string }> = {
+  photo: { list: "Foto del ticket", short: "Foto" },
+  xml: { list: "Factura XML", short: "Factura XML" },
+  pdf: { list: "PDF", short: "PDF" },
+};
+
+/** What proves an expense: «Foto del ticket» in «Por enviar», «Foto» on sending and in a request; null without receipt. */
+export function receiptWords(receipt: DraftReceipt | null, where: "list" | "short"): string | null {
+  return receipt === null ? null : RECEIPT_WORDS[receipt][where];
+}
+
+const LINE_RECEIPTS: readonly DraftReceipt[] = ["xml", "pdf", "photo"];
+
+/** What proves a line of a request, of what it has (`receipts`): its invoice first, then its PDF, then its photo. */
+export function lineReceipt(receipts: readonly string[]): DraftReceipt | null {
+  return LINE_RECEIPTS.find((kind) => receipts.includes(kind)) ?? null;
+}
+
+/** Under an expense's category: «Hoy · Foto del ticket»; the day alone without receipt. */
+export function rowLine(spentOn: string, receipt: DraftReceipt | null, today: string, where: "list" | "short"): string {
+  const proof = receiptWords(receipt, where);
+  const day = dayWords(spentOn, today);
+  return proof === null ? day : `${day} · ${proof}`;
+}
+
+function expensesCount(count: number): string {
+  return `${String(count)} ${count === 1 ? "gasto" : "gastos"}`;
+}
+
+/** The stamp of «Pedir reembolso» and the words under it: how much, who reviews it first (when it could be read). */
+export function sentStampWords(sent: { amount: string; count: number; approver: string | null }) {
+  const manager = sent.approver === null ? "su jefe" : `su jefe, ${sent.approver}`;
+  return {
+    top: "REEMBOLSO · PEDIDO",
+    title: "Reembolso pedido",
+    body: `${money(sent.amount)} en ${expensesCount(sent.count)}. Primero lo revisa ${manager}; después, contabilidad.`,
+    after: "Le avisamos cuando se lo paguen.",
+  };
+}
+
+/**
+ * Who has a reimbursement and when it moves on, only while the manager has it (D14: the server does not say since when; that
+ * goes here once it does). Null otherwise.
+ */
+export function holderLine(request: Pick<ExpenseDetail["request"], "status" | "approver" | "escalationDays">): string | null {
+  if (request.status !== "awaiting_manager" || request.approver === null) return null;
+  const days = request.escalationDays;
+  if (days === null) return `Lo tiene ${request.approver}.`;
+  return `Lo tiene ${request.approver}. Si no responde en ${days === 1 ? "1 día hábil" : `${String(days)} días hábiles`}, pasa a quien sigue.`;
 }
