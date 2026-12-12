@@ -19,6 +19,7 @@ import { sendReimbursement } from "../../lib/expense-drafts";
 import { overrunBy, refusalsById, toCents } from "../../lib/expense-form";
 import { errorMessage } from "../../lib/error-messages";
 import { money, overrunLine, rowLine, sentStampWords } from "../../lib/expense-words";
+import { NotSentError } from "../../lib/proof";
 import { fetchExpenseRequest, type Draft, type Expenses } from "../../lib/expenses";
 import { MIN_TOUCH_TARGET, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
@@ -42,6 +43,7 @@ interface SendFormProps {
 }
 
 const MAYBE_SENT = "Puede que ya se haya enviado. Revise «Enviados» antes de pedirlo otra vez.";
+const NOT_SENT = "No se envió: no hubo señal. Revise su conexión e intente de nuevo.";
 const GONE = "Uno de estos gastos ya no está en «Por enviar». Revise la lista y vuelva a pedirlo.";
 
 function cents(amount: string): number {
@@ -168,7 +170,8 @@ export function SendForm({ session, expenses, onSent }: SendFormProps) {
       setGeneral(Object.entries(refused.general).filter(([key]) => key !== "reason").map(([, message]) => message));
     } catch (error) {
       if (error instanceof ApiError && error.code === "cancelled") return;
-      if (error instanceof ApiError && error.code === "network_error") setNotice({ text: MAYBE_SENT, review: true });
+      if (error instanceof NotSentError) setNotice({ text: NOT_SENT, review: false });
+      else if (error instanceof ApiError && error.code === "network_error") setNotice({ text: MAYBE_SENT, review: true });
       else setNotice({ text: errorMessage(error), review: false });
     } finally {
       setBusy(false);

@@ -8,6 +8,17 @@ const GENERAL_PROMPT = "Confirme que es usted";
 
 type Renewed = (session: WorkerSession) => Promise<void>;
 
+/**
+ * No signal while the session was renewed, before the request itself: nothing went, so it can be asked again. It reads as any
+ * `network_error`; a failure of the request itself stays a plain one, since it may have gone.
+ */
+export class NotSentError extends ApiError {
+  constructor() {
+    super("network_error", 0);
+    this.name = "NotSentError";
+  }
+}
+
 function wantsProof(error: unknown): boolean {
   return error instanceof ApiError && error.code === "proof_required";
 }
@@ -50,7 +61,14 @@ export async function withProof<T>(session: WorkerSession, run: (token: string) 
  * the request once, with the fresh session. `prompt` says why it is asked.
  */
 export async function withFreshProof<T>(session: WorkerSession, run: (token: string) => Promise<T>, onRenewed: Renewed, prompt: string = GENERAL_PROMPT): Promise<T> {
-  return run((await renew(session, onRenewed, prompt)).token);
+  let renewed: WorkerSession;
+  try {
+    renewed = await renew(session, onRenewed, prompt);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "network_error") throw new NotSentError();
+    throw error;
+  }
+  return run(renewed.token);
 }
 
 /** The face or the finger on the phone alone, before keeping an expense that may go up later without signal: nothing is asked of the server. */

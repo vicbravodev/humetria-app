@@ -2,7 +2,7 @@ import { authenticateAsync } from "expo-local-authentication";
 
 import { ApiError } from "../../lib/api";
 import { readDevice, signIn } from "../../lib/auth";
-import { confirmLocally, withFreshProof, withProof } from "../../lib/proof";
+import { confirmLocally, NotSentError, withFreshProof, withProof } from "../../lib/proof";
 
 jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
 jest.mock("../../lib/auth", () => ({ readDevice: jest.fn(), signIn: jest.fn() }));
@@ -118,6 +118,26 @@ describe("withFreshProof", () => {
 
     expect(signIn).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it("says nothing went when the signal fails while the session is renewed, before the request", async () => {
+    jest.mocked(signIn).mockRejectedValue(new ApiError("network_error", 0));
+    const run = jest.fn();
+
+    const failure: unknown = await withFreshProof(session, run, jest.fn(), PROMPT).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(NotSentError);
+    expect(failure).toMatchObject({ code: "network_error" });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("leaves a failure of the request itself as it came: it may have gone", async () => {
+    const run = jest.fn().mockRejectedValue(new ApiError("network_error", 0));
+
+    const failure: unknown = await withFreshProof(session, run, jest.fn().mockResolvedValue(undefined), PROMPT).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ code: "network_error" });
+    expect(failure).not.toBeInstanceOf(NotSentError);
   });
 
   it("asks for a new invitation when the phone has no key", async () => {

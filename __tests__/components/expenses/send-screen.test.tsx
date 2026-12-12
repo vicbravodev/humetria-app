@@ -6,6 +6,7 @@ import { SendForm } from "../../../components/expenses/send-screen";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
 import { sendReimbursement } from "../../../lib/expense-drafts";
+import { NotSentError } from "../../../lib/proof";
 import type { Draft, Expenses } from "../../../lib/expenses";
 import { EXPENSES } from "../../support/expenses";
 
@@ -220,6 +221,18 @@ describe("Pedir reembolso", () => {
       await fireEvent.press(screen.getByRole("button", { name: "Revisar" }));
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ["expenses"] });
       expect(router.back).toHaveBeenCalled();
+    });
+
+    it("says it did not go and can be asked again when the signal failed before the request, while confirming it is the person", async () => {
+      jest.mocked(sendReimbursement).mockRejectedValue(new NotSentError());
+      await open();
+
+      await ask();
+
+      expect(await screen.findByText("No se envió: no hubo señal. Revise su conexión e intente de nuevo.")).toBeTruthy();
+      expect(screen.queryByText(/Puede que ya se haya enviado/)).toBeNull();
+      expect(screen.queryByRole("button", { name: "Revisar" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Pedir reembolso de $3,350.00" }).props.accessibilityState).toMatchObject({ disabled: false });
     });
 
     it("stays quiet when the face is cancelled", async () => {
