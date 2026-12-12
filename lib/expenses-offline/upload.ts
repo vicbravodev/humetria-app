@@ -1,7 +1,7 @@
 import type { Sent } from "../api";
 import { plainAmount } from "../expense-form";
 import { append, expensesPath, type ExpenseDetail, type Expenses } from "../expenses";
-import type { QueuedExpense } from "./entry";
+import { retriedLater, type QueuedExpense } from "./entry";
 import type { ExpenseStore } from "./store";
 
 /*
@@ -31,6 +31,8 @@ export interface UploadDeps {
 export interface Uploaded {
   /** The ids the server has now: their entries are gone. */
   uploaded: string[];
+  /** When an entry waits to be tried again (now, if one is already due); null when none waits. */
+  nextAt: number | null;
 }
 
 let running: Promise<Uploaded> | null = null;
@@ -68,14 +70,47 @@ async function formOf(entry: QueuedExpense): Promise<FormData> {
   return form;
 }
 
+/** What one answer does: the next entry goes, or this upload ends (no signal, no session, wait). */
+type Step = "next" | "stop";
+
+async function settle(store: ExpenseStore, deps: UploadDeps, entry: QueuedExpense, sent: Sent, uploaded: string[]): Promise<Step> {
+  const { status } = sent;
+  if (status === 200 || status === 201 || status === 409) {
+    await store.remove(entry);
+    uploaded.push(entry.id);
+    return "next";
+  }
+  if (status === null) {
+    await store.put(retriedLater(entry, deps.now(), null));
+    return "stop";
+  }
+  if (status === 429) {
+    await store.put(retriedLater(entry, deps.now(), sent.retryAfter));
+    return "stop";
+  }
+  if (status === 401) return "stop";
+  if (status >= 500) await store.put(retriedLater(entry, deps.now(), null));
+  return "next";
+}
+
+async function nextAt(store: ExpenseStore, deps: UploadDeps): Promise<number | null> {
+  const times = (await store.entriesOf(deps.owner)).flatMap((entry) => (entry.state === "queued" ? [Math.max(entry.nextAttemptAt, deps.now())] : []));
+  return times.length === 0 ? null : Math.min(...times);
+}
+
 async function upload(store: ExpenseStore, deps: UploadDeps): Promise<Uploaded> {
+  const uploaded: string[] = await send(store, deps);
+  return { uploaded, nextAt: await nextAt(store, deps) };
+}
+
+async function send(store: ExpenseStore, deps: UploadDeps): Promise<string[]> {
   const uploaded: string[] = [];
   await store.dropOthers(deps.owner);
 
   const indexToken = deps.token();
-  if (indexToken === null) return { uploaded };
+  if (indexToken === null) return uploaded;
   const index = await deps.fetchIndex(indexToken);
-  if (index.kind !== "ok") return { uploaded };
+  if (index.kind !== "ok") return uploaded;
 
   const listed = new Set(index.value.pending.data.map((draft) => draft.id.toLowerCase()));
   for (const entry of await store.entriesOf(deps.owner)) {
@@ -88,7 +123,7 @@ async function upload(store: ExpenseStore, deps: UploadDeps): Promise<Uploaded> 
   const advances = new Set((await store.entriesOf(deps.owner)).flatMap((entry) => (entry.target.kind === "advance" && entry.state === "queued" ? [entry.target.requestId] : [])));
   for (const requestId of advances) {
     const token = deps.token();
-    if (token === null) return { uploaded };
+    if (token === null) return uploaded;
     const read = await deps.fetchRequest(token, requestId);
     if (read.kind !== "ok") continue;
     const lines = new Set(read.value.lines.map((line) => line.id.toLowerCase()));
@@ -109,11 +144,8 @@ async function upload(store: ExpenseStore, deps: UploadDeps): Promise<Uploaded> 
     const sent = await deps.send(pathOf(deps.slug, entry), () => formOf(entry), token);
     deps.sending?.(null);
 
-    if (sent.status === 200 || sent.status === 201 || sent.status === 409) {
-      await store.remove(entry);
-      uploaded.push(entry.id);
-    }
+    if ((await settle(store, deps, entry, sent, uploaded)) === "stop") break;
   }
 
-  return { uploaded };
+  return uploaded;
 }

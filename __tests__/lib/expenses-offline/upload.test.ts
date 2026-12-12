@@ -237,3 +237,84 @@ describe("uploading «Por subir»", () => {
     expect(files.paths.size).toBe(0);
   });
 });
+
+describe("when the server does not take it yet", () => {
+  it("tries again later after no answer, and stops there: there is no signal", async () => {
+    const { store, calls, answers, deps, keep } = setup();
+    await keep(FIRST);
+    await keep(SECOND, { kind: "pending" }, { now: NOW + 1 });
+    answers.push(answer(null));
+
+    const result = await runExpenseUpload(store, deps);
+
+    expect(calls).toHaveLength(1);
+    const entries = await store.entriesOf("key-1");
+    expect(entries.map((entry) => [entry.id, entry.state, entry.attempts])).toEqual([[FIRST, "queued", 1], [SECOND, "queued", 0]]);
+    expect(entries[0]?.nextAttemptAt).toBe(NOW + 5000);
+    expect(result.nextAt).toBe(NOW);
+  });
+
+  it("tries again later after a server error, and goes on with the next", async () => {
+    const { store, calls, answers, deps, keep } = setup();
+    await keep(FIRST);
+    await keep(SECOND, { kind: "pending" }, { now: NOW + 1 });
+    answers.push(answer(503));
+
+    const result = await runExpenseUpload(store, deps);
+
+    expect(calls).toHaveLength(2);
+    expect((await store.entriesOf("key-1")).map((entry) => [entry.id, entry.attempts, entry.nextAttemptAt])).toEqual([[FIRST, 1, NOW + 5000]]);
+    expect(result.nextAt).toBe(NOW + 5000);
+  });
+
+  it("does not send one before its time", async () => {
+    const { store, calls, deps, keep } = setup();
+    const kept = await keep(FIRST);
+    await store.put({ ...kept, attempts: 1, nextAttemptAt: NOW + 5000 });
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls).toEqual([]);
+  });
+
+  it("waits what Retry-After says on 429 and stops there", async () => {
+    const { store, calls, answers, deps, keep } = setup();
+    await keep(FIRST);
+    await keep(SECOND, { kind: "pending" }, { now: NOW + 1 });
+    answers.push(answer(429, null, 42));
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls).toHaveLength(1);
+    expect((await store.entriesOf("key-1"))[0]).toMatchObject({ id: FIRST, state: "queued", nextAttemptAt: NOW + 42_000 });
+  });
+
+  it("stops on 401 with the entry still waiting, as it was", async () => {
+    const { store, calls, answers, deps, keep } = setup();
+    const first = await keep(FIRST);
+    await keep(SECOND, { kind: "pending" }, { now: NOW + 1 });
+    answers.push(answer(401, { code: "session_expired" }));
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls).toHaveLength(1);
+    expect((await store.entriesOf("key-1"))[0]).toEqual(first);
+  });
+
+  const unread: [string, Read<Expenses>][] = [
+    ["no answer", { kind: "none" }],
+    ["a 401", { kind: "refused", status: 401 }],
+    ["Gastos off in the company (404)", { kind: "refused", status: 404 }],
+  ];
+
+  it.each(unread)("sends nothing when GET / gives %s", async (_case, read) => {
+    const { store, calls, state, deps, keep } = setup();
+    await keep(FIRST);
+    state.index = read;
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls).toEqual([]);
+    expect((await store.entriesOf("key-1"))[0]).toMatchObject({ state: "queued", attempts: 0 });
+  });
+});
