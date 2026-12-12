@@ -1,14 +1,17 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useRouter } from "expo-router";
 import { useRef } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "../../lib/components/Button";
 import { CameraAsk } from "../../components/camera/camera-ask";
-import { readInvitation } from "../../lib/invitation-token";
+import { readInvitation, signupLinkUrl } from "../../lib/invitation-token";
 
-/** The camera on the invitation's QR, from the letter or the screen of RH: one reading opens it. */
+/**
+ * The camera on the invitation's QR, from the letter or the screen of RH: one reading opens it. A signup poster's QR is
+ * no invitation: its page opens in the browser, where the person asks to be registered, and the camera closes.
+ */
 export default function ScanInvitation() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -36,7 +39,14 @@ export default function ScanInvitation() {
         onBarcodeScanned={({ data }) => {
           if (read.current) return;
           read.current = true;
-          router.replace({ pathname: "/link-entry", params: readInvitation(data) });
+          const signup = signupLinkUrl(data);
+          if (signup === null) {
+            router.replace({ pathname: "/link-entry", params: readInvitation(data) });
+            return;
+          }
+          // Whether or not the browser opens, the camera has nothing more to read.
+          Linking.openURL(signup).catch(() => undefined);
+          router.back();
         }}
       />
       <Text style={[styles.aim, { paddingTop: insets.top + 24 }]}>Apunte al código QR de su invitación</Text>
