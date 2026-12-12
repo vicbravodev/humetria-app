@@ -1,7 +1,7 @@
 import { ApiError, apiFetch, apiUpload } from "../../lib/api";
 import { cancelExpense, fetchExpenseRequest, fetchExpenses, reimbursementForm, submitReimbursement, type ReimbursementDraft } from "../../lib/expenses";
 import { withProof } from "../../lib/proof";
-import { DETAIL, EXPENSES } from "../support/expenses";
+import { ADVANCE_DETAIL, DETAIL, EXPENSES } from "../support/expenses";
 
 jest.mock("../../lib/api", () => ({
   ...jest.requireActual<typeof import("../../lib/api")>("../../lib/api"),
@@ -42,8 +42,29 @@ describe("fetchExpenses", () => {
     expect(apiFetch).toHaveBeenCalledWith("/companies/alba/expenses?page=2", { sessionToken: "s-1" });
   });
 
+  it("reads what waits to be asked for, the advances being proven and whether Gastos is frozen", async () => {
+    jest.mocked(apiFetch).mockResolvedValue({ ...EXPENSES, frozen: true, canAsk: false, canAskAdvance: false });
+
+    const read = await fetchExpenses("alba", "s-1", 1);
+
+    expect(read.frozen).toBe(true);
+    expect(read.pending.data.map((draft) => draft.receipt)).toEqual(["xml", null]);
+    expect(read.pending.missingReceipts).toBe(1);
+    expect(read.openAdvances[0]?.left).toBe("3500.00");
+    expect(read.limits.maxPending).toBe(50);
+    expect(read.proofBusinessDays).toBe(10);
+  });
+
   it.each([
     ["its limits", { ...EXPENSES, limits: null }],
+    ["the most it keeps to ask for later", { ...EXPENSES, limits: { ...EXPENSES.limits, maxPending: "50" } }],
+    ["whether it is frozen", { ...EXPENSES, frozen: undefined }],
+    ["whether it can ask for an advance", { ...EXPENSES, canAskAdvance: null }],
+    ["what waits to be asked for", { ...EXPENSES, pending: { data: [], total: 0, missingReceipts: 0 } }],
+    ["an expense kept as the contract says it", { ...EXPENSES, pending: { ...EXPENSES.pending, data: [{ ...EXPENSES.pending.data[0], receipt: "jpg" }] } }],
+    ["an expense's amount as text", { ...EXPENSES, pending: { ...EXPENSES.pending, data: [{ ...EXPENSES.pending.data[0], amount: 3000 }] } }],
+    ["its advances being proven", { ...EXPENSES, openAdvances: [{ id: "a-1", reason: "Viaje", released: "5000.00" }] }],
+    ["the business days to prove an advance", { ...EXPENSES, proofBusinessDays: "10" }],
     ["its requests", { ...EXPENSES, requests: { data: null } }],
     ["caps by category", { ...EXPENSES, caps: { "c-hotel": 2500 } }],
   ])("refuses an answer without %s", async (_what, answer) => {
@@ -55,14 +76,29 @@ describe("fetchExpenses", () => {
 
 describe("fetchExpenseRequest", () => {
   it("reads one request with its lines", async () => {
-    jest.mocked(apiFetch).mockResolvedValue({ ...DETAIL, today: "2026-11-02", categories: [], noInvoice: null, caps: {} });
+    jest.mocked(apiFetch).mockResolvedValue(DETAIL);
 
-    await expect(fetchExpenseRequest("alba", "s-1", "r-1")).resolves.toMatchObject(DETAIL);
+    await expect(fetchExpenseRequest("alba", "s-1", "r-1")).resolves.toEqual(DETAIL);
     expect(apiFetch).toHaveBeenCalledWith("/companies/alba/expenses/requests/r-1", { sessionToken: "s-1" });
   });
 
-  it("refuses an answer without its lines", async () => {
-    jest.mocked(apiFetch).mockResolvedValue({ ...DETAIL, lines: null });
+  it("reads an advance being proven with its money, what was proven and what is left", async () => {
+    jest.mocked(apiFetch).mockResolvedValue(ADVANCE_DETAIL);
+
+    await expect(fetchExpenseRequest("alba", "s-1", ADVANCE_DETAIL.request.id)).resolves.toEqual(ADVANCE_DETAIL);
+  });
+
+  it.each([
+    ["its lines", { ...DETAIL, lines: null }],
+    ["its balance", { ...DETAIL, balance: undefined }],
+    ["a balance as the contract says it", { ...ADVANCE_DETAIL, balance: { ...ADVANCE_DETAIL.balance, outcome: "refund" } }],
+    ["how many receipts are missing", { ...DETAIL, missingReceipts: null }],
+    ["whether it can say nothing was spent", { ...DETAIL, canDeclareNothing: undefined }],
+    ["its day", { ...DETAIL, today: null }],
+    ["its categories", { ...DETAIL, categories: null }],
+    ["its caps", { ...DETAIL, caps: [] }],
+  ])("refuses an answer without %s", async (_what, answer) => {
+    jest.mocked(apiFetch).mockResolvedValue(answer);
 
     await expect(fetchExpenseRequest("alba", "s-1", "r-1")).rejects.toMatchObject({ code: "invalid_response" });
   });

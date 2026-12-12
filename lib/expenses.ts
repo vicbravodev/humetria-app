@@ -38,27 +38,77 @@ export interface ExpenseAttention {
   owed: string | null;
 }
 
-/** What a request from the app takes: lines, and the weight of each file in KB. */
+/** What a request from the app takes: lines, expenses kept to ask for later, and the weight of each file in KB. */
 export interface ExpenseLimits {
   maxLines: number;
+  maxPending: number;
   photoKb: number;
   documentKb: number;
   xmlKb: number;
 }
 
+/** What proves an expense kept to ask for later; null is «Falta comprobante». */
+export type DraftReceipt = "xml" | "pdf" | "photo";
+
+/** An expense kept to ask for later («Por enviar», docs/api/gastos.md §1): its own id, the one the phone gave it. */
+export interface Draft {
+  id: string;
+  /** Its name, even when the category was archived. */
+  category: string;
+  categoryId: string | null;
+  amount: string;
+  spentOn: string;
+  description: string | null;
+  exceedsPolicy: boolean;
+  overrunReason: string | null;
+  receipt: DraftReceipt | null;
+  /** With an invoice: who issued it (its name or its RFC) and its total. */
+  invoice: { issuer: string | null; total: string } | null;
+}
+
+/** All of «Por enviar», unpaged: `total` adds all of it, `missingReceipts` counts those without receipt. */
+export interface PendingList {
+  data: Draft[];
+  total: string;
+  missingReceipts: number;
+}
+
+/** An advance whose money was given and is being proven: where what was spent may go (P11). */
+export interface OpenAdvance {
+  id: string;
+  reason: string;
+  released: string;
+  left: string;
+  proofDueOn: string | null;
+}
+
 export interface Expenses {
   today: string;
   canAsk: boolean;
+  /** Gastos off in the person's center: everything is seen and nothing changes. */
+  frozen: boolean;
+  canAskAdvance: boolean;
   /** The team's requests waiting for the person as a manager: answered on the web portal. */
   teamPending: number;
   attention: ExpenseAttention[];
+  openAdvances: OpenAdvance[];
+  pending: PendingList;
   requests: { data: ExpenseRow[]; page: number; lastPage: number; total: number };
   categories: Named[];
   projects: Named[];
+  /** The business days after an advance's last day to prove it. */
+  proofBusinessDays: number;
   /** The most the policy takes per line of each category, by category id, in pesos. */
   caps: Record<string, string>;
-  noInvoice: { perExpense: string | null; perRequest: string | null; left: string | null } | null;
+  noInvoice: NoInvoice | null;
   limits: ExpenseLimits;
+}
+
+/** The caps without invoice: of each receipt, of the request, and what is left of the request's. */
+export interface NoInvoice {
+  perExpense: string | null;
+  perRequest: string | null;
+  left: string | null;
 }
 
 export interface ExpenseLine {
@@ -102,9 +152,30 @@ export interface ExpenseDetail {
     escalationDays: number | null;
   };
   lines: ExpenseLine[];
+  /** Of an advance whose money was given; null for a reimbursement or an advance not given yet. */
+  balance: Balance | null;
   canAddProof: boolean;
   canSubmitProof: boolean;
+  missingReceipts: number;
+  canDeclareNothing: boolean;
   canCancel: boolean;
+  today: string;
+  categories: Named[];
+  noInvoice: NoInvoice | null;
+  caps: Record<string, string>;
+}
+
+/** How an advance closed: what was left over to return, what was paid back, or exact; null while it is open. */
+export type AdvanceOutcome = "return" | "pay" | "exact";
+
+/** The money of an advance: given, proven, left, and how it ended (§2). */
+export interface Balance {
+  released: string;
+  proven: string;
+  left: string;
+  outcome: AdvanceOutcome | null;
+  outcomeAmount: string | null;
+  shortfallId: string | null;
 }
 
 /** A file the phone has on disk for a line: what it is decides the field it goes in. */
@@ -155,7 +226,7 @@ function isRow(value: unknown): value is ExpenseRow {
 }
 
 function isLimits(value: unknown): value is ExpenseLimits {
-  return isRecord(value) && typeof value["maxLines"] === "number" && typeof value["photoKb"] === "number" && typeof value["documentKb"] === "number"
+  return isRecord(value) && typeof value["maxLines"] === "number" && typeof value["maxPending"] === "number" && typeof value["photoKb"] === "number" && typeof value["documentKb"] === "number"
     && typeof value["xmlKb"] === "number";
 }
 
@@ -163,12 +234,45 @@ function isCaps(value: unknown): value is Record<string, string> {
   return isRecord(value) && Object.values(value).every((cap) => typeof cap === "string");
 }
 
+function isText(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
+const DRAFT_RECEIPTS: readonly DraftReceipt[] = ["xml", "pdf", "photo"];
+
+function isDraftReceipt(value: unknown): value is DraftReceipt | null {
+  return value === null || DRAFT_RECEIPTS.some((receipt) => receipt === value);
+}
+
+export function isDraft(value: unknown): value is Draft {
+  if (!isRecord(value)) return false;
+  const { invoice } = value;
+  return typeof value["id"] === "string" && typeof value["category"] === "string" && isText(value["categoryId"]) && typeof value["amount"] === "string"
+    && typeof value["spentOn"] === "string" && isText(value["description"]) && typeof value["exceedsPolicy"] === "boolean" && isText(value["overrunReason"])
+    && isDraftReceipt(value["receipt"]) && (invoice === null || (isRecord(invoice) && isText(invoice["issuer"]) && typeof invoice["total"] === "string"));
+}
+
+function isPendingList(value: unknown): value is PendingList {
+  return isRecord(value) && Array.isArray(value["data"]) && value["data"].every(isDraft) && typeof value["total"] === "string" && typeof value["missingReceipts"] === "number";
+}
+
+function isOpenAdvance(value: unknown): value is OpenAdvance {
+  return isRecord(value) && typeof value["id"] === "string" && typeof value["reason"] === "string" && typeof value["released"] === "string"
+    && typeof value["left"] === "string" && isText(value["proofDueOn"]);
+}
+
+function isNoInvoice(value: unknown): value is NoInvoice | null {
+  return value === null || (isRecord(value) && isText(value["perExpense"]) && isText(value["perRequest"]) && isText(value["left"]));
+}
+
 function isExpenses(value: unknown): value is Expenses {
   if (!isRecord(value)) return false;
-  const { requests } = value;
-  return typeof value["today"] === "string" && typeof value["canAsk"] === "boolean" && typeof value["teamPending"] === "number" && Array.isArray(value["attention"])
-    && isRecord(requests) && Array.isArray(requests["data"]) && requests["data"].every(isRow) && typeof requests["page"] === "number"
-    && typeof requests["lastPage"] === "number" && isNamedList(value["categories"]) && isNamedList(value["projects"]) && isCaps(value["caps"]) && isLimits(value["limits"]);
+  const { requests, openAdvances } = value;
+  return typeof value["today"] === "string" && typeof value["canAsk"] === "boolean" && typeof value["frozen"] === "boolean" && typeof value["canAskAdvance"] === "boolean"
+    && typeof value["teamPending"] === "number" && Array.isArray(value["attention"]) && Array.isArray(openAdvances) && openAdvances.every(isOpenAdvance)
+    && isPendingList(value["pending"]) && isRecord(requests) && Array.isArray(requests["data"]) && requests["data"].every(isRow) && typeof requests["page"] === "number"
+    && typeof requests["lastPage"] === "number" && isNamedList(value["categories"]) && isNamedList(value["projects"]) && typeof value["proofBusinessDays"] === "number"
+    && isCaps(value["caps"]) && isNoInvoice(value["noInvoice"]) && isLimits(value["limits"]);
 }
 
 function isLine(value: unknown): value is ExpenseLine {
@@ -176,12 +280,24 @@ function isLine(value: unknown): value is ExpenseLine {
     && typeof value["amount"] === "string" && Array.isArray(value["receipts"]) && typeof value["exceedsPolicy"] === "boolean";
 }
 
+const OUTCOMES: readonly AdvanceOutcome[] = ["return", "pay", "exact"];
+
+function isBalance(value: unknown): value is Balance | null {
+  if (value === null) return true;
+  if (!isRecord(value)) return false;
+  const { outcome } = value;
+  return typeof value["released"] === "string" && typeof value["proven"] === "string" && typeof value["left"] === "string"
+    && (outcome === null || OUTCOMES.some((known) => known === outcome)) && isText(value["outcomeAmount"]) && isText(value["shortfallId"]);
+}
+
 function isDetail(value: unknown): value is ExpenseDetail {
   if (!isRecord(value)) return false;
   const { request } = value;
   return isRecord(request) && typeof request["id"] === "string" && typeof request["statusLabel"] === "string" && typeof request["reason"] === "string"
     && typeof request["amount"] === "string" && typeof request["startsOn"] === "string" && typeof request["endsOn"] === "string"
-    && Array.isArray(value["lines"]) && value["lines"].every(isLine) && typeof value["canCancel"] === "boolean";
+    && Array.isArray(value["lines"]) && value["lines"].every(isLine) && isBalance(value["balance"]) && typeof value["canAddProof"] === "boolean"
+    && typeof value["canSubmitProof"] === "boolean" && typeof value["missingReceipts"] === "number" && typeof value["canDeclareNothing"] === "boolean"
+    && typeof value["canCancel"] === "boolean" && typeof value["today"] === "string" && isNamedList(value["categories"]) && isNoInvoice(value["noInvoice"]) && isCaps(value["caps"]);
 }
 
 export async function fetchExpenses(slug: string, token: string, page: number): Promise<Expenses> {

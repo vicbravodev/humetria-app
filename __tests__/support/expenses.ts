@@ -1,11 +1,27 @@
-import type { ExpenseDetail, Expenses } from "../../lib/expenses";
+import type { Draft, ExpenseDetail, Expenses } from "../../lib/expenses";
+
+/** Two expenses kept to ask for later («Por enviar»), as `GET /expenses` answers them (docs/api/gastos.md §1). */
+export const DRAFTS: Draft[] = [
+  {
+    id: "0b6f9c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f", category: "Hospedaje", categoryId: "c-hotel", amount: "3000.00", spentOn: "2026-10-30", description: null,
+    exceedsPolicy: false, overrunReason: null, receipt: "xml", invoice: { issuer: "HOTEL DE PRUEBA", total: "3000.00" },
+  },
+  {
+    id: "1c7a0d3f-8e2b-4d4c-af90-2b3c4d5e6f70", category: "Alimentos", categoryId: "c-food", amount: "350.00", spentOn: "2026-10-29", description: "Al aeropuerto",
+    exceedsPolicy: true, overrunReason: "Era de noche", receipt: null, invoice: null,
+  },
+];
 
 /** «Mis gastos» as `GET /expenses` answers it (docs/api/gastos.md §1 in the backend). */
 export const EXPENSES: Expenses = {
   today: "2026-11-02",
   canAsk: true,
+  frozen: false,
+  canAskAdvance: true,
   teamPending: 0,
   attention: [],
+  openAdvances: [{ id: "5e1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", reason: "Visita a la planta de Monterrey", released: "5000.00", left: "3500.00", proofDueOn: "2026-12-01" }],
+  pending: { data: DRAFTS, total: "3350.00", missingReceipts: 1 },
   requests: {
     data: [
       { id: "r-1", kind: "reimbursement", kindLabel: "Reembolso", startsOn: "2026-10-28", endsOn: "2026-10-29", reason: "Visita a la planta de Monterrey", amount: "3350.00", status: "in_review", statusLabel: "En revisión" },
@@ -20,9 +36,10 @@ export const EXPENSES: Expenses = {
     { id: "c-hotel", name: "Hospedaje" },
   ],
   projects: [{ id: "p-1", name: "Planta norte" }],
+  proofBusinessDays: 10,
   caps: { "c-hotel": "2500.00" },
   noInvoice: { perExpense: "500.00", perRequest: null, left: null },
-  limits: { maxLines: 10, photoKb: 8192, documentKb: 20480, xmlKb: 1024 },
+  limits: { maxLines: 10, maxPending: 50, photoKb: 8192, documentKb: 20480, xmlKb: 1024 },
 };
 
 /** One request, as `GET /expenses/requests/{id}` answers it (§2). */
@@ -43,7 +60,31 @@ export const DETAIL: ExpenseDetail = {
       spentOn: "2026-10-29", description: null, overrunReason: null, receipts: ["photo"], deductible: false, paidWith: "own", sat: null, invoiceTotal: null, invoice: null,
     },
   ],
+  balance: null,
   canAddProof: false,
   canSubmitProof: false,
+  missingReceipts: 0,
+  canDeclareNothing: false,
   canCancel: true,
+  today: "2026-11-02",
+  categories: [],
+  noInvoice: null,
+  caps: {},
+};
+
+/** An advance whose money was given and is being proven (§2, §4b). */
+export const ADVANCE_DETAIL: ExpenseDetail = {
+  ...DETAIL,
+  request: {
+    ...DETAIL.request, id: "5e1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", kind: "advance", kindLabel: "Anticipo", status: "released", statusLabel: "Entregado",
+    amount: "5000.00", released: "5000.00", proofDueOn: "2026-12-01", escalationDays: null,
+  },
+  lines: DETAIL.lines.map((line) => ({ ...line, paidWith: "own" })),
+  balance: { released: "5000.00", proven: "3350.00", left: "1650.00", outcome: null, outcomeAmount: null, shortfallId: null },
+  canAddProof: true,
+  canSubmitProof: true,
+  canCancel: false,
+  categories: [{ id: "c-food", name: "Alimentos" }],
+  noInvoice: { perExpense: "500.00", perRequest: null, left: null },
+  caps: { "c-hotel": "2500.00" },
 };
