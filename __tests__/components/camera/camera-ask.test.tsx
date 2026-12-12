@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 
 import { CameraAsk } from "../../../components/camera/camera-ask";
 
@@ -26,11 +26,18 @@ describe("CameraAsk", () => {
     await render(<CameraAsk reason="Para leer el código QR de su centro." canAsk={false} onAllow={onAllow} onCancel={onCancel} />);
 
     expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
-    expect(screen.getByText("Actívela en los ajustes del teléfono, en Permisos, Cámara.")).toBeTruthy();
+    expect(screen.getByText("Actívela en Ajustes, en Humetría, Cámara.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Abrir ajustes" }));
 
     expect(openSettings).toHaveBeenCalled();
     expect(onAllow).not.toHaveBeenCalled();
+  });
+
+  it("names Android's own path to the camera setting", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    await render(<CameraAsk reason="Para leer el código QR de su centro." canAsk={false} onAllow={onAllow} onCancel={onCancel} />);
+
+    expect(screen.getByText("Actívela en los ajustes del teléfono, en Permisos, Cámara.")).toBeTruthy();
   });
 
   // App Review 5.1.1(iv): the screen before the phone's question may not push the person to say yes.
@@ -40,8 +47,16 @@ describe("CameraAsk", () => {
     expect(screen.queryByText(/permit/i)).toBeNull();
   });
 
-  it("lets the person leave", async () => {
+  // Apple's pre-alert rule: one button that goes on to the phone's question, and no way to leave before it.
+  it("offers only «Continuar» while the phone can still ask", async () => {
     await render(<CameraAsk reason="Para leer el código QR de su centro." canAsk onAllow={onAllow} onCancel={onCancel} />);
+
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+  });
+
+  it("lets the person leave once the phone no longer asks", async () => {
+    await render(<CameraAsk reason="Para leer el código QR de su centro." canAsk={false} onAllow={onAllow} onCancel={onCancel} />);
 
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
 

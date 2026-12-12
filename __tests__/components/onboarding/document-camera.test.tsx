@@ -43,7 +43,14 @@ describe("DocumentCamera", () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
-  it("lets the person leave before the camera", async () => {
+  it("shows no way out before the phone's question, as Apple asks", async () => {
+    await render(<DocumentCamera onTaken={onTaken} onCancel={onCancel} />);
+
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+  });
+
+  it("lets the person leave once the phone no longer asks", async () => {
+    mockPermission = { granted: false, canAskAgain: false };
     await render(<DocumentCamera onTaken={onTaken} onCancel={onCancel} />);
 
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
