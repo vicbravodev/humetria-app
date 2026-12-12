@@ -116,6 +116,8 @@ export function SendForm({ session, expenses, onSent }: SendFormProps) {
   const [whys, setWhys] = useState<Record<string, string>>(() => Object.fromEntries(drafts.map((draft) => [draft.id, draft.overrunReason ?? ""])));
   const [reasonError, setReasonError] = useState<string | undefined>(undefined);
   const [byId, setById] = useState<Record<string, Record<string, string>>>({});
+  // The expenses the server said pass the policy without a why, though the phone did not flag them: they ask why too.
+  const [askedWhy, setAskedWhy] = useState<ReadonlySet<string>>(() => new Set());
   const [general, setGeneral] = useState<string[]>([]);
   const [notice, setNotice] = useState<{ text: string; review: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -123,6 +125,7 @@ export function SendForm({ session, expenses, onSent }: SendFormProps) {
   const included = drafts.filter((draft) => chosen.has(draft.id));
   const total = included.reduce((sum, draft) => sum + cents(draft.amount), 0);
   const full = chosen.size >= expenses.limits.maxLines;
+  const flaggedNow = (draft: Draft) => draft.exceedsPolicy || askedWhy.has(draft.id) || excessOf(draft, expenses) !== null;
 
   function toggle(id: string) {
     setChosen((current) => {
@@ -143,7 +146,7 @@ export function SendForm({ session, expenses, onSent }: SendFormProps) {
     setGeneral([]);
     setNotice(null);
     setBusy(true);
-    const flagged = included.filter((draft) => draft.exceedsPolicy || excessOf(draft, expenses) !== null);
+    const flagged = included.filter(flaggedNow);
     const overrunReasons = Object.fromEntries(flagged.map((draft) => [draft.id, whys[draft.id] ?? ""]));
     try {
       const result = await sendReimbursement(session, { pendingIds: included.map((draft) => draft.id), reason, overrunReasons }, setSession);
@@ -158,6 +161,7 @@ export function SendForm({ session, expenses, onSent }: SendFormProps) {
       }
       const refused = refusalsById(result.fields, "pending");
       setById(refused.byId);
+      setAskedWhy((current) => new Set([...current, ...Object.keys(refused.byId).filter((id) => refused.byId[id]?.["overrun_reason"] !== undefined)]));
       setReasonError(refused.general["reason"]);
       setGeneral(Object.entries(refused.general).filter(([key]) => key !== "reason").map(([, message]) => message));
     } catch (error) {
@@ -194,7 +198,7 @@ export function SendForm({ session, expenses, onSent }: SendFormProps) {
                 today={expenses.today}
                 checked={checked}
                 disabled={draft.receipt === null || (!checked && full)}
-                excess={{ flagged: draft.exceedsPolicy || excess !== null, amount: excess }}
+                excess={{ flagged: flaggedNow(draft), amount: excess }}
                 why={whys[draft.id] ?? ""}
                 error={Object.values(byId[draft.id] ?? {}).join(" ") || null}
                 onToggle={() => {
@@ -202,6 +206,7 @@ export function SendForm({ session, expenses, onSent }: SendFormProps) {
                 }}
                 onWhy={(text) => {
                   setWhys((current) => ({ ...current, [draft.id]: text }));
+                  setById((current) => ({ ...current, [draft.id]: Object.fromEntries(Object.entries(current[draft.id] ?? {}).filter(([field]) => field !== "overrun_reason")) }));
                 }}
               />
             );

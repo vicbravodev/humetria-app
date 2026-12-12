@@ -164,6 +164,27 @@ describe("Pedir reembolso", () => {
       expect(onSent).not.toHaveBeenCalled();
     });
 
+    it("asks why there when the server says one the phone did not flag passed the policy, and keeps asking while it is written", async () => {
+      const PARKING: Draft = { id: "d-park", category: "Alimentos", categoryId: "c-food", amount: "200.00", spentOn: "2026-11-01", description: null, exceedsPolicy: false, overrunReason: null, receipt: "photo", invoice: null };
+      jest.mocked(sendReimbursement)
+        .mockResolvedValueOnce({ kind: "refused", fields: { "pending.d-park.overrun_reason": "Diga por qué se pasó de la política." } })
+        .mockResolvedValueOnce({ kind: "sent", id: "r-9" });
+      await open({ ...DATA, pending: { data: [PARKING], total: "200.00", missingReceipts: 0 } });
+      expect(screen.queryByLabelText("¿Por qué se pasó?")).toBeNull();
+
+      await ask();
+      expect(await screen.findByText("Diga por qué se pasó de la política.")).toBeTruthy();
+      await fireEvent.changeText(screen.getByLabelText("¿Por qué se pasó?"), "E");
+      expect(screen.queryByText("Diga por qué se pasó de la política.")).toBeNull();
+      await fireEvent.changeText(screen.getByLabelText("¿Por qué se pasó?"), "Era fin de semana.");
+      await fireEvent.press(screen.getByRole("button", { name: /^Pedir reembolso de/ }));
+
+      await waitFor(() => {
+        expect(onSent).toHaveBeenCalled();
+      });
+      expect(jest.mocked(sendReimbursement).mock.calls[1]?.[1]).toEqual({ pendingIds: ["d-park"], reason: "Instalación en Torreón", overrunReasons: { "d-park": "Era fin de semana." } });
+    });
+
     it("reads the list again when an expense is no longer there", async () => {
       jest.mocked(sendReimbursement).mockResolvedValue({ kind: "gone" });
       await open();
