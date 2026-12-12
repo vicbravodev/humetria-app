@@ -2,6 +2,7 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { useEffect } from "react";
 
 import { useBrand } from "../../../hooks/use-brand";
+import { useExpenseSync } from "../../../hooks/use-expense-queue";
 import { useHome } from "../../../hooks/use-home";
 import { useOfflineSync } from "../../../hooks/use-offline";
 import { useNotificationLinks } from "../../../hooks/use-notification-links";
@@ -17,6 +18,7 @@ export default function TabsLayout() {
   const session = useSession((state) => state.session);
   const { data } = useHome(session);
   useOfflineSync(session);
+  useExpenseSync(session);
   useNotificationLinks();
   usePushRegistration(session, data !== undefined);
   const content = { backgroundColor: theme.page };
