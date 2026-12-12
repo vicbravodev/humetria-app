@@ -7,8 +7,10 @@ import { PendingRow, queuedRow } from "./pending-row";
 import { SentStamp } from "./sent-stamp";
 import { StepsCard } from "./steps-card";
 import { useExpenseQueue } from "../../hooks/use-expense-queue";
+import { useExpenseRequest } from "../../hooks/use-expenses";
 import { useHome } from "../../hooks/use-home";
 import { useSession } from "../../hooks/use-session";
+import { Badge } from "../../lib/components/Badge";
 import { Button } from "../../lib/components/Button";
 import { Dialog } from "../../lib/components/Dialog";
 import { ICONS } from "../../lib/components/Icon";
@@ -21,8 +23,8 @@ import { ApiError } from "../../lib/api";
 import { errorMessage } from "../../lib/error-messages";
 import { submitProof } from "../../lib/expense-advances";
 import { pesos, refusalsById, toCents } from "../../lib/expense-form";
-import { advanceSteps } from "../../lib/expense-steps";
-import { advanceAskedLine, advanceHolderLine, lineReceipt, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine } from "../../lib/expense-words";
+import { advanceResult, advanceSteps } from "../../lib/expense-steps";
+import { advanceAskedLine, advanceHolderLine, dayWords, lineReceipt, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine } from "../../lib/expense-words";
 import { cancelExpense, type Balance, type ExpenseDetail } from "../../lib/expenses";
 import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
@@ -74,6 +76,58 @@ function AmountRow({ label, amount }: { label: string; amount: string }) {
     <View style={styles.amountRow}>
       <Text style={[styles.amountLabel, { color: theme.ink2 }]}>{label}</Text>
       <Text style={[styles.amountValue, { color: theme.ink }]}>{money(amount)}</Text>
+    </View>
+  );
+}
+
+/** Under an expense once accounting reviewed it: «14 dic · Aceptado»; its receipt while it was not reviewed yet. */
+function reviewedLine(line: ExpenseDetail["lines"][number], today: string): string {
+  const said = line.status === "accepted" ? "Aceptado" : line.status === "rejected" ? "Rechazado" : null;
+  if (line.spentOn === null) return said ?? receiptsWords(line.receipts);
+  return said === null ? rowLine(line.spentOn, lineReceipt(line.receipts), today, "list") : `${dayWords(line.spentOn, today)} · ${said}`;
+}
+
+/**
+ * How an advance ended (GV2Anticipo «El resultado»), by what the server says of it: what to return, what we pay (as a
+ * reimbursement of its own, read to say when it was paid) or exact; then each expense, accepted or rejected with why.
+ */
+function ClosedAdvance({ session, detail, balance }: { session: WorkerSession; detail: ExpenseDetail; balance: Balance & { outcome: NonNullable<Balance["outcome"]> } }) {
+  const theme = useTheme();
+  const child = useExpenseRequest(session, balance.shortfallId ?? "", balance.outcome === "pay" && balance.shortfallId !== null);
+  const result = advanceResult(balance, detail.request.status, child.data?.request.status ?? null);
+  const lines = detail.lines.filter((line) => line.phase === "actual");
+  const done = result.steps.kind === "steps" && result.steps.next === null;
+  return (
+    <View style={styles.page}>
+      <Screen title="Anticipo" onBack={() => {
+        router.back();
+      }}>
+        <View style={[styles.card, { backgroundColor: Platform.OS === "android" ? theme.container : theme.card, borderRadius: radius.card }]}>
+          <View style={styles.resultHead}>
+            <Text style={[styles.kicker, { color: theme.ink2 }]}>{result.title}</Text>
+            <Badge label={result.badge} tone={done ? "success" : "warning"} />
+          </View>
+          <Text style={[styles.amount, { color: theme.ink }]}>{money(result.amount)}</Text>
+          <Text style={[styles.summary, { color: theme.ink2 }]}>{result.line}</Text>
+          <StepsCard steps={result.steps} />
+          {result.note === null ? null : <Text style={[styles.holder, { color: theme.ink2 }]}>{result.note}</Text>}
+        </View>
+        <ListGroup title={`Gastos del anticipo · ${String(lines.length)}`}>
+          <View style={styles.lines}>
+            {lines.map((line, index) => (
+              <PendingRow
+                key={line.id}
+                first={index === 0}
+                category={line.category}
+                line={reviewedLine(line, detail.today)}
+                amount={line.status === "accepted" && line.accepted !== null ? line.accepted : line.amount}
+                receipt={lineReceipt(line.receipts)}
+                note={line.status === "rejected" ? { text: line.rejectionReason ?? "Se rechazó este comprobante.", tone: "danger" } : null}
+              />
+            ))}
+          </View>
+        </ListGroup>
+      </Screen>
     </View>
   );
 }
@@ -265,6 +319,7 @@ export function AdvanceScreen({ session, detail, offline, onChanged }: AdvanceSc
     }
   }
 
+  if (balance !== null && balance.outcome !== null) return <ClosedAdvance session={session} detail={detail} balance={{ ...balance, outcome: balance.outcome }} />;
   if (request.released !== null && balance !== null) return <DeliveredAdvance session={session} detail={detail} balance={balance} offline={offline} onChanged={onChanged} />;
   return (
     <View style={styles.page}>
@@ -321,5 +376,6 @@ const styles = StyleSheet.create({
   lines: { paddingHorizontal: spacing.md },
   missing: { fontSize: 14, lineHeight: 19, marginHorizontal: spacing.md },
   why: { paddingBottom: spacing.sm },
+  resultHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   dock: { position: "absolute", left: Platform.OS === "android" ? 16 : 20, right: Platform.OS === "android" ? 16 : 20 },
 });

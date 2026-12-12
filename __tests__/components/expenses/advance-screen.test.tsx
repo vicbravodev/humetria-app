@@ -10,7 +10,7 @@ import { ApiError } from "../../../lib/api";
 import { submitProof } from "../../../lib/expense-advances";
 import { cancelExpense, fetchExpenseRequest } from "../../../lib/expenses";
 import { newEntry } from "../../../lib/expenses-offline/entry";
-import { ADVANCE_ASKED, ADVANCE_DETAIL } from "../../support/expenses";
+import { ADVANCE_ASKED, ADVANCE_DETAIL, DETAIL } from "../../support/expenses";
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(() => Promise.resolve(null)),
@@ -314,5 +314,96 @@ describe("Enviar comprobación", () => {
       expect(sendButton().props.accessibilityState).toMatchObject({ disabled: false });
     });
     expect(screen.queryByText("Comprobación enviada")).toBeNull();
+  });
+});
+
+/** The reimbursement of what was missing (`shortfallId`). */
+const DETAIL_OF_CHILD = { ...DETAIL, request: { ...DETAIL.request, id: "r-9", reason: "Lo que faltó de Visita a la planta de Monterrey" } };
+
+const ACCEPTED = ADVANCE_DETAIL.lines.map((line) => ({ ...line, status: "accepted", accepted: line.amount }));
+
+function closed(outcome: "return" | "pay" | "exact", status: string, balance: Partial<NonNullable<typeof ADVANCE_DETAIL.balance>> = {}) {
+  return {
+    ...ADVANCE_DETAIL,
+    canAddProof: false,
+    canSubmitProof: false,
+    lines: ACCEPTED,
+    request: { ...ADVANCE_DETAIL.request, status, statusLabel: "Aprobada" },
+    balance: { released: "5000.00", proven: "4350.00", left: "650.00", outcome, outcomeAmount: "650.00", shortfallId: null, ...balance },
+  };
+}
+
+describe("Cómo terminó un anticipo", () => {
+  it("says what to return when money was left over, until accounting confirms it", async () => {
+    jest.mocked(fetchExpenseRequest).mockResolvedValue(closed("return", "approved"));
+    await renderAdvance();
+
+    expect(await screen.findByText("Devolver")).toBeTruthy();
+    expect(screen.getByText("$650.00")).toBeTruthy();
+    expect(screen.getByText("Por devolver")).toBeTruthy();
+    expect(screen.getByText("Le entregaron $5,000.00 y contabilidad aceptó $4,350.00.")).toBeTruthy();
+    expect(screen.getByLabelText("Entregado: $5,000, listo")).toBeTruthy();
+    expect(screen.getByLabelText("Aceptado: $4,350, listo")).toBeTruthy();
+    expect(screen.getByLabelText("Devuelto: lo tiene ahora")).toBeTruthy();
+    expect(screen.getByText("Devuelva lo que sobró como le indique contabilidad. Ella confirma aquí cuando lo reciba.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Enviar comprobación" })).toBeNull();
+    expect(fetchExpenseRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("says each expense was accepted, and why one was rejected", async () => {
+    const [hotel, food] = ACCEPTED;
+    if (hotel === undefined || food === undefined) throw new Error("no lines");
+    jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...closed("return", "approved"), lines: [hotel, { ...food, status: "rejected", accepted: null, rejectionReason: "El ticket no se lee." }] });
+    await renderAdvance();
+
+    expect(await screen.findByText("Gastos del anticipo · 2")).toBeTruthy();
+    expect(screen.getByText("28 oct · Aceptado")).toBeTruthy();
+    expect(screen.getByText("29 oct · Rechazado")).toBeTruthy();
+    expect(screen.getByText("El ticket no se lee.")).toBeTruthy();
+  });
+
+  it("says it was returned once settled", async () => {
+    jest.mocked(fetchExpenseRequest).mockResolvedValue(closed("return", "settled"));
+    await renderAdvance();
+
+    // The badge, and the last box.
+    expect(await screen.findAllByText("Devuelto")).toHaveLength(2);
+    expect(screen.getByLabelText("Devuelto: listo")).toBeTruthy();
+    expect(screen.queryByText("Por devolver")).toBeNull();
+    expect(screen.queryByText(/Devuelva lo que sobró/)).toBeNull();
+  });
+
+  it("pays what was missing as a reimbursement, and says when that one was paid", async () => {
+    const pay = closed("pay", "settled", { proven: "5450.00", left: "0.00", outcomeAmount: "450.00", shortfallId: "r-9" });
+    jest.mocked(fetchExpenseRequest).mockImplementation((_slug, _token, id) => Promise.resolve(id === "r-9" ? { ...DETAIL_OF_CHILD, request: { ...DETAIL_OF_CHILD.request, status: "awaiting_manager" } } : pay));
+    await renderAdvance();
+
+    expect(await screen.findByText("Le pagamos")).toBeTruthy();
+    expect(screen.getByText("$450.00")).toBeTruthy();
+    expect(await screen.findByText("Le debemos")).toBeTruthy();
+    expect(screen.getByText("Gastó $5,450.00 de un anticipo de $5,000.00.")).toBeTruthy();
+    expect(screen.getByText("Lo que faltó va como reembolso: primero lo ve su jefe. Le avisamos cuando se lo paguen.")).toBeTruthy();
+    expect(fetchExpenseRequest).toHaveBeenCalledWith("alba", "s-1", "r-9");
+  });
+
+  it("says Pagado once the reimbursement of what was missing is settled", async () => {
+    const pay = closed("pay", "settled", { proven: "5450.00", left: "0.00", outcomeAmount: "450.00", shortfallId: "r-9" });
+    jest.mocked(fetchExpenseRequest).mockImplementation((_slug, _token, id) => Promise.resolve(id === "r-9" ? { ...DETAIL_OF_CHILD, request: { ...DETAIL_OF_CHILD.request, status: "settled" } } : pay));
+    await renderAdvance();
+
+    expect(await screen.findByLabelText("Pagado: listo")).toBeTruthy();
+    expect(screen.getAllByText("Pagado")).toHaveLength(2);
+    expect(screen.queryByText("Le debemos")).toBeNull();
+  });
+
+  it("closes it when what was spent is what was handed", async () => {
+    jest.mocked(fetchExpenseRequest).mockResolvedValue(closed("exact", "settled", { proven: "5000.00", left: "0.00", outcomeAmount: null }));
+    await renderAdvance();
+
+    expect(await screen.findByText("Comprobado completo")).toBeTruthy();
+    expect(screen.getAllByText("Cerrado")).toHaveLength(2);
+    expect(screen.getByText("Gastó lo mismo que le entregaron.")).toBeTruthy();
+    expect(screen.getByLabelText("Cerrado: Listo, listo")).toBeTruthy();
+    expect(screen.getByText("No debe nada y no le debemos. El anticipo queda cerrado.")).toBeTruthy();
   });
 });

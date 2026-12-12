@@ -56,14 +56,15 @@ export function useExpenses(session: WorkerSession | null, page: number) {
 }
 
 /** One request of the person, with its lines. */
-export function useExpenseRequest(session: WorkerSession | null, id: string) {
+/** One request; `enabled` false reads nothing (an advance with no reimbursement of what was missing). */
+export function useExpenseRequest(session: WorkerSession | null, id: string, enabled = true) {
   return useQuery({
     queryKey: ["expenses", "request", session?.slug, session?.token, id],
     queryFn: () => {
       if (session === null) throw new ApiError("session_expired", 401);
       return fetchExpenseRequest(session.slug, session.token, id);
     },
-    enabled: session !== null,
+    enabled: session !== null && enabled,
     retry: false,
     placeholderData: keepPreviousData,
   });
