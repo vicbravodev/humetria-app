@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 
 import DetailScreen from "../../../components/expenses/detail-screen";
 import { useExpenseQueue } from "../../../hooks/use-expense-queue";
 import { useSession } from "../../../hooks/use-session";
+import { ApiError } from "../../../lib/api";
+import { submitProof } from "../../../lib/expense-advances";
 import { cancelExpense, fetchExpenseRequest } from "../../../lib/expenses";
 import { newEntry } from "../../../lib/expenses-offline/entry";
 import { ADVANCE_ASKED, ADVANCE_DETAIL } from "../../support/expenses";
@@ -22,6 +24,11 @@ jest.mock("../../../lib/expenses", () => ({
   cancelExpense: jest.fn(),
 }));
 
+jest.mock("../../../lib/expense-advances", () => ({
+  ...jest.requireActual<typeof import("../../../lib/expense-advances")>("../../../lib/expense-advances"),
+  submitProof: jest.fn(),
+}));
+jest.mock("../../../hooks/use-home", () => ({ useHome: () => ({ data: { company: { name: "Alba del Bajío" }, day: { timezone: "America/Mexico_City" } } }) }));
 // The native menu of «…», as plain buttons: its items are what is tested here.
 jest.mock("@expo/ui/swift-ui", () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import("react-native")>("react-native");
@@ -40,8 +47,10 @@ jest.mock("@expo/ui/swift-ui", () => {
 const ID = "5e1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const SESSION = { slug: "alba", name: "Ximena Chávez", token: "s-1" };
 
+let client = new QueryClient();
+
 async function renderAdvance() {
-  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
   await render(
     <QueryClientProvider client={client}>
       <DetailScreen />
@@ -55,6 +64,7 @@ beforeEach(() => {
   useExpenseQueue.setState({ entries: [], uploading: new Set() });
   jest.mocked(fetchExpenseRequest).mockResolvedValue(ADVANCE_ASKED);
   jest.mocked(cancelExpense).mockResolvedValue({ kind: "cancelled" });
+  jest.mocked(submitProof).mockResolvedValue({ kind: "sent", id: ID });
 });
 
 describe("Un anticipo pedido", () => {
@@ -193,5 +203,116 @@ describe("Un anticipo entregado", () => {
     expect(await screen.findByText("Casetas")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Agregar gasto" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Agregar comprobante a Casetas" })).toBeNull();
+  });
+});
+
+/** Its first expense went past the policy and says nothing of why yet. */
+const UNEXPLAINED = { ...ADVANCE_DETAIL, lines: ADVANCE_DETAIL.lines.map((line) => (line.id === "l-1" ? { ...line, overrunReason: null } : line)) };
+const SEND = "Enviar comprobación";
+
+function sendButton() {
+  return screen.getByRole("button", { name: SEND });
+}
+
+describe("Enviar comprobación", () => {
+  beforeEach(() => {
+    jest.mocked(fetchExpenseRequest).mockResolvedValue(ADVANCE_DETAIL);
+  });
+
+  it("sends it after the face, falls the stamp with what went, and Listo shows it with accounting", async () => {
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: SEND }));
+
+    expect(submitProof).toHaveBeenCalledWith(SESSION, ID, {}, expect.any(Function));
+    expect(await screen.findByText("Comprobación enviada")).toBeTruthy();
+    expect(screen.getByLabelText(/^Sello: comprobación enviada, \$3,350.00, a las /)).toBeTruthy();
+    expect(screen.getByText("$3,350.00 en 2 gastos, de un anticipo de $5,000.00. Contabilidad revisa cada comprobante.")).toBeTruthy();
+
+    jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...ADVANCE_DETAIL, canAddProof: false, canSubmitProof: false, request: { ...ADVANCE_DETAIL.request, status: "in_review", statusLabel: "En revisión" } });
+    await fireEvent.press(screen.getByRole("button", { name: "Listo" }));
+
+    expect(await screen.findByText("Contabilidad revisa cada comprobante.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: SEND })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agregar gasto" })).toBeNull();
+  });
+
+  it("counts on the stamp only what the server has, and says what is paid back when it went past", async () => {
+    useExpenseQueue.setState({ entries: [{ ...QUEUED, target: { kind: "pending" } }] });
+    jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...ADVANCE_DETAIL, lines: [...ADVANCE_DETAIL.lines, { ...FOOD, id: "l-9", amount: "2100.00" }] });
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: SEND }));
+
+    expect(await screen.findByText("$5,450.00 en 3 gastos, de un anticipo de $5,000.00. Contabilidad revisa cada comprobante.")).toBeTruthy();
+    expect(screen.getByText("Si acepta todo, le pagamos los $450.00 que faltaron.")).toBeTruthy();
+  });
+
+  it("cannot go while a receipt is missing", async () => {
+    jest.mocked(fetchExpenseRequest).mockResolvedValue(MISSING);
+    await renderAdvance();
+
+    expect((await screen.findByRole("button", { name: SEND })).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("cannot go while an expense of it waits on the phone", async () => {
+    useExpenseQueue.setState({ entries: [QUEUED] });
+    await renderAdvance();
+
+    expect((await screen.findByRole("button", { name: SEND })).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("cannot go without signal", async () => {
+    await renderAdvance();
+    expect((await screen.findByRole("button", { name: SEND })).props.accessibilityState).toMatchObject({ disabled: false });
+
+    jest.mocked(fetchExpenseRequest).mockRejectedValue(new ApiError("network_error", 0));
+    await client.refetchQueries();
+
+    await waitFor(() => {
+      expect(sendButton().props.accessibilityState).toMatchObject({ disabled: true });
+    });
+    expect(screen.getByText("Sin señal: lo que agregue se sube al volver")).toBeTruthy();
+  });
+
+  it("asks why for each expense past the policy that says nothing, and sends it with the reasons", async () => {
+    jest.mocked(fetchExpenseRequest).mockResolvedValue(UNEXPLAINED);
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: SEND }));
+    expect(submitProof).not.toHaveBeenCalled();
+    const why = screen.getByLabelText("¿Por qué se pasó?");
+
+    await fireEvent.press(sendButton());
+    expect(screen.getByText("Este gasto pasa de lo que permite su política. Cuéntenos por qué se pasó.")).toBeTruthy();
+    expect(submitProof).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(why, "Era temporada de feria");
+    await fireEvent.press(sendButton());
+
+    expect(submitProof).toHaveBeenCalledWith(SESSION, ID, { "l-1": "Era temporada de feria" }, expect.any(Function));
+  });
+
+  it("says what the server refused under each expense, and the rest on the whole", async () => {
+    jest.mocked(submitProof).mockResolvedValue({ kind: "refused", fields: { "lines.l-2.receipt": "El ticket no se lee.", request: "Este anticipo ya no se puede comprobar." } });
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: SEND }));
+
+    expect(await within(screen.getByTestId("advance-lines")).findByText("El ticket no se lee.")).toBeTruthy();
+    expect(screen.getByText("Este anticipo ya no se puede comprobar.")).toBeTruthy();
+    expect(screen.queryByText("Comprobación enviada")).toBeNull();
+  });
+
+  it("says nothing when the face is cancelled", async () => {
+    jest.mocked(submitProof).mockRejectedValue(new ApiError("cancelled", 0));
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: SEND }));
+
+    await waitFor(() => {
+      expect(sendButton().props.accessibilityState).toMatchObject({ disabled: false });
+    });
+    expect(screen.queryByText("Comprobación enviada")).toBeNull();
   });
 });

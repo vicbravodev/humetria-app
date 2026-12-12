@@ -4,8 +4,10 @@ import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PendingRow, queuedRow } from "./pending-row";
+import { SentStamp } from "./sent-stamp";
 import { StepsCard } from "./steps-card";
 import { useExpenseQueue } from "../../hooks/use-expense-queue";
+import { useHome } from "../../hooks/use-home";
 import { useSession } from "../../hooks/use-session";
 import { Button } from "../../lib/components/Button";
 import { Dialog } from "../../lib/components/Dialog";
@@ -13,10 +15,14 @@ import { ICONS } from "../../lib/components/Icon";
 import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { Note } from "../../lib/components/Note";
 import { Screen } from "../../lib/components/Screen";
+import { TextField } from "../../lib/components/TextField";
 import { ThumbButton } from "../../lib/components/ThumbButton";
+import { ApiError } from "../../lib/api";
 import { errorMessage } from "../../lib/error-messages";
+import { submitProof } from "../../lib/expense-advances";
+import { pesos, refusalsById, toCents } from "../../lib/expense-form";
 import { advanceSteps } from "../../lib/expense-steps";
-import { advanceAskedLine, advanceHolderLine, lineReceipt, missingProofLine, money, proofDueLine, receiptsWords, rowLine } from "../../lib/expense-words";
+import { advanceAskedLine, advanceHolderLine, lineReceipt, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine } from "../../lib/expense-words";
 import { cancelExpense, type Balance, type ExpenseDetail } from "../../lib/expenses";
 import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
@@ -24,10 +30,40 @@ import type { WorkerSession } from "../../types/worker";
 /** It can be cancelled only while no one handed the money. */
 const CANCELLABLE = ["awaiting_manager", "awaiting_accounting"];
 const DOCK_GAP = 16;
+const REASON_MAX = 1000;
+const OVERRUN = "Este gasto pasa de lo que permite su política. Cuéntenos por qué se pasó.";
+
+/** What went in «Enviar comprobación»: what the server has of the advance, and when. */
+interface ProofSent {
+  amount: string;
+  count: number;
+  released: string;
+  at: Date;
+}
+
+/** «Comprobación enviada»: the stamp, with how much in how many expenses of how much was handed. */
+function ProofStamp({ session, sent, onDone }: { session: WorkerSession; sent: ProofSent; onDone: () => void }) {
+  const home = useHome(session);
+  const words = proofStampWords(sent);
+  return (
+    <SentStamp
+      title={words.title}
+      top={words.top}
+      label={`Sello: comprobación enviada, ${money(sent.amount)}`}
+      at={sent.at}
+      company={home.data?.company.name ?? null}
+      timezone={home.data?.day?.timezone ?? "America/Mexico_City"}
+      words={{ body: words.body, after: words.after }}
+      onDone={onDone}
+    />
+  );
+}
 
 interface AdvanceScreenProps {
   session: WorkerSession;
   detail: ExpenseDetail;
+  /** It was read before, and reading it again found no signal: nothing goes until it comes back. */
+  offline: boolean;
   /** Read it again: after a cancel, what the server says now. */
   onChanged: () => Promise<unknown>;
 }
@@ -46,12 +82,20 @@ function AmountRow({ label, amount }: { label: string; amount: string }) {
  * An advance handed (GV2Anticipo «Entregado»): how much, what is proven and what is left, until when; its expenses, the ones
  * still on the phone first, each without receipt with «Agregar»; and «Agregar gasto», which keeps the new one in it.
  */
-function DeliveredAdvance({ detail, balance }: { detail: ExpenseDetail; balance: Balance }) {
+function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { session: WorkerSession; detail: ExpenseDetail; balance: Balance; offline: boolean; onChanged: () => Promise<unknown> }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const setSession = useSession((state) => state.setSession);
   const entries = useExpenseQueue((state) => state.entries);
   const uploading = useExpenseQueue((state) => state.uploading);
   const [dock, setDock] = useState(0);
+  const [whys, setWhys] = useState<Record<string, string>>({});
+  const [asked, setAsked] = useState(false);
+  const [byId, setById] = useState<Record<string, Record<string, string>>>({});
+  const [general, setGeneral] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<ProofSent | null>(null);
   const { request } = detail;
   const lines = detail.lines.filter((line) => line.phase === "actual");
   const queued = entries
@@ -59,6 +103,48 @@ function DeliveredAdvance({ detail, balance }: { detail: ExpenseDetail; balance:
     .map((entry) => queuedRow(entry, detail.categories, uploading, detail.today));
   const missing = missingProofLine(lines.filter((line) => lineReceipt(line.receipts) === null).map((line) => line.category));
   const adding = detail.canAddProof;
+  // The reason of the cap is asked here, at «Enviar comprobación», for each expense past it that says nothing yet (P14).
+  const flagged = lines.filter((line) => line.exceedsPolicy && line.overrunReason === null);
+  const sendable = detail.canSubmitProof && detail.missingReceipts === 0 && queued.length === 0 && !offline;
+  async function send() {
+    if (flagged.length > 0 && !asked) {
+      setAsked(true);
+      return;
+    }
+    const empty = flagged.filter((line) => (whys[line.id] ?? "").trim() === "");
+    if (empty.length > 0) {
+      setById(Object.fromEntries(empty.map((line) => [line.id, { overrun_reason: OVERRUN }])));
+      return;
+    }
+    setBusy(true);
+    setById({});
+    setGeneral([]);
+    setNotice(null);
+    try {
+      const result = await submitProof(session, request.id, Object.fromEntries(flagged.map((line) => [line.id, whys[line.id] ?? ""])), setSession);
+      if (result.kind === "sent") {
+        const total = lines.reduce((sum, line) => sum + (toCents(line.amount) ?? 0), 0);
+        setSent({ amount: pesos(total), count: lines.length, released: balance.released, at: new Date() });
+        return;
+      }
+      const refused = refusalsById(result.fields, "lines");
+      setById(refused.byId);
+      setGeneral(Object.values(refused.general));
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "cancelled") return;
+      setNotice(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent !== null) {
+    return <ProofStamp session={session} sent={sent} onDone={() => {
+      void onChanged();
+      setSent(null);
+    }} />;
+  }
+
   const capture = (params: Record<string, string>) => {
     router.push({ pathname: "/expenses/capture", params: { advance: request.id, ...params } });
   };
@@ -84,23 +170,42 @@ function DeliveredAdvance({ detail, balance }: { detail: ExpenseDetail; balance:
             ))}
             {lines.map((line, index) => {
               const receipt = lineReceipt(line.receipts);
+              const refused = byId[line.id] ?? {};
+              const why = refused["overrun_reason"];
+              const others = Object.entries(refused).filter(([field]) => field !== "overrun_reason").map(([, message]) => message);
+              const asking = (asked && flagged.includes(line)) || why !== undefined;
               return (
-                <PendingRow
-                  key={line.id}
-                  first={queued.length + index === 0}
-                  category={line.category}
-                  line={line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, receipt, detail.today, "list")}
-                  amount={line.amount}
-                  receipt={receipt}
-                  onAdd={adding ? () => {
-                    router.push({ pathname: "/expenses/capture", params: { attach: line.id, request: request.id } });
-                  } : null}
-                />
+                <View key={line.id}>
+                  <PendingRow
+                    first={queued.length + index === 0}
+                    category={line.category}
+                    line={line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, receipt, detail.today, "list")}
+                    amount={line.amount}
+                    receipt={receipt}
+                    note={others.length === 0 ? null : { text: others.join(" "), tone: "danger" }}
+                    onAdd={adding ? () => {
+                      router.push({ pathname: "/expenses/capture", params: { attach: line.id, request: request.id } });
+                    } : null}
+                  />
+                  {asking ? (
+                    <View style={styles.why}>
+                      <TextField label="¿Por qué se pasó?" value={whys[line.id] ?? ""} multiline maxLength={REASON_MAX} error={why} onChange={(text) => {
+                        setWhys((current) => ({ ...current, [line.id]: text }));
+                        setById((current) => ({ ...current, [line.id]: Object.fromEntries(Object.entries(current[line.id] ?? {}).filter(([field]) => field !== "overrun_reason")) }));
+                      }} />
+                    </View>
+                  ) : null}
+                </View>
               );
             })}
           </View>
         </ListGroup>
         {missing === null ? null : <Text style={[styles.missing, { color: theme.warn }]}>{missing}</Text>}
+        {request.status === "in_review" ? <Note kind="info">Contabilidad revisa cada comprobante.</Note> : null}
+        {offline ? <Note kind="info">{QUEUE_WORDS.offline}</Note> : null}
+        {general.map((message) => <Note key={message} kind="warn">{message}</Note>)}
+        {notice === null ? null : <Note kind="warn">{notice}</Note>}
+        {detail.canSubmitProof || detail.canAddProof ? <Button title="Enviar comprobación" disabled={busy || !sendable} onPress={() => void send()} /> : null}
         {adding ? <View style={{ height: Math.max(72, dock + DOCK_GAP) }} /> : null}
       </Screen>
       {adding ? (
@@ -132,7 +237,7 @@ function DeliveredAdvance({ detail, balance }: { detail: ExpenseDetail; balance:
  * An advance (GV2Anticipo): asked and waiting («En espera»): the card with how much, what for and which days, the steps Su jefe ·
  * Contabilidad · Entregado and who has it; what it estimated by concept; and «Cancelar este anticipo» while no one handed it.
  */
-export function AdvanceScreen({ session, detail, onChanged }: AdvanceScreenProps) {
+export function AdvanceScreen({ session, detail, offline, onChanged }: AdvanceScreenProps) {
   const theme = useTheme();
   const setSession = useSession((state) => state.setSession);
   const [asking, setAsking] = useState(false);
@@ -160,7 +265,7 @@ export function AdvanceScreen({ session, detail, onChanged }: AdvanceScreenProps
     }
   }
 
-  if (request.released !== null && balance !== null) return <DeliveredAdvance detail={detail} balance={balance} />;
+  if (request.released !== null && balance !== null) return <DeliveredAdvance session={session} detail={detail} balance={balance} offline={offline} onChanged={onChanged} />;
   return (
     <View style={styles.page}>
       <Screen title="Anticipo" onBack={() => {
@@ -215,5 +320,6 @@ const styles = StyleSheet.create({
   amountValue: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, fontVariant: ["tabular-nums"] },
   lines: { paddingHorizontal: spacing.md },
   missing: { fontSize: 14, lineHeight: 19, marginHorizontal: spacing.md },
+  why: { paddingBottom: spacing.sm },
   dock: { position: "absolute", left: Platform.OS === "android" ? 16 : 20, right: Platform.OS === "android" ? 16 : 20 },
 });

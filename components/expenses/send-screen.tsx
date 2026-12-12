@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PendingRow, type RowNote } from "./pending-row";
+import { SentStamp } from "./sent-stamp";
 import { useExpenses } from "../../hooks/use-expenses";
 import { useHome } from "../../hooks/use-home";
 import { useSession } from "../../hooks/use-session";
@@ -13,17 +13,14 @@ import { Button } from "../../lib/components/Button";
 import { Note } from "../../lib/components/Note";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { LoadState } from "../../lib/components/LoadState";
-import { Enter } from "../../lib/components/Motion";
 import { Sheet } from "../../lib/components/Sheet";
-import { Stamp } from "../../lib/components/Stamp";
-import { stampParts } from "../../lib/day";
 import { TextField } from "../../lib/components/TextField";
 import { sendReimbursement } from "../../lib/expense-drafts";
 import { overrunBy, refusalsById, toCents } from "../../lib/expense-form";
 import { errorMessage } from "../../lib/error-messages";
 import { money, overrunLine, rowLine, sentStampWords } from "../../lib/expense-words";
 import { fetchExpenseRequest, type Draft, type Expenses } from "../../lib/expenses";
-import { MIN_TOUCH_TARGET, spacing, type, useTheme } from "../../lib/tokens";
+import { MIN_TOUCH_TARGET, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 
 const REASON_MIN = 5;
@@ -228,42 +225,28 @@ export function SendForm({ session, expenses, onSent }: SendFormProps) {
   );
 }
 
-const ANDROID = Platform.OS === "android";
 
 /**
  * «Reembolso pedido» (GV2Enviar): the stamp falls on the company's band with the hour it went, and says who reviews it first;
  * «Listo» goes back to the list, read again, with the new one on top of «Enviados».
  */
 function ReimbursementSent({ sent, company, timezone, approver }: { sent: SentReimbursement; company: string | null; timezone: string; approver: string | null | undefined }) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const words = sentStampWords({ amount: sent.amount, count: sent.count, approver: approver ?? null });
-  const parts = stampParts(sent.at, timezone);
-  const bottom = (company === null ? parts.date : `${company} · ${parts.date}`).toUpperCase();
   return (
-    <View style={[styles.page, { backgroundColor: theme.page }]}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 96 }} bounces={false}>
-        <View style={[styles.band, { backgroundColor: theme.band, paddingTop: insets.top + (ANDROID ? 24 : 20) }]}>
-          <Text accessibilityRole="header" style={[styles.title, { color: theme.onBand }]}>{words.title}</Text>
-          <Stamp time={parts.time} top={words.top} bottom={bottom} ink={theme.onBand} size={224} label={`Sello: reembolso pedido, ${money(sent.amount)}, a las ${parts.time}`} />
-        </View>
-        {approver === undefined ? null : (
-          <Enter index={1}>
-            <View style={styles.words}>
-              <Text style={[styles.body, { color: theme.ink }]}>{words.body}</Text>
-              <Text style={[styles.body, { color: theme.ink2 }]}>{words.after}</Text>
-            </View>
-          </Enter>
-        )}
-      </ScrollView>
-      <View style={[styles.foot, { bottom: insets.bottom + (ANDROID ? 16 : 8), left: ANDROID ? 16 : 20, right: ANDROID ? 16 : 20 }]}>
-        <Button title="Listo" onPress={() => {
-          void queryClient.invalidateQueries({ queryKey: ["expenses"] });
-          router.back();
-        }} />
-      </View>
-    </View>
+    <SentStamp
+      title={words.title}
+      top={words.top}
+      label={`Sello: reembolso pedido, ${money(sent.amount)}`}
+      at={sent.at}
+      company={company}
+      timezone={timezone}
+      words={approver === undefined ? null : { body: words.body, after: words.after }}
+      onDone={() => {
+        void queryClient.invalidateQueries({ queryKey: ["expenses"] });
+        router.back();
+      }}
+    />
   );
 }
 
@@ -299,12 +282,6 @@ export default function SendScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
-  band: { alignItems: "center", gap: 18, paddingHorizontal: 20, paddingBottom: 40 },
-  title: { ...type.headline, textAlign: "center" },
-  words: { paddingHorizontal: 24, paddingTop: 22, gap: 6 },
-  body: { fontSize: 15, lineHeight: 20 },
-  foot: { position: "absolute" },
   group: { gap: spacing.sm },
   heading: { fontSize: 13, fontWeight: "500", marginHorizontal: spacing.md },
   help: { fontSize: 13, lineHeight: 18, marginHorizontal: spacing.md },

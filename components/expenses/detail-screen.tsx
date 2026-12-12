@@ -8,6 +8,7 @@ import { PendingRow, type RowNote } from "./pending-row";
 import { StepsCard } from "./steps-card";
 import { useExpenseRequest } from "../../hooks/use-expenses";
 import { useSession } from "../../hooks/use-session";
+import { ApiError } from "../../lib/api";
 import { Button } from "../../lib/components/Button";
 import { Dialog } from "../../lib/components/Dialog";
 import { ListGroup } from "../../lib/components/ListGroup";
@@ -126,7 +127,9 @@ export default function DetailScreen() {
     );
   }
   const onChanged = () => queryClient.invalidateQueries({ queryKey: ["expenses"] });
-  if (data.request.kind === "advance") return <AdvanceScreen session={session} detail={data} onChanged={onChanged} />;
+  // Read before, and reading it again found no signal: the page stays, and nothing goes until it comes back.
+  const offline = error instanceof ApiError && error.code === "network_error";
+  if (data.request.kind === "advance") return <AdvanceScreen session={session} detail={data} offline={offline} onChanged={onChanged} />;
   return <ReimbursementDetail session={session} detail={data} onChanged={onChanged} />;
 }
 
