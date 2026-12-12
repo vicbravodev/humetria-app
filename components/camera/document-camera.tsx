@@ -1,5 +1,5 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -15,10 +15,15 @@ interface DocumentCameraProps {
   /** The photo on disk, with its size: a receipt checks its pixels against the server's limit. */
   onTaken: (uri: string, size: { width: number; height: number }) => void;
   onCancel: () => void;
+  /**
+   * Other ways on, under the shutter (Fotos · Factura XML · Agregar comprobante después): once the camera works, or once the
+   * phone no longer asks; never before its question, where «Continuar» is the only button (App Review 5.1.1(iv)).
+   */
+  extras?: ReactNode;
 }
 
 /** The camera to photograph a whole page (a document, a receipt): the photo stays on the phone until the person sends it. */
-export function DocumentCamera({ reason, aim, onTaken, onCancel }: DocumentCameraProps) {
+export function DocumentCamera({ reason, aim, onTaken, onCancel, extras = null }: DocumentCameraProps) {
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
@@ -31,6 +36,7 @@ export function DocumentCamera({ reason, aim, onTaken, onCancel }: DocumentCamer
         canAsk={permission?.canAskAgain !== false}
         onAllow={() => void requestPermission()}
         onCancel={onCancel}
+        extras={extras}
       />
     );
   }
@@ -51,6 +57,7 @@ export function DocumentCamera({ reason, aim, onTaken, onCancel }: DocumentCamer
       <Text style={[styles.aim, { paddingTop: insets.top + spacing.md }]}>{aim}</Text>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.md }]}>
         <Button title="Tomar foto" disabled={busy} onPress={() => void take()} />
+        {extras}
         <Button title="Cancelar" kind="secondary" glass onPress={onCancel} />
       </View>
     </View>

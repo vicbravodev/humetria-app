@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,6 +12,8 @@ interface CameraAskProps {
   canAsk: boolean;
   onAllow: () => void;
   onCancel: () => void;
+  /** Other ways on without the camera, only once the phone no longer asks (never beside «Continuar»). */
+  extras?: ReactNode;
 }
 
 /**
@@ -19,7 +22,7 @@ interface CameraAskProps {
  * ask, «Continuar» is the only button: Apple's pre-alert rule allows no way to leave before the phone's own question, where
  * the person can say no. Once it said no for good, the settings and a way out.
  */
-export function CameraAsk({ reason, canAsk, onAllow, onCancel }: CameraAskProps) {
+export function CameraAsk({ reason, canAsk, onAllow, onCancel, extras = null }: CameraAskProps) {
   const theme = useTheme();
   const settingsPath = Platform.OS === "android"
     ? "Actívela en los ajustes del teléfono, en Permisos, Cámara."
@@ -45,6 +48,7 @@ export function CameraAsk({ reason, canAsk, onAllow, onCancel }: CameraAskProps)
         {canAsk ? <Button title="Continuar" onPress={onAllow} /> : (
           <>
             <Button title="Abrir ajustes" onPress={() => void Linking.openSettings()} />
+            {extras}
             <Button title="Cancelar" kind="plain" onPress={onCancel} />
           </>
         )}

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Linking } from "react-native";
+import { Linking, Text } from "react-native";
 
 import { DocumentCamera } from "../../../components/camera/document-camera";
 
@@ -85,5 +85,30 @@ describe("DocumentCamera", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
 
     expect(onCancel).toHaveBeenCalled();
+  });
+
+  describe("with other ways under the shutter (Fotos, Factura XML…)", () => {
+    const extras = <Text>Factura XML</Text>;
+
+    it("draws them under the shutter once the camera works", async () => {
+      mockPermission = { granted: true, canAskAgain: true };
+      await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} extras={extras} />);
+
+      expect(screen.getByText("Factura XML")).toBeTruthy();
+    });
+
+    it("draws them once the phone no longer asks, so the person can still go on without the camera", async () => {
+      mockPermission = { granted: false, canAskAgain: false };
+      await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} extras={extras} />);
+
+      expect(screen.getByText("Factura XML")).toBeTruthy();
+    });
+
+    it("never draws them before the phone's question: «Continuar» is the only button there (5.1.1(iv))", async () => {
+      await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} extras={extras} />);
+
+      expect(screen.queryByText("Factura XML")).toBeNull();
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+    });
   });
 });
