@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Linking } from "react-native";
 
-import { DocumentCamera } from "../../../components/onboarding/document-camera";
+import { DocumentCamera } from "../../../components/camera/document-camera";
 
 let mockPermission: { granted: boolean; canAskAgain: boolean } = { granted: false, canAskAgain: true };
 const mockRequest = jest.fn();
@@ -14,6 +14,8 @@ jest.mock("expo-camera", () => {
   };
 });
 
+const REASON = "Para fotografiar el comprobante de su gasto. Solo usa la cámara mientras toma la foto.";
+const AIM = "Encuadre el comprobante completo, con buena luz";
 const onTaken = jest.fn();
 const onCancel = jest.fn();
 
@@ -23,8 +25,22 @@ beforeEach(() => {
 });
 
 describe("DocumentCamera", () => {
+  it("says what this camera is for, in the words of the screen that opened it", async () => {
+    await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} />);
+
+    expect(screen.getByText(REASON)).toBeTruthy();
+  });
+
+  it("frames the photo with the words of the screen that opened it", async () => {
+    mockPermission = { granted: true, canAskAgain: true };
+    await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} />);
+
+    expect(screen.getByText(AIM)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tomar foto" })).toBeTruthy();
+  });
+
   it("says why it needs the camera and goes on to the phone's own question, without pushing to allow it", async () => {
-    await render(<DocumentCamera onTaken={onTaken} onCancel={onCancel} />);
+    await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} />);
 
     expect(screen.queryByText(/permit/i)).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: "Continuar" }));
@@ -35,7 +51,7 @@ describe("DocumentCamera", () => {
   it("sends the person to the phone's settings once it said no for good", async () => {
     mockPermission = { granted: false, canAskAgain: false };
     const openSettings = jest.spyOn(Linking, "openSettings").mockResolvedValue();
-    await render(<DocumentCamera onTaken={onTaken} onCancel={onCancel} />);
+    await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} />);
 
     await fireEvent.press(screen.getByRole("button", { name: "Abrir ajustes" }));
 
@@ -44,14 +60,14 @@ describe("DocumentCamera", () => {
   });
 
   it("shows no way out before the phone's question, as Apple asks", async () => {
-    await render(<DocumentCamera onTaken={onTaken} onCancel={onCancel} />);
+    await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} />);
 
     expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
   });
 
   it("lets the person leave once the phone no longer asks", async () => {
     mockPermission = { granted: false, canAskAgain: false };
-    await render(<DocumentCamera onTaken={onTaken} onCancel={onCancel} />);
+    await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} />);
 
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
 

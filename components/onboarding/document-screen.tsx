@@ -15,7 +15,7 @@ import { uploadDocument, type OnboardingDocument } from "../../lib/onboarding";
 import { documentLine } from "../../lib/onboarding-words";
 import { useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
-import { DocumentCamera } from "./document-camera";
+import { DocumentCamera } from "../camera/document-camera";
 
 /** «Comprobante de domicilio» → «comprobante-de-domicilio.jpg»: RH reads the name of what it got. */
 export function photoName(documentName: string): string {
@@ -51,6 +51,8 @@ function DocumentForm({ session, document }: { session: WorkerSession; document:
   if (camera) {
     return (
       <DocumentCamera
+        reason="Para fotografiar su documento. Solo usa la cámara mientras toma la foto."
+        aim="Encuadre la hoja completa, con buena luz"
         onTaken={(uri) => {
           setPhoto(uri);
           setNotice(null);

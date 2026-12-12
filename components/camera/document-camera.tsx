@@ -3,17 +3,21 @@ import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CameraAsk } from "../camera/camera-ask";
+import { CameraAsk } from "./camera-ask";
 import { Button } from "../../lib/components/Button";
 import { spacing } from "../../lib/tokens";
 
 interface DocumentCameraProps {
+  /** Why the camera, before the phone's question: what this screen photographs. */
+  reason: string;
+  /** How to frame the photo, over the camera. */
+  aim: string;
   onTaken: (uri: string) => void;
   onCancel: () => void;
 }
 
-/** The camera to photograph a whole page: the photo stays on the phone until the person sends it. */
-export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
+/** The camera to photograph a whole page (a document, a receipt): the photo stays on the phone until the person sends it. */
+export function DocumentCamera({ reason, aim, onTaken, onCancel }: DocumentCameraProps) {
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
@@ -22,7 +26,7 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
   if (permission?.granted !== true) {
     return (
       <CameraAsk
-        reason="Para fotografiar su documento. Solo usa la cámara mientras toma la foto."
+        reason={reason}
         canAsk={permission?.canAskAgain !== false}
         onAllow={() => void requestPermission()}
         onCancel={onCancel}
@@ -43,7 +47,7 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
   return (
     <View style={styles.camera}>
       <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" />
-      <Text style={[styles.aim, { paddingTop: insets.top + spacing.md }]}>Encuadre la hoja completa, con buena luz</Text>
+      <Text style={[styles.aim, { paddingTop: insets.top + spacing.md }]}>{aim}</Text>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.md }]}>
         <Button title="Tomar foto" disabled={busy} onPress={() => void take()} />
         <Button title="Cancelar" kind="secondary" glass onPress={onCancel} />

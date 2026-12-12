@@ -28,11 +28,11 @@ jest.mock("../../../lib/onboarding", () => ({
   fetchOnboarding: jest.fn(),
   uploadDocument: jest.fn(),
 }));
-jest.mock("../../../components/onboarding/document-camera", () => {
+jest.mock("../../../components/camera/document-camera", () => {
   const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
-    DocumentCamera: ({ onTaken }: { onTaken: (uri: string) => void }) => (
-      <Pressable accessibilityRole="button" onPress={() => {
+    DocumentCamera: ({ reason, onTaken }: { reason: string; onTaken: (uri: string) => void }) => (
+      <Pressable accessibilityRole="button" accessibilityHint={reason} onPress={() => {
         onTaken("file:///cache/photo-1.jpg");
       }}>
         <Text>Disparar</Text>
@@ -108,6 +108,13 @@ describe("Entregar un documento", () => {
 
     expect(screen.queryByLabelText("La foto que tomó")).toBeNull();
     expect(screen.getByRole("button", { name: "Tomar foto" })).toBeTruthy();
+  });
+
+  it("opens the camera saying it is for a document of the file", async () => {
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Tomar foto" }));
+
+    expect(screen.getByRole("button", { name: "Disparar" }).props.accessibilityHint).toBe("Para fotografiar su documento. Solo usa la cámara mientras toma la foto.");
   });
 
   it("lets the person take another photo before sending", async () => {
