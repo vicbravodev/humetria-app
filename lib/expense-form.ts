@@ -1,4 +1,5 @@
-import type { ExpenseLimits, LineDraft, PickedReceipt, ReimbursementDraft } from "./expenses";
+import type { PaidWith } from "./expense-drafts";
+import type { Draft, ExpenseLimits, LineDraft, NoInvoice, PickedReceipt, ReimbursementDraft } from "./expenses";
 
 export type { LineDraft } from "./expenses";
 
@@ -139,4 +140,101 @@ const USED = ["Este comprobante ya se presentó en otro gasto.", "Esta factura y
 /** A receipt or an invoice the server says was used: this request may have gone already (a send that seemed to fail). */
 export function seemsSent(refused: Record<string, string>): boolean {
   return Object.entries(refused).some(([key, message]) => /^(receipt|invoice)_\d+$/.test(key) && USED.includes(message));
+}
+
+/* Gastos v2: an expense kept to ask for later («Por enviar») and what it takes to ask for it. */
+
+function pesos(cents: number): string {
+  return `${String(Math.floor(cents / 100))}.${String(cents % 100).padStart(2, "0")}`;
+}
+
+/** What an expense is, to hold it to the policy: an invoice, a ticket (a receipt that is no invoice) or nothing yet. */
+export interface PolicyFacts {
+  amount: string;
+  categoryId: string | null;
+  proof: "invoice" | "ticket" | "none";
+  paidWith?: PaidWith;
+}
+
+/**
+ * How much an expense goes past the policy, in pesos («500.00»), or null (LineTerms in the server, C-17): past the cap of its
+ * category; a ticket also past the cap of one receipt without invoice and past what is left of its request without one. One
+ * still without receipt is held to its category alone, and what the company wallet paid is never held to the caps without
+ * invoice (C-27). The larger excess is the one said.
+ */
+export function overrunBy(facts: PolicyFacts, caps: Record<string, string>, noInvoice: NoInvoice | null): string | null {
+  const amount = toCents(facts.amount);
+  if (amount === null) return null;
+  const category = facts.categoryId === null ? undefined : caps[facts.categoryId];
+  const limits = [category ?? null];
+  if (facts.proof === "ticket" && facts.paidWith !== "company_wallet" && noInvoice !== null) limits.push(noInvoice.perExpense, noInvoice.left);
+  const excess = Math.max(0, ...limits.map((limit) => {
+    const cents = limit === null ? null : toCents(limit);
+    return cents === null ? 0 : amount - cents;
+  }));
+  return excess > 0 ? pesos(excess) : null;
+}
+
+/** An expense as the capture sheet holds it before it is kept. */
+export interface Capture {
+  amount: string;
+  categoryId: string | null;
+  spentOn: string;
+  receipt: PickedReceipt | null;
+  invoice: PickedReceipt | null;
+  /** The invoice's total, when the server read it (with signal); the amount may not pass it. */
+  invoiceTotal: string | null;
+}
+
+export type CaptureField = "amount" | "category" | "spentOn" | "receipt" | "invoice";
+export type CaptureErrors = Partial<Record<CaptureField, string>>;
+
+/** What is missing or wrong before keeping an expense, in the server's words (§3.1): a receipt is never required. */
+export function captureProblems(capture: Capture, context: { today: string; limits: ExpenseLimits }): CaptureErrors {
+  const problems: CaptureErrors = {};
+  const cents = toCents(capture.amount);
+  const total = capture.invoiceTotal === null ? null : toCents(capture.invoiceTotal);
+  if (cents === null || cents <= 0) problems.amount = "Escriba un monto mayor a cero, en pesos, como 1500.50.";
+  else if (capture.invoice !== null && total !== null && cents > total) problems.amount = "El monto de este gasto pasa del total de la factura.";
+  if (capture.categoryId === null && capture.invoice === null) problems.category = "Elija la categoría de este gasto.";
+  if (capture.spentOn === "") problems.spentOn = "Escriba el día del gasto.";
+  else if (capture.spentOn > context.today) problems.spentOn = "El día del gasto no puede ser después de hoy.";
+  const receipt = capture.receipt === null ? null : fileProblem(capture.receipt, context.limits);
+  if (receipt !== null) problems.receipt = receipt;
+  const invoice = capture.invoice === null ? null : fileProblem(capture.invoice, context.limits);
+  if (invoice !== null) problems.invoice = invoice;
+  return problems;
+}
+
+/** The server's refusals split by the id they name, and the rest on the whole. */
+export interface RefusalsById {
+  general: Record<string, string>;
+  /** By id, by the server's field (`receipt`, `overrun_reason`, `invoice`, `category_id`). */
+  byId: Record<string, Record<string, string>>;
+}
+
+/**
+ * The refusals of a reimbursement (`pending.{id}.{field}`) or of a proof (`lines.{id}.{field}`) under the id they name (D9),
+ * why it went past the policy (`overrun_reasons.{id}`) under its id too; everything else, on the whole.
+ */
+export function refusalsById(fields: Record<string, string>, prefix: "pending" | "lines"): RefusalsById {
+  const general: Record<string, string> = {};
+  const byId: Record<string, Record<string, string>> = {};
+  for (const [key, message] of Object.entries(fields)) {
+    const named = new RegExp(`^${prefix}\\.([^.]+)\\.([a-z_]+)$`).exec(key);
+    const why = /^overrun_reasons\.([^.]+)$/.exec(key);
+    const id = named?.[1] ?? why?.[1];
+    const field = named?.[2] ?? (why === null ? undefined : "overrun_reason");
+    if (id === undefined || field === undefined) {
+      general[key] = message;
+      continue;
+    }
+    byId[id] = { ...byId[id], [field]: message };
+  }
+  return { general, byId };
+}
+
+/** The expenses that can go in a reimbursement: those with their receipt. */
+export function sendable(drafts: readonly Draft[]): Draft[] {
+  return drafts.filter((draft) => draft.receipt !== null);
 }
