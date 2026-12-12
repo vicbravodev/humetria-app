@@ -4,6 +4,7 @@ import {
   ApiError,
   apiFetch,
   apiFetchText,
+  apiSend,
   apiUpload,
   apiUrl,
   onSessionRejected,
@@ -198,6 +199,77 @@ describe("apiUpload", () => {
     await expect(apiUpload("/x", form, "s-1")).rejects.toMatchObject({ code: "network_error", status: 0 });
 
     await expect(apiUpload("/x", () => Promise.reject(new Error("unreadable")), "s-1")).rejects.toMatchObject({ code: "network_error", status: 0 });
+  });
+});
+
+describe("apiSend", () => {
+  let fetchSpy: jest.SpiedFunction<typeof fetch>;
+  const heard = jest.fn();
+  let stop: () => void;
+
+  beforeEach(() => {
+    fetchSpy = jest.spyOn(globalThis, "fetch");
+    heard.mockClear();
+    stop = onSessionRejected(heard);
+  });
+
+  afterEach(() => {
+    stop();
+    fetchSpy.mockRestore();
+  });
+
+  function form(): Promise<FormData> {
+    const built = new FormData();
+    built.append("id", "0b6f9c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f");
+    return Promise.resolve(built);
+  }
+
+  it("posts the form built inside the call, with the session, and says the status, the body and Retry-After", async () => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code: "too_many_requests" }), { status: 429, headers: { "Retry-After": "30" } }));
+    const build = jest.fn(form);
+
+    await expect(apiSend("/companies/acme/expenses/pending", build, "s-1", 120_000)).resolves.toEqual({ status: 429, json: { code: "too_many_requests" }, retryAfter: 30 });
+
+    expect(build).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls.at(-1) ?? ["", undefined];
+    expect(url).toBe(`${API_BASE}/companies/acme/expenses/pending`);
+    expect(init).toMatchObject({ method: "POST", credentials: "omit", headers: { Accept: "application/json", "X-App-Version": APP_VERSION, Authorization: "Bearer s-1" } });
+    expect(init?.headers).not.toHaveProperty("Content-Type");
+    expect(init?.body instanceof FormData ? init.body.get("id") : null).toBe("0b6f9c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f");
+    expect(init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("answers every status as it came, never throwing, and a body that is not JSON as null", async () => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ pending: { id: "d-1" } }), { status: 201 }));
+    await expect(apiSend("/x", form, "s-1", 1000)).resolves.toEqual({ status: 201, json: { pending: { id: "d-1" } }, retryAfter: null });
+
+    fetchSpy.mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(apiSend("/x", form, "s-1", 1000)).resolves.toEqual({ status: 204, json: null, retryAfter: null });
+
+    fetchSpy.mockResolvedValue(new Response("<html>", { status: 502, headers: { "Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT" } }));
+    await expect(apiSend("/x", form, "s-1", 1000)).resolves.toEqual({ status: 502, json: null, retryAfter: null });
+  });
+
+  it("has no status when there was no answer: no network, a form it could not build, or a wait past its time", async () => {
+    fetchSpy.mockRejectedValue(new TypeError("offline"));
+    await expect(apiSend("/x", form, "s-1", 1000)).resolves.toEqual({ status: null, json: null, retryAfter: null });
+
+    await expect(apiSend("/x", () => Promise.reject(new Error("unreadable")), "s-1", 1000)).resolves.toEqual({ status: null, json: null, retryAfter: null });
+
+    fetchSpy.mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => {
+        reject(new DOMException("aborted", "AbortError"));
+      });
+    }));
+    await expect(apiSend("/x", form, "s-1", 10)).resolves.toEqual({ status: null, json: null, retryAfter: null });
+  });
+
+  it("tells the listeners when the server ended the session, like any other call", async () => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code: "session_expired" }), { status: 401 }));
+
+    await expect(apiSend("/x", form, "tok-4", 1000)).resolves.toMatchObject({ status: 401 });
+
+    expect(heard).toHaveBeenCalledWith("tok-4");
   });
 });
 
