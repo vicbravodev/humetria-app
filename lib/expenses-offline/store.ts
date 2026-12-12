@@ -7,6 +7,9 @@ import { entryKey, newEntry, readEntry, requeued, type EntryFields, type EntryFi
  * goes through `readEntry`: a damaged entry is ignored and a newer one is left alone.
  */
 
+/** The phone's store of Gastos, apart from the marks' (`asyncStore(slug, EXPENSES_ROOT)`). */
+export const EXPENSES_ROOT = "humetria-expenses";
+
 /** Where the files of the entries live: copied in under the entry's id, so they go with it. */
 export interface FileStore {
   /** Copies a picked file into the entry's folder under `name` and gives its path; a file already there stays as it is. */
