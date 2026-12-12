@@ -18,7 +18,7 @@ import { TextField } from "../../lib/components/TextField";
 import { sendReimbursement } from "../../lib/expense-drafts";
 import { overrunBy, refusalsById, toCents } from "../../lib/expense-form";
 import { errorMessage } from "../../lib/error-messages";
-import { money, overrunLine, rowLine, sentStampWords } from "../../lib/expense-words";
+import { money, overrunLine, rowLine, sentStampWords, shortDay } from "../../lib/expense-words";
 import { NotSentError } from "../../lib/proof";
 import { fetchExpenseRequest, type Draft, type Expenses } from "../../lib/expenses";
 import { MIN_TOUCH_TARGET, spacing, useTheme } from "../../lib/tokens";
@@ -82,7 +82,7 @@ function IncludedRow({ draft, today, checked, disabled, excess, why, error, onTo
   return (
     <View style={styles.included}>
       <View style={styles.line}>
-        <Pressable accessibilityRole="checkbox" accessibilityLabel={draft.category} accessibilityState={{ checked, disabled }} disabled={disabled} hitSlop={8} style={styles.box} onPress={onToggle}>
+        <Pressable accessibilityRole="checkbox" accessibilityLabel={`${draft.category}, ${money(draft.amount)}, ${shortDay(draft.spentOn, today)}`} accessibilityState={{ checked, disabled }} disabled={disabled} hitSlop={8} style={styles.box} onPress={onToggle}>
           <View style={[styles.check, checked ? { backgroundColor: theme.acc, borderColor: theme.acc } : { borderColor: disabled ? theme.line : theme.ink3 }]}>
             {checked ? <Icon name={ICONS.done} color={theme.onAcc} size={16} /> : null}
           </View>

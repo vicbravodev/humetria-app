@@ -27,6 +27,11 @@ const FOOD: Draft = { id: "d-food", category: "Alimentos", categoryId: "c-food",
 const TOLL: Draft = { id: "d-toll", category: "Casetas", categoryId: "c-toll", amount: "120.00", spentOn: "2026-11-01", description: null, exceedsPolicy: false, overrunReason: null, receipt: null, invoice: null };
 const DATA: Expenses & { offline: boolean } = { ...EXPENSES, noInvoice: null, offline: false, pending: { data: [HOTEL, FOOD, TOLL], total: "3470.00", missingReceipts: 1 } };
 
+/** A screen reader says each box with its category, amount and day. */
+const HOTEL_BOX = "Hospedaje, $3,000.00, 30 oct";
+const FOOD_BOX = "Alimentos, $350.00, 2 nov";
+const TOLL_BOX = "Casetas, $120.00, 1 nov";
+
 const onSent = jest.fn();
 let client = new QueryClient();
 
@@ -63,27 +68,27 @@ describe("Pedir reembolso", () => {
     expect(screen.getByText("Gastos que incluye")).toBeTruthy();
   });
 
-  it("takes every expense with its receipt, checked", async () => {
+  it("takes every expense with its receipt, checked, and a screen reader says each box with its amount and day", async () => {
     await open();
 
-    expect(box("Hospedaje").props.accessibilityState).toMatchObject({ checked: true, disabled: false });
-    expect(box("Alimentos").props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+    expect(box(HOTEL_BOX).props.accessibilityState).toMatchObject({ checked: true, disabled: false });
+    expect(box(FOOD_BOX).props.accessibilityState).toMatchObject({ checked: true, disabled: false });
     expect(screen.getByRole("button", { name: "Pedir reembolso de $3,350.00" })).toBeTruthy();
   });
 
   it("leaves one out when its box is unchecked, and the total says so", async () => {
     await open();
 
-    await fireEvent.press(box("Alimentos"));
+    await fireEvent.press(box(FOOD_BOX));
 
-    expect(box("Alimentos").props.accessibilityState).toMatchObject({ checked: false });
+    expect(box(FOOD_BOX).props.accessibilityState).toMatchObject({ checked: false });
     expect(screen.getByRole("button", { name: "Pedir reembolso de $3,000.00" })).toBeTruthy();
   });
 
   it("turns off the one without receipt, says why and lets it be added there", async () => {
     await open();
 
-    expect(box("Casetas").props.accessibilityState).toMatchObject({ checked: false, disabled: true });
+    expect(box(TOLL_BOX).props.accessibilityState).toMatchObject({ checked: false, disabled: true });
     expect(screen.getByText("Falta comprobante. Sin él no entra en este reembolso.")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante a Casetas" }));
 
@@ -107,8 +112,8 @@ describe("Pedir reembolso", () => {
   it("checks no more than a reimbursement takes", async () => {
     await open({ ...DATA, limits: { ...DATA.limits, maxLines: 1 } });
 
-    expect(box("Hospedaje").props.accessibilityState).toMatchObject({ checked: true });
-    expect(box("Alimentos").props.accessibilityState).toMatchObject({ checked: false, disabled: true });
+    expect(box(HOTEL_BOX).props.accessibilityState).toMatchObject({ checked: true });
+    expect(box(FOOD_BOX).props.accessibilityState).toMatchObject({ checked: false, disabled: true });
     expect(screen.getByText("Un reembolso lleva hasta 1 gasto.")).toBeTruthy();
   });
 
