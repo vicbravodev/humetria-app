@@ -45,3 +45,52 @@ describe("pendingTotal", () => {
     expect(pendingTotal([])).toBe(0);
   });
 });
+
+/** What `expenses` brings in the home (docs/api/gastos.md §1.1): what is missing, the advances to prove and the team's. */
+const EXPENSES_DETAIL = {
+  missingReceipts: 1,
+  missingTotal: "250.00",
+  missingFirst: { category: "Casetas", amount: "250.00" },
+  advances: [{ id: "a-1", reason: "Feria industrial en León", left: "1650.00" }],
+  teamWaiting: 2,
+  teamUrl: "https://humetria.com.mx/me/alba/expenses/team",
+};
+
+function expensesSection(detail: unknown, pending: unknown = 4) {
+  return { ...section("expenses", pending, "https://humetria.com.mx/me/alba/expenses"), detail };
+}
+
+describe("Gastos in Pendientes", () => {
+  it("opens in the app with what waits, after the app's own and before the browser's", () => {
+    const items = pendingItems([section("disclosure", 1, "https://humetria.com.mx/me/alba/disclosure"), expensesSection(EXPENSES_DETAIL), section("vacations", 1)]);
+
+    expect(items.map((item) => item.key)).toEqual(["vacations", "expenses", "disclosure"]);
+    expect(items[1]).toEqual({ key: "expenses", label: "Sección expenses", description: "Detalle expenses", pending: 4, opens: { in: "app" }, expenses: EXPENSES_DETAIL });
+  });
+
+  it("counts what its cards show: the team only with its address", () => {
+    const [item] = pendingItems([expensesSection({ ...EXPENSES_DETAIL, teamUrl: null }, 4)]);
+
+    expect(item?.pending).toBe(2);
+    expect(pendingTotal([expensesSection({ ...EXPENSES_DETAIL, teamUrl: null }, 4)])).toBe(2);
+  });
+
+  it("leaves it out, and counts nothing, when its detail is not what the server sends", () => {
+    const wrong = [
+      undefined,
+      null,
+      { ...EXPENSES_DETAIL, missingReceipts: "1" },
+      { ...EXPENSES_DETAIL, advances: [{ id: "a-1", reason: "Feria" }] },
+      { ...EXPENSES_DETAIL, missingFirst: { category: "Casetas" } },
+      { ...EXPENSES_DETAIL, teamWaiting: -1 },
+    ];
+    for (const detail of wrong) {
+      expect(pendingItems([expensesSection(detail)])).toEqual([]);
+      expect(pendingTotal([expensesSection(detail)])).toBe(0);
+    }
+  });
+
+  it("leaves it out with nothing waiting", () => {
+    expect(pendingItems([expensesSection({ ...EXPENSES_DETAIL, missingReceipts: 0, missingFirst: null, advances: [], teamWaiting: 0 }, 0)])).toEqual([]);
+  });
+});

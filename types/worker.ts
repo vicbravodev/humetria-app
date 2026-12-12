@@ -56,6 +56,8 @@ export interface HomeSection {
   description: string;
   pending?: unknown;
   externalUrl?: unknown;
+  /** What a section brings of its own: `expenses` brings what waits of Gastos (docs/api/gastos.md §1.1). */
+  detail?: unknown;
 }
 
 export interface Logo {
