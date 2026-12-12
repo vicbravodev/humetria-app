@@ -215,6 +215,11 @@ function path(slug: string, rest: string): string {
   return `/companies/${encodeURIComponent(slug)}/${rest}`;
 }
 
+/** A route of «Gastos» in the app: `/companies/{slug}/expenses/{rest}`. */
+export function expensesPath(slug: string, rest: string): string {
+  return path(slug, rest === "" ? "expenses" : `expenses/${rest}`);
+}
+
 function isNamedList(value: unknown): value is Named[] {
   return Array.isArray(value) && value.every((item) => isRecord(item) && typeof item["id"] === "string" && typeof item["name"] === "string");
 }
@@ -275,7 +280,7 @@ function isExpenses(value: unknown): value is Expenses {
     && isCaps(value["caps"]) && isNoInvoice(value["noInvoice"]) && isLimits(value["limits"]);
 }
 
-function isLine(value: unknown): value is ExpenseLine {
+export function isLine(value: unknown): value is ExpenseLine {
   return isRecord(value) && typeof value["id"] === "string" && typeof value["status"] === "string" && typeof value["category"] === "string"
     && typeof value["amount"] === "string" && Array.isArray(value["receipts"]) && typeof value["exceedsPolicy"] === "boolean";
 }
@@ -313,7 +318,7 @@ export async function fetchExpenseRequest(slug: string, token: string, id: strin
 }
 
 /** The file on disk as a Blob, under the name it was picked with: the server reads what it is from its content. */
-async function append(form: FormData, field: string, file: PickedReceipt): Promise<void> {
+export async function append(form: FormData, field: string, file: PickedReceipt): Promise<void> {
   const blob = await (await fetch(file.uri)).blob();
   form.append(field, blob, file.name);
 }
@@ -343,9 +348,12 @@ export async function reimbursementForm(draft: ReimbursementDraft): Promise<Form
   return form;
 }
 
-/** What the server refused (`expense_refused`), by field, or null for any other failure. */
-function refusedFields(error: unknown): Record<string, string> | null {
-  if (!(error instanceof ApiError) || error.code !== "expense_refused" || !isRecord(error.body) || !isRecord(error.body["fields"])) return null;
+/**
+ * What the server refused, by field: `expense_refused`, or `center_disabled` (Gastos off in the person's center, said on
+ * `request`); null for any other failure.
+ */
+export function refusedFields(error: unknown): Record<string, string> | null {
+  if (!(error instanceof ApiError) || (error.code !== "expense_refused" && error.code !== "center_disabled") || !isRecord(error.body) || !isRecord(error.body["fields"])) return null;
   const fields: Record<string, string> = {};
   for (const [key, value] of Object.entries(error.body["fields"])) if (typeof value === "string") fields[key] = value;
   return fields;
