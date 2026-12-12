@@ -9,7 +9,7 @@ import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
 import { submitProof } from "../../../lib/expense-advances";
 import { cancelExpense, fetchExpenseRequest } from "../../../lib/expenses";
-import { newEntry } from "../../../lib/expenses-offline/entry";
+import { keptAs, newEntry } from "../../../lib/expenses-offline/entry";
 import { ADVANCE_ASKED, ADVANCE_DETAIL, DETAIL } from "../../support/expenses";
 
 jest.mock("expo-secure-store", () => ({
@@ -257,6 +257,22 @@ describe("Enviar comprobación", () => {
 
   it("cannot go while an expense of it waits on the phone", async () => {
     useExpenseQueue.setState({ entries: [QUEUED] });
+    await renderAdvance();
+
+    expect((await screen.findByRole("button", { name: SEND })).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("can go while an expense of it the server did not take stays on the phone, which shows it read-only", async () => {
+    useExpenseQueue.setState({ entries: [keptAs(QUEUED, "La categoría ya no existe.")] });
+    await renderAdvance();
+
+    expect((await screen.findByRole("button", { name: SEND })).props.accessibilityState).toMatchObject({ disabled: false });
+    expect(within(screen.getByTestId("advance-lines")).getByText("No se pudo subir")).toBeTruthy();
+    expect(within(screen.getByTestId("advance-lines")).getByText("La categoría ya no existe.")).toBeTruthy();
+  });
+
+  it("cannot go while an expense of it is going up", async () => {
+    useExpenseQueue.setState({ entries: [QUEUED], uploading: new Set(["q-1"]) });
     await renderAdvance();
 
     expect((await screen.findByRole("button", { name: SEND })).props.accessibilityState).toMatchObject({ disabled: true });

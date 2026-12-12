@@ -154,14 +154,15 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
   const [sent, setSent] = useState<ProofSent | null>(null);
   const { request } = detail;
   const lines = detail.lines.filter((line) => line.phase === "actual");
-  const queued = entries
-    .filter((entry) => entry.target.kind === "advance" && entry.target.requestId === request.id)
-    .map((entry) => queuedRow(entry, detail.categories, uploading, detail.today));
+  const mine = entries.filter((entry) => entry.target.kind === "advance" && entry.target.requestId === request.id);
+  const queued = mine.map((entry) => queuedRow(entry, detail.categories, uploading, detail.today));
+  // One the server did not take (`kept`) waits on the person, not on signal: it shows, but it does not hold the proof back.
+  const waiting = mine.some((entry) => entry.state === "queued");
   const missing = missingProofLine(lines.filter((line) => lineReceipt(line.receipts) === null).map((line) => line.category));
   const adding = detail.canAddProof;
   // The reason of the cap is asked here, at «Enviar comprobación», for each expense past it that says nothing yet (P14).
   const flagged = lines.filter((line) => (line.exceedsPolicy && line.overrunReason === null) || askedWhy.has(line.id));
-  const sendable = detail.canSubmitProof && detail.missingReceipts === 0 && queued.length === 0 && !offline;
+  const sendable = detail.canSubmitProof && detail.missingReceipts === 0 && !waiting && !offline;
   async function send() {
     if (flagged.length > 0 && !asked) {
       setAsked(true);
