@@ -1,112 +1,238 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, within } from "@testing-library/react-native";
 import { router } from "expo-router";
+import type { ReactNode } from "react";
 
 import ExpensesScreen from "../../../components/expenses/expenses-screen";
+import { useExpenseQueue } from "../../../hooks/use-expense-queue";
+import { keepExpensesCopy } from "../../../hooks/use-expenses";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
-import { fetchExpenses } from "../../../lib/expenses";
-import { EXPENSES } from "../../support/expenses";
+import { fetchExpenses, type Expenses } from "../../../lib/expenses";
+import { newEntry } from "../../../lib/expenses-offline/entry";
+import { DRAFTS, EXPENSES } from "../../support/expenses";
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(() => Promise.resolve(null)),
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
+jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: "light" } }));
+// The phone's key: the copy of «Mis gastos» is kept for the person on this phone.
+jest.mock("../../../lib/auth", () => ({
+  ...jest.requireActual<typeof import("../../../lib/auth")>("../../../lib/auth"),
+  readDevice: () => Promise.resolve({ deviceKeyId: "k" }),
+}));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 jest.mock("../../../lib/expenses", () => ({
   ...jest.requireActual<typeof import("../../../lib/expenses")>("../../../lib/expenses"),
   fetchExpenses: jest.fn(),
 }));
+// The native menu of «…», as plain buttons: its items are what is tested here.
+jest.mock("@expo/ui/swift-ui", () => {
+  const { Pressable, Text, View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    Host: View,
+    Image: () => null,
+    Menu: ({ children }: { children: ReactNode }) => <View>{children}</View>,
+    Button: ({ label, onPress }: { label: string; onPress: () => void }) => (
+      <Pressable accessibilityRole="menuitem" onPress={onPress}>
+        <Text>{label}</Text>
+      </Pressable>
+    ),
+  };
+});
 
-async function renderExpenses() {
+const QUEUED = newEntry({
+  id: "q-1", owner: "k", createdAt: 1, target: { kind: "pending" },
+  fields: { amount: "120.00", categoryId: "c-food", spentOn: "2026-11-02", description: "", overrunReason: "" },
+  files: { invoice: null, receipt: { path: "expenses/q-1.jpg", name: "comprobante.jpg", kind: "photo" } },
+});
+
+async function renderExpenses(expenses: Expenses = EXPENSES) {
+  jest.mocked(fetchExpenses).mockResolvedValue(expenses);
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
   await render(
     <QueryClientProvider client={client}>
       <ExpensesScreen />
     </QueryClientProvider>,
   );
+  await screen.findByText("Enviados");
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
-  jest.mocked(fetchExpenses).mockResolvedValue(EXPENSES);
+  useExpenseQueue.setState({ entries: [], uploading: new Set() });
 });
 
 describe("Mis gastos", () => {
-  it("lists the person's requests with their state, and opens one", async () => {
-    await renderExpenses();
+  describe("«Por enviar»", () => {
+    it("puts what waits on the phone first, then the server's, in one card that says it is on the portal too", async () => {
+      useExpenseQueue.setState({ entries: [QUEUED] });
+      await renderExpenses();
 
-    expect(await screen.findByText("Visita a la planta de Monterrey")).toBeTruthy();
-    expect(fetchExpenses).toHaveBeenCalledWith("alba", "s-1", 1);
-    expect(screen.getByText("Reembolso · $3,350.00 · 28 al 29 de octubre de 2026")).toBeTruthy();
-    expect(screen.getByText("En revisión")).toBeTruthy();
-    expect(screen.getByText("Anticipo · $1,500.50 · 10 de septiembre de 2026")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Visita a la planta de Monterrey, Reembolso · $3,350.00 · 28 al 29 de octubre de 2026, En revisión" }));
-
-    expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/[id]", params: { id: "r-1" } });
-  });
-
-  it("opens a new reimbursement", async () => {
-    await renderExpenses();
-
-    await fireEvent.press(await screen.findByRole("button", { name: "Pedir reembolso" }));
-
-    expect(router.push).toHaveBeenCalledWith("/expenses/new");
-  });
-
-  it("says that the rest of Gastos stays on the web portal", async () => {
-    await renderExpenses();
-
-    expect(await screen.findByText("Anticipos, su comprobación y los comprobantes rechazados se atienden en el portal web de Humetría.")).toBeTruthy();
-  });
-
-  it("says when the person has asked for nothing yet", async () => {
-    jest.mocked(fetchExpenses).mockResolvedValue({ ...EXPENSES, requests: { data: [], page: 1, lastPage: 1, total: 0 } });
-    await renderExpenses();
-
-    expect(await screen.findByText("Aún no tiene solicitudes de gastos.")).toBeTruthy();
-  });
-
-  it("offers no new request where the person's center does not take them, and says so", async () => {
-    jest.mocked(fetchExpenses).mockResolvedValue({ ...EXPENSES, canAsk: false });
-    await renderExpenses();
-
-    expect(await screen.findByText("Pedir un reembolso nuevo no está disponible en su centro de trabajo. Aquí sigue viendo lo que ya pidió.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Pedir reembolso" })).toBeNull();
-  });
-
-  it("says that the team's requests are answered on the web portal", async () => {
-    jest.mocked(fetchExpenses).mockResolvedValue({ ...EXPENSES, teamPending: 2 });
-    await renderExpenses();
-
-    expect(await screen.findByText("2 solicitudes de su equipo esperan su respuesta. Respóndalas en el portal web de Humetría.")).toBeTruthy();
-  });
-
-  it("names what waits for the person on the web portal", async () => {
-    jest.mocked(fetchExpenses).mockResolvedValue({
-      ...EXPENSES,
-      attention: [{ id: "r-1", kind: "fix", reason: "Visita a la planta de Monterrey", startsOn: "2026-10-28", endsOn: "2026-10-29", released: null, proven: "3000.00", proofDueOn: null, rejected: 1, owed: null }],
+      const card = screen.getByTestId("to-send");
+      expect(within(card).getByText("Por enviar")).toBeTruthy();
+      expect(within(card).getByText("También en el portal web")).toBeTruthy();
+      const titles = within(card).getAllByText(/^(Alimentos|Hospedaje)$/);
+      expect(titles.map((node) => node.children.filter((child) => typeof child === "string").join(""))).toEqual(["Alimentos", "Hospedaje", "Alimentos"]);
+      expect(within(card).getByText("Hoy · Foto del ticket")).toBeTruthy();
+      expect(within(card).getByText("Por subir · Se sube solo al volver la señal")).toBeTruthy();
+      expect(within(card).getByText("30 oct · Factura XML")).toBeTruthy();
     });
-    await renderExpenses();
 
-    expect(await screen.findByText("1 comprobante rechazado en «Visita a la planta de Monterrey»")).toBeTruthy();
-    expect(screen.getByText("Continúe en el portal web de Humetría.")).toBeTruthy();
+    it("counts the server's and adds the server's total, never the phone's", async () => {
+      useExpenseQueue.setState({ entries: [QUEUED] });
+      await renderExpenses();
+
+      expect(screen.getByText("2 gastos · 1 sin comprobante")).toBeTruthy();
+      expect(screen.getByText("$3,350.00")).toBeTruthy();
+    });
+
+    it("asks for the receipt of the one without it", async () => {
+      await renderExpenses();
+
+      expect(screen.getByText(/Falta comprobante/)).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante a Alimentos" }));
+
+      expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { attach: "1c7a0d3f-8e2b-4d4c-af90-2b3c4d5e6f70" } });
+    });
+
+    it("asks for the reimbursement", async () => {
+      await renderExpenses();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Pedir reembolso" }));
+
+      expect(router.push).toHaveBeenCalledWith("/expenses/send");
+    });
+
+    it("turns «Pedir reembolso» off when no expense has its receipt", async () => {
+      const [, without] = DRAFTS;
+      if (without === undefined) throw new Error("no draft");
+      await renderExpenses({ ...EXPENSES, pending: { data: [without], total: "350.00", missingReceipts: 1 } });
+
+      expect(screen.getByRole("button", { name: "Pedir reembolso" }).props.accessibilityState).toMatchObject({ disabled: true });
+    });
+
+    it("without signal shows the last copy, says so and turns «Pedir reembolso» off", async () => {
+      await keepExpensesCopy("alba", EXPENSES);
+      jest.mocked(fetchExpenses).mockRejectedValue(new ApiError("network_error", 0));
+      const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+      await render(
+        <QueryClientProvider client={client}>
+          <ExpensesScreen />
+        </QueryClientProvider>,
+      );
+
+      expect(await screen.findByText("Sin señal: lo que agregue se sube al volver")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Pedir reembolso" }).props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.getByRole("button", { name: "Agregar gasto" })).toBeTruthy();
+    });
+
+    it("says when Gastos is off in the person's center, and offers no new expense", async () => {
+      await renderExpenses({ ...EXPENSES, frozen: true });
+
+      expect(screen.getByText("Gastos está apagado en su centro. Aquí sigue viendo lo que ya pidió.")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Agregar gasto" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Pedir reembolso" }).props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.queryByRole("button", { name: /^Agregar comprobante a/ })).toBeNull();
+    });
   });
 
-  it("goes through the pages", async () => {
-    jest.mocked(fetchExpenses).mockResolvedValue({ ...EXPENSES, requests: { ...EXPENSES.requests, lastPage: 2, total: 12 } });
+  describe("«Enviados»", () => {
+    it("says the reason, the amount and the days of each reimbursement, with its state, and opens one", async () => {
+      await renderExpenses();
+
+      expect(screen.getByText("$3,350.00 · del 28 al 29 oct")).toBeTruthy();
+      expect(screen.getByText("En revisión")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Visita a la planta de Monterrey, $3,350.00 · del 28 al 29 oct, En revisión" }));
+
+      expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/[id]", params: { id: "r-1" } });
+    });
+
+    it("keeps an advance as it was", async () => {
+      await renderExpenses();
+
+      expect(screen.getByText("Anticipo · $1,500.50 · 10 de septiembre de 2026")).toBeTruthy();
+      expect(screen.getByText("Liquidada")).toBeTruthy();
+    });
+
+    it("says on its row that a receipt was rejected, and the row opens the request", async () => {
+      await renderExpenses({
+        ...EXPENSES,
+        attention: [{ id: "r-1", kind: "fix", reason: "Visita a la planta de Monterrey", startsOn: "2026-10-28", endsOn: "2026-10-29", released: null, proven: "3000.00", proofDueOn: null, rejected: 1, owed: null }],
+      });
+
+      expect(screen.getByText("Le rechazaron un comprobante. Tóquelo para cambiarlo.")).toBeTruthy();
+      expect(screen.queryByText("Lo que espera de usted")).toBeNull();
+      await fireEvent.press(screen.getByRole("button", { name: /^Visita a la planta de Monterrey,/ }));
+      expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/[id]", params: { id: "r-1" } });
+    });
+
+    it("still names what an advance waits for on the web portal", async () => {
+      await renderExpenses({
+        ...EXPENSES,
+        attention: [{ id: "r-2", kind: "return", reason: "Curso en Saltillo", startsOn: "2026-09-10", endsOn: "2026-09-10", released: "1500.50", proven: "1000.00", proofDueOn: null, rejected: 0, owed: "500.50" }],
+      });
+
+      expect(screen.getByText("Por devolver $500.50 de «Curso en Saltillo»")).toBeTruthy();
+      expect(screen.getByText("Continúe en el portal web de Humetría.")).toBeTruthy();
+    });
+
+    it("says when the person has sent nothing yet", async () => {
+      await renderExpenses({ ...EXPENSES, requests: { data: [], page: 1, lastPage: 1, total: 0 } });
+
+      expect(screen.getByText("Aún no tiene solicitudes de gastos.")).toBeTruthy();
+    });
+
+    it("goes through the pages", async () => {
+      await renderExpenses({ ...EXPENSES, requests: { ...EXPENSES.requests, lastPage: 2, total: 12 } });
+
+      await fireEvent.press(screen.getByRole("button", { name: "Ver más antiguas" }));
+
+      expect(fetchExpenses).toHaveBeenLastCalledWith("alba", "s-1", 2);
+    });
+  });
+
+  it("adds an expense from the thumb's button, or from Fotos or the invoice's XML in its menu", async () => {
     await renderExpenses();
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Ver más antiguas" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Agregar gasto" }));
+    expect(router.push).toHaveBeenLastCalledWith("/expenses/capture");
+    await fireEvent.press(screen.getByText("Elegir de Fotos"));
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/expenses/capture", params: { from: "photos" } });
+    await fireEvent.press(screen.getByText("Subir factura XML"));
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: "/expenses/capture", params: { from: "xml" } });
+  });
 
-    expect(fetchExpenses).toHaveBeenLastCalledWith("alba", "s-1", 2);
+  it("does not offer advances yet", async () => {
+    await renderExpenses();
+
+    expect(screen.queryByText("Pedir anticipo")).toBeNull();
+  });
+
+  it("says that what the person approves for the team stays on the web portal", async () => {
+    await renderExpenses({ ...EXPENSES, teamPending: 2 });
+
+    expect(screen.getByText("Lo que aprueba de su equipo sigue en el portal web.")).toBeTruthy();
+  });
+
+  it("offers no new expense where the person's center does not take them, and says so", async () => {
+    await renderExpenses({ ...EXPENSES, canAsk: false });
+
+    expect(screen.getByText("Pedir un reembolso nuevo no está disponible en su centro de trabajo. Aquí sigue viendo lo que ya pidió.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Agregar gasto" })).toBeNull();
   });
 
   it("says Gastos is no longer available when the company turned it off", async () => {
     jest.mocked(fetchExpenses).mockRejectedValue(new ApiError("not_found", 404));
-    await renderExpenses();
+    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+    await render(
+      <QueryClientProvider client={client}>
+        <ExpensesScreen />
+      </QueryClientProvider>,
+    );
 
     expect(await screen.findByText("Gastos ya no está disponible")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Regresar" }));
