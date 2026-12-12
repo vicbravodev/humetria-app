@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { launchImageLibraryAsync } from "expo-image-picker";
+import { launchImageLibraryAsync, UIImagePickerPreferredAssetRepresentationMode } from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
@@ -64,7 +64,8 @@ function DocumentForm({ session, document }: { session: WorkerSession; document:
   }
 
   async function choose() {
-    const picked = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
+    // «Compatible»: iOS hands a JPEG instead of the HEIC it keeps in Fotos, which the server does not take.
+    const picked = await launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7, preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Compatible });
     const uri = picked.canceled ? undefined : picked.assets[0]?.uri;
     if (uri === undefined) return;
     setPhoto(uri);

@@ -18,7 +18,10 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
-jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
+jest.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: jest.fn(),
+  UIImagePickerPreferredAssetRepresentationMode: { Automatic: "automatic", Compatible: "compatible", Current: "current" },
+}));
 jest.mock("expo-router", () => ({ router: { back: jest.fn() }, useLocalSearchParams: () => ({ id: "d-2" }) }));
 jest.mock("../../../lib/onboarding", () => ({
   ...jest.requireActual<typeof import("../../../lib/onboarding")>("../../../lib/onboarding"),
@@ -91,7 +94,8 @@ describe("Entregar un documento", () => {
     await renderDocument();
     await fireEvent.press(await screen.findByRole("button", { name: "Elegir de Fotos" }));
 
-    expect(launchImageLibraryAsync).toHaveBeenCalledWith({ mediaTypes: ["images"], quality: 0.7 });
+    // iOS hands HEIC from Fotos unless asked for the compatible copy: the server takes JPG or PNG only.
+    expect(launchImageLibraryAsync).toHaveBeenCalledWith({ mediaTypes: ["images"], quality: 0.7, preferredAssetRepresentationMode: "compatible" });
     expect(screen.getByLabelText("La foto que tomó")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
     expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), "d-2", { uri: "file:///photos/recibo.jpg", name: "comprobante-de-domicilio.jpg" }, expect.any(Function));
