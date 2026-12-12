@@ -11,12 +11,13 @@ import {
   spanOf,
   toCents,
 } from "../../lib/expense-form";
+import type { PickedReceipt } from "../../lib/expenses";
 import { EXPENSES } from "../support/expenses";
 
 const LIMITS = EXPENSES.limits;
 const CONTEXT = { today: "2026-11-02", caps: EXPENSES.caps, limits: LIMITS };
 
-const PHOTO = { uri: "file:///ticket.jpg", name: "ticket.jpg", kind: "photo", size: 2_000_000, pixels: 12_000_000, mimeType: "image/jpeg" } as const;
+const PHOTO: PickedReceipt = { uri: "file:///ticket.jpg", name: "ticket.jpg", kind: "photo", size: 2_000_000, pixels: 12_000_000, mimeType: "image/jpeg" };
 
 function line(change: Partial<LineDraft> = {}): LineDraft {
   return { key: "a", categoryId: "c-food", amount: "350", spentOn: "2026-10-29", description: "", overrunReason: "", receipt: PHOTO, invoice: null, ...change };
