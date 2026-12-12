@@ -114,10 +114,11 @@ describe("uploading «Por subir»", () => {
     expect(await store.entriesOf("key-1")).toEqual([]);
   });
 
-  it("sends an expense of an advance to its lines, with how it was paid and never from_queue", async () => {
-    const { store, calls, deps, keep, kv } = setup();
+  it("sends an expense of an advance to its lines, with how it was paid and never from_queue, however long it waited", async () => {
+    const { store, calls, deps, keep, kv, state } = setup();
     const kept = await keep(FIRST, { kind: "advance", requestId: ADVANCE, paidWith: "company_card" });
     await store.put({ ...kept, attempts: 2 });
+    state.now = NOW + 10 * 60_000;
 
     await runExpenseUpload(store, deps);
 
@@ -145,6 +146,26 @@ describe("uploading «Por subir»", () => {
     await runExpenseUpload(store, deps);
 
     expect(calls[0]?.form.get("from_queue")).toBe("1");
+  });
+
+  it("says from_queue for one to «Por enviar» kept more than a minute before it goes up: it waited on the phone for signal", async () => {
+    const { store, calls, deps, keep, state } = setup();
+    await keep(FIRST);
+    state.now = NOW + 61_000;
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls[0]?.form.get("from_queue")).toBe("1");
+  });
+
+  it("says no from_queue for one to «Por enviar» that goes up within the minute it was kept, on its first try", async () => {
+    const { store, calls, deps, keep, state } = setup();
+    await keep(FIRST);
+    state.now = NOW + 60_000;
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls[0]?.form.get("from_queue")).toBeNull();
   });
 
   it("drops without sending what GET / already lists in «Por enviar»", async () => {

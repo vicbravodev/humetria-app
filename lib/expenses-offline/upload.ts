@@ -54,8 +54,19 @@ function pathOf(slug: string, entry: QueuedExpense): string {
     : expensesPath(slug, `requests/${encodeURIComponent(entry.target.requestId)}/lines`);
 }
 
-/** The entry as the server takes it (docs/api/gastos.md §3.1 and «Agregar un gasto»). */
-async function formOf(entry: QueuedExpense): Promise<FormData> {
+/**
+ * More than this between keeping an expense and sending it, and it waited on the phone for signal: it says `from_queue`.
+ * A save with signal goes up in seconds.
+ */
+const WAITED_MS = 60_000;
+
+/** It went to «Por enviar» from the queue: it was tried before, or it waited more than a minute since it was kept. */
+function fromQueue(entry: QueuedExpense, now: number): boolean {
+  return entry.target.kind === "pending" && (entry.attempts > 0 || now - entry.createdAt > WAITED_MS);
+}
+
+/** The entry as the server takes it (docs/api/gastos.md §3.1 and «Agregar un gasto»); an advance's line never says `from_queue`. */
+async function formOf(entry: QueuedExpense, now: number): Promise<FormData> {
   const form = new FormData();
   const { fields, files, target } = entry;
   form.append("id", entry.id);
@@ -65,7 +76,7 @@ async function formOf(entry: QueuedExpense): Promise<FormData> {
   if (fields.description.trim() !== "") form.append("description", fields.description.trim());
   if (fields.overrunReason.trim() !== "") form.append("overrun_reason", fields.overrunReason.trim());
   if (target.kind === "advance" && target.paidWith !== null) form.append("paid_with", target.paidWith);
-  if (target.kind === "pending" && entry.attempts > 0) form.append("from_queue", "1");
+  if (fromQueue(entry, now)) form.append("from_queue", "1");
   if (files.invoice !== null) await append(form, "invoice", { uri: files.invoice.path, name: files.invoice.name });
   if (files.receipt !== null) await append(form, "receipt", { uri: files.receipt.path, name: files.receipt.name });
   return form;
@@ -139,7 +150,8 @@ class Upload {
       if (token === null) break;
 
       deps.sending?.(entry.id);
-      const sent = await deps.send(pathOf(deps.slug, entry), () => formOf(entry), token);
+      const at = deps.now();
+      const sent = await deps.send(pathOf(deps.slug, entry), () => formOf(entry, at), token);
       deps.sending?.(null);
 
       if ((await this.settle(entry, sent)) === "stop") break;
