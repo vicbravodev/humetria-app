@@ -18,7 +18,7 @@ export function expenseCopies(slug: string) {
 }
 
 /** A copy that could not be kept is only a copy: «Mis gastos» goes on. */
-async function keepCopy(slug: string, index: Expenses): Promise<void> {
+export async function keepExpensesCopy(slug: string, index: Expenses): Promise<void> {
   const owner = await phoneOwner();
   if (owner !== null) await expenseCopies(slug).saveIndex(owner, index).catch(() => undefined);
 }
@@ -39,7 +39,7 @@ export function useExpenses(session: WorkerSession | null, page: number) {
       if (session === null) throw new ApiError("session_expired", 401);
       try {
         const read = await fetchExpenses(session.slug, session.token, page);
-        if (page === 1) await keepCopy(session.slug, read);
+        if (page === 1) await keepExpensesCopy(session.slug, read);
         return { ...read, offline: false };
       } catch (error) {
         const copy = page === 1 && error instanceof ApiError && error.code === "network_error" ? await readCopy(session.slug) : null;
