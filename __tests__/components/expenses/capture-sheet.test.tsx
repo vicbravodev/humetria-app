@@ -6,11 +6,17 @@ import { CaptureSheet } from "../../../components/expenses/capture-sheet";
 import { keepExpense, useExpenseQueue } from "../../../hooks/use-expense-queue";
 import type { Draft, PickedReceipt } from "../../../lib/expenses";
 import { newEntry } from "../../../lib/expenses-offline/entry";
+import { ApiError } from "../../../lib/api";
+import { readInvoice } from "../../../lib/expense-drafts";
 import { confirmLocally } from "../../../lib/proof";
 import { DRAFTS, EXPENSES } from "../../support/expenses";
 
 jest.mock("expo-crypto", () => ({ randomUUID: () => "9F1C2B3A-0000-4000-8000-00000000AAAA" }));
 jest.mock("../../../lib/proof", () => ({ confirmLocally: jest.fn() }));
+jest.mock("../../../lib/expense-drafts", () => ({
+  ...jest.requireActual<typeof import("../../../lib/expense-drafts")>("../../../lib/expense-drafts"),
+  readInvoice: jest.fn(),
+}));
 jest.mock("../../../hooks/use-expense-queue", () => ({
   ...jest.requireActual<typeof import("../../../hooks/use-expense-queue")>("../../../hooks/use-expense-queue"),
   keepExpense: jest.fn(),
@@ -49,9 +55,13 @@ const DATA = { ...EXPENSES, offline: false };
 const onSaved = jest.fn();
 const onClose = jest.fn();
 const onAddReceipt = jest.fn();
+const onAddPdf = jest.fn();
+const XML: PickedReceipt = { uri: "file:///cache/factura.xml", name: "FAC-1.xml", kind: "xml", size: 2048, pixels: null, mimeType: "text/xml" };
+const PDF: PickedReceipt = { uri: "file:///cache/factura.pdf", name: "FAC-1.pdf", kind: "pdf", size: 4096, pixels: null, mimeType: "application/pdf" };
+const READ = { issuer: "Gasolinera Los Altos", issuedOn: "2026-10-30", total: "1100.00", categoryId: "c-food", forCompany: true };
 
-async function open(receipt: PickedReceipt | null = PHOTO, data = DATA) {
-  await render(<CaptureSheet session={SESSION} expenses={data} receipt={receipt} invoice={null} receiptNote="Tomada hoy a las 14:32" onAddReceipt={onAddReceipt} onClose={onClose} onSaved={onSaved} />);
+async function open(receipt: PickedReceipt | null = PHOTO, data = DATA, invoice: PickedReceipt | null = null) {
+  await render(<CaptureSheet session={SESSION} company="Alba del Bajío" expenses={data} receipt={receipt} invoice={invoice} receiptNote="Tomada hoy a las 14:32" onAddReceipt={onAddReceipt} onAddPdf={onAddPdf} onClose={onClose} onSaved={onSaved} />);
 }
 
 const originalOS = Platform.OS;
@@ -214,5 +224,89 @@ describe("CaptureSheet", () => {
 
     expect(onClose).toHaveBeenCalled();
     expect(keepExpense).not.toHaveBeenCalled();
+  });
+
+  describe("with the invoice's XML", () => {
+    it("reads it with signal: who issued it, for whom, the day and the total, and asks how much of it", async () => {
+      jest.mocked(readInvoice).mockResolvedValue({ kind: "read", invoice: READ });
+      await open(null, DATA, XML);
+
+      expect(await screen.findByText("Leído de su factura")).toBeTruthy();
+      expect(readInvoice).toHaveBeenCalledWith(SESSION, XML);
+      expect(screen.getByText("Gasolinera Los Altos")).toBeTruthy();
+      expect(screen.getByText("Alba del Bajío")).toBeTruthy();
+      expect(screen.getByText("30 oct")).toBeTruthy();
+      expect(screen.getByText("$1,100.00")).toBeTruthy();
+      expect(screen.getByLabelText("¿Cuánto pide?").props.value).toBe("1100.00");
+      expect(screen.getByText("Puede pedir menos que el total, no más.")).toBeTruthy();
+      expect(screen.getByText("¿De qué fue? · sugerida por la factura")).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "Alimentos" }).props.accessibilityState).toMatchObject({ checked: true });
+      expect(screen.queryByText("¿Qué día?")).toBeNull();
+      expect(screen.getByText("PDF de la factura")).toBeTruthy();
+      expect(screen.getByText("Si lo tiene. No es obligatorio.")).toBeTruthy();
+    });
+
+    it("adds the invoice's PDF if there is one", async () => {
+      jest.mocked(readInvoice).mockResolvedValue({ kind: "read", invoice: READ });
+      await open(null, DATA, XML);
+      await screen.findByText("Leído de su factura");
+
+      await fireEvent.press(screen.getByRole("button", { name: "Agregar el PDF de la factura" }));
+
+      expect(onAddPdf).toHaveBeenCalled();
+    });
+
+    it("asks no more than the invoice's total, and keeps it on the invoice's day with its PDF", async () => {
+      jest.mocked(readInvoice).mockResolvedValue({ kind: "read", invoice: READ });
+      jest.mocked(keepExpense).mockResolvedValue(newEntry({ id: "x", owner: "k", createdAt: 1, target: { kind: "pending" }, fields: { amount: "900.00", categoryId: "c-food", spentOn: "2026-10-30", description: "", overrunReason: "" }, files: { invoice: null, receipt: null } }));
+      await open(PDF, DATA, XML);
+      await screen.findByText("Leído de su factura");
+
+      await fireEvent.changeText(screen.getByLabelText("¿Cuánto pide?"), "1200");
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar gasto" }));
+      expect(screen.getByText("El monto de este gasto pasa del total de la factura.")).toBeTruthy();
+      expect(confirmLocally).not.toHaveBeenCalled();
+
+      await fireEvent.changeText(screen.getByLabelText("¿Cuánto pide?"), "900");
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar gasto" }));
+
+      await waitFor(() => {
+        expect(onSaved).toHaveBeenCalled();
+      });
+      expect(keepExpense).toHaveBeenCalledWith(SESSION, {
+        id: "9f1c2b3a-0000-4000-8000-00000000aaaa",
+        target: { kind: "pending" },
+        fields: { amount: "900.00", categoryId: "c-food", spentOn: "2026-10-30", description: "", overrunReason: "" },
+        invoice: { uri: XML.uri, name: XML.name },
+        receipt: { uri: PDF.uri, name: PDF.name, kind: "pdf" },
+      });
+    });
+
+    it("says what the server refused of the invoice and keeps nothing", async () => {
+      jest.mocked(readInvoice).mockResolvedValue({ kind: "refused", fields: { invoice: "Esta factura no es para su empresa." } });
+      await open(null, DATA, XML);
+
+      expect(await screen.findByText("Esta factura no es para su empresa.")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar gasto" }));
+      expect(confirmLocally).not.toHaveBeenCalled();
+    });
+
+    it("without signal asks the amount and the day, and lets the server read it when it goes up", async () => {
+      await open(null, { ...DATA, offline: true }, XML);
+
+      expect(readInvoice).not.toHaveBeenCalled();
+      expect(screen.getByText("Factura XML")).toBeTruthy();
+      expect(screen.getByLabelText("¿Cuánto pagó?")).toBeTruthy();
+      expect(screen.getByText("¿Qué día?")).toBeTruthy();
+      expect(screen.queryByText("Leído de su factura")).toBeNull();
+    });
+
+    it("asks the amount and the day when the invoice can't be read for the network", async () => {
+      jest.mocked(readInvoice).mockRejectedValue(new ApiError("network_error", 0));
+      await open(null, DATA, XML);
+
+      expect(await screen.findByText("¿Qué día?")).toBeTruthy();
+      expect(screen.getByLabelText("¿Cuánto pagó?")).toBeTruthy();
+    });
   });
 });

@@ -2,7 +2,7 @@ import { DatePicker, Host as SwiftHost } from "@expo/ui/swift-ui";
 import { datePickerStyle, environment, labelsHidden } from "@expo/ui/swift-ui/modifiers";
 import { DatePickerDialog, Host as ComposeHost } from "@expo/ui/jetpack-compose";
 import { randomUUID } from "expo-crypto";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { keepExpense, useExpenseQueue } from "../../hooks/use-expense-queue";
@@ -12,9 +12,10 @@ import { RadioPills } from "../../lib/components/RadioPills";
 import { Sheet } from "../../lib/components/Sheet";
 import { TextField } from "../../lib/components/TextField";
 import { addDays } from "../../lib/calendar";
+import { readInvoice, type ReadInvoice } from "../../lib/expense-drafts";
 import { errorMessage } from "../../lib/error-messages";
 import { captureProblems, overrunBy, plainAmount, type CaptureErrors } from "../../lib/expense-form";
-import { policyNotice, shortDay } from "../../lib/expense-words";
+import { money, policyNotice, shortDay } from "../../lib/expense-words";
 import type { Expenses, PickedReceipt } from "../../lib/expenses";
 import { pendingLimit } from "../../lib/expenses-offline/store";
 import { confirmLocally } from "../../lib/proof";
@@ -25,7 +26,10 @@ type DayChoice = "today" | "yesterday" | "other";
 
 interface CaptureSheetProps {
   session: WorkerSession;
-  expenses: Expenses;
+  /** «Para Alba del Bajío»: whom the invoice was made out to, as the server confirmed it. */
+  company: string | null;
+  /** The list as the server gave it, or its last copy when there is no signal (`offline`). */
+  expenses: Expenses & { offline: boolean };
   /** The photo or the PDF of the ticket; null to keep it without receipt. */
   receipt: PickedReceipt | null;
   /** The XML of an invoice. */
@@ -34,6 +38,8 @@ interface CaptureSheetProps {
   receiptNote: string | null;
   /** «Agregar» or «Cambiar»: back to the camera; the sheet keeps what was written. */
   onAddReceipt: () => void;
+  /** «PDF de la factura · Agregar»: the invoice's PDF, if there is one, beside its XML. */
+  onAddPdf: () => void;
   onClose: () => void;
   /** Kept on the phone («Por subir»): the sheet closes. */
   onSaved: () => void;
@@ -102,6 +108,63 @@ function DayQuestion({ today, choice, other, error, onChoice, onOther }: { today
   );
 }
 
+/** What the server said of the invoice: read, refused, or not read (no signal; it reads it when it goes up). */
+type Read = { kind: "read"; invoice: ReadInvoice } | { kind: "refused"; message: string } | { kind: "unread" };
+
+/** «Leído de su factura»: what the invoice says is not written again. */
+function InvoiceCard({ invoice, company, today }: { invoice: ReadInvoice; company: string | null; today: string }) {
+  const theme = useTheme();
+  const rows = [
+    { label: "Emisor", value: invoice.issuer },
+    ...(invoice.forCompany && company !== null ? [{ label: "Para", value: company }] : []),
+    { label: "Fecha", value: shortDay(invoice.issuedOn, today) },
+    { label: "Total", value: money(invoice.total) },
+  ];
+  return (
+    <View style={[styles.head, styles.card, { backgroundColor: theme.fill }]}>
+      <Text style={[styles.headTitle, { color: theme.ink }]}>Leído de su factura</Text>
+      {rows.map((row) => (
+        <View key={row.label} style={styles.read}>
+          <Text style={[styles.headLine, { color: theme.ink2 }]}>{row.label}</Text>
+          <Text style={[styles.readValue, { color: theme.ink }]}>{row.value}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The XML while it is read, refused or waiting for signal; «Cambiar» goes back for another. */
+function InvoiceHead({ line, refused, onChange }: { line: string; refused: boolean; onChange: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.head, { backgroundColor: refused ? theme.dangerBg : theme.fill }]}>
+      <View style={styles.headWords}>
+        <Text style={[styles.headTitle, { color: theme.ink }]}>Factura XML</Text>
+        <Text style={[styles.headLine, { color: refused ? theme.danger : theme.ink2 }]}>{line}</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cambiar la factura" hitSlop={8} onPress={onChange}>
+        <Text style={[styles.headAction, { color: theme.acc }]}>Cambiar</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** «PDF de la factura»: if there is one; it is not required. */
+function PdfRow({ pdf, onAdd }: { pdf: PickedReceipt | null; onAdd: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.head, { backgroundColor: theme.fill }]}>
+      <View style={styles.headWords}>
+        <Text style={[styles.headTitle, { color: theme.ink }]}>PDF de la factura</Text>
+        <Text style={[styles.headLine, { color: theme.ink2 }]}>{pdf === null ? "Si lo tiene. No es obligatorio." : pdf.name}</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={pdf === null ? "Agregar el PDF de la factura" : "Cambiar el PDF de la factura"} hitSlop={8} onPress={onAdd}>
+        <Text style={[styles.headAction, { color: theme.acc }]}>{pdf === null ? "Agregar" : "Cambiar"}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 /** What the sheet keeps of the receipt: the photo or the PDF of the ticket, or none yet. */
 function ReceiptHead({ receipt, note, onAdd }: { receipt: PickedReceipt | null; note: string | null; onAdd: () => void }) {
   const theme = useTheme();
@@ -123,9 +186,11 @@ function ReceiptHead({ receipt, note, onAdd }: { receipt: PickedReceipt | null; 
 /**
  * «Nuevo gasto» (GV2Captura): how much, what for and what day, under the receipt. The policy is said as soon as the amount
  * passes it, and why is asked later, when the reimbursement is asked. «Guardar gasto» asks for the face on the phone and keeps
- * it there («Por subir») under the id the sheet gave it when it opened; it goes up by itself.
+ * it there («Por subir») under the id the sheet gave it when it opened; it goes up by itself. With the invoice's XML and
+ * signal, the server reads it first: the amount comes filled (it may go down, never up), the category suggested and the
+ * day is the invoice's. Without signal it asks the amount and the day, and the server reads it when it goes up.
  */
-export function CaptureSheet({ session, expenses, receipt, invoice, receiptNote, onAddReceipt, onClose, onSaved }: CaptureSheetProps) {
+export function CaptureSheet({ session, company, expenses, receipt, invoice, receiptNote, onAddReceipt, onAddPdf, onClose, onSaved }: CaptureSheetProps) {
   const theme = useTheme();
   const entries = useExpenseQueue((state) => state.entries);
   const [id] = useState(() => randomUUID().toLowerCase());
@@ -136,7 +201,35 @@ export function CaptureSheet({ session, expenses, receipt, invoice, receiptNote,
   const [shown, setShown] = useState<CaptureErrors>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const spentOn = day === "today" ? expenses.today : day === "yesterday" ? addDays(expenses.today, -1) : other;
+  const [answer, setAnswer] = useState<{ uri: string; read: Read } | null>(null);
+  const offline = expenses.offline;
+
+  useEffect(() => {
+    if (invoice === null || offline) return;
+    let current = true;
+    const uri = invoice.uri;
+    readInvoice(session, invoice).then((result) => {
+      if (!current) return;
+      if (result.kind === "refused") {
+        setAnswer({ uri, read: { kind: "refused", message: result.fields["invoice"] ?? Object.values(result.fields)[0] ?? "No se pudo leer la factura." } });
+        return;
+      }
+      setAmount(result.invoice.total);
+      if (result.invoice.categoryId !== null) setCategoryId(result.invoice.categoryId);
+      setAnswer({ uri, read: { kind: "read", invoice: result.invoice } });
+    }, () => {
+      if (current) setAnswer({ uri, read: { kind: "unread" } });
+    });
+    return () => {
+      current = false;
+    };
+  }, [invoice, offline, session]);
+
+  const read: Read | "reading" | null = invoice === null ? null : offline ? { kind: "unread" } : answer?.uri === invoice.uri ? answer.read : "reading";
+  const settled = read === null || read === "reading" ? null : read;
+  const known = settled?.kind === "read" ? settled.invoice : null;
+  const pdf = invoice !== null && receipt?.kind === "pdf" ? receipt : null;
+  const spentOn = known !== null ? known.issuedOn : day === "today" ? expenses.today : day === "yesterday" ? addDays(expenses.today, -1) : other;
   const category = expenses.categories.find((known) => known.id === categoryId);
   const excess = overrunBy({ amount, categoryId, proof: invoice !== null ? "invoice" : receipt !== null ? "ticket" : "none" }, expenses.caps, expenses.noInvoice);
   const policy = excess === null
@@ -149,7 +242,8 @@ export function CaptureSheet({ session, expenses, receipt, invoice, receiptNote,
   }
 
   async function save() {
-    const problems = captureProblems({ amount, categoryId, spentOn, receipt, invoice, invoiceTotal: null }, { today: expenses.today, limits: expenses.limits });
+    if (read === "reading" || settled?.kind === "refused") return;
+    const problems = captureProblems({ amount, categoryId, spentOn, receipt, invoice, invoiceTotal: known?.total ?? null }, { today: expenses.today, limits: expenses.limits });
     if (Object.keys(problems).length > 0) {
       setShown(problems);
       return;
@@ -181,31 +275,44 @@ export function CaptureSheet({ session, expenses, receipt, invoice, receiptNote,
   const bare = receipt === null && invoice === null;
   return (
     <Sheet title="Nuevo gasto" onClose={onClose}>
-      <ReceiptHead receipt={receipt} note={receiptNote} onAdd={onAddReceipt} />
+      {invoice === null ? <ReceiptHead receipt={receipt} note={receiptNote} onAdd={onAddReceipt} /> : null}
+      {known !== null ? <InvoiceCard invoice={known} company={company} today={expenses.today} /> : null}
+      {read === "reading" ? <InvoiceHead line="Leyendo su factura…" refused={false} onChange={onAddReceipt} /> : null}
+      {settled?.kind === "unread" ? <InvoiceHead line="Sin señal: la leemos cuando se suba." refused={false} onChange={onAddReceipt} /> : null}
+      {settled?.kind === "refused" ? <InvoiceHead line={settled.message} refused onChange={onAddReceipt} /> : null}
       {shown.receipt === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{shown.receipt}</Text>}
-      <TextField label="¿Cuánto pagó?" decimal value={amount} error={shown.amount} onChange={(typed) => {
-        setAmount(typed);
-        clear(["amount"]);
-      }} />
-      <View style={styles.question}>
-        <Text style={[styles.label, { color: theme.ink2 }]}>¿De qué fue?</Text>
-        <RadioPills options={expenses.categories.map((known) => ({ value: known.id, label: known.name }))} value={categoryId} onChange={(chosen) => {
-          setCategoryId(chosen);
-          clear(["category"]);
-        }} />
-        {shown.category === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{shown.category}</Text>}
-      </View>
-      <DayQuestion today={expenses.today} choice={day} other={other} error={shown.spentOn} onChoice={(next) => {
-        setDay(next);
-        clear(["spentOn"]);
-      }} onOther={(picked) => {
-        setOther(picked);
-        clear(["spentOn"]);
-      }} />
-      {policy === null ? null : <Note kind="warn">{policy}</Note>}
+      {shown.invoice === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{shown.invoice}</Text>}
+      {read === "reading" || settled?.kind === "refused" ? null : (
+        <>
+          <TextField label={known === null ? "¿Cuánto pagó?" : "¿Cuánto pide?"} decimal value={amount} error={shown.amount} onChange={(typed) => {
+            setAmount(typed);
+            clear(["amount"]);
+          }} />
+          {known === null ? null : <Text style={[styles.help, { color: theme.ink2 }]}>Puede pedir menos que el total, no más.</Text>}
+          <View style={styles.question}>
+            <Text style={[styles.label, { color: theme.ink2 }]}>{known !== null && known.categoryId !== null && known.categoryId === categoryId ? "¿De qué fue? · sugerida por la factura" : "¿De qué fue?"}</Text>
+            <RadioPills options={expenses.categories.map((option) => ({ value: option.id, label: option.name }))} value={categoryId} onChange={(chosen) => {
+              setCategoryId(chosen);
+              clear(["category"]);
+            }} />
+            {shown.category === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{shown.category}</Text>}
+          </View>
+          {known !== null ? null : (
+            <DayQuestion today={expenses.today} choice={day} other={other} error={shown.spentOn} onChoice={(next) => {
+              setDay(next);
+              clear(["spentOn"]);
+            }} onOther={(picked) => {
+              setOther(picked);
+              clear(["spentOn"]);
+            }} />
+          )}
+          {invoice === null ? null : <PdfRow pdf={pdf} onAdd={onAddPdf} />}
+          {policy === null ? null : <Note kind="warn">{policy}</Note>}
+        </>
+      )}
       {bare ? <Note kind="info">Se guarda en «Por enviar» con «Falta comprobante». No entra en un reembolso hasta que le agregue la foto o la factura.</Note> : null}
       {notice === null ? null : <Note kind="warn">{notice}</Note>}
-      <Button title={bare ? "Guardar sin comprobante" : "Guardar gasto"} disabled={busy} onPress={() => void save()} />
+      <Button title={bare ? "Guardar sin comprobante" : "Guardar gasto"} disabled={busy || read === "reading" || settled?.kind === "refused"} onPress={() => void save()} />
     </Sheet>
   );
 }
@@ -219,4 +326,8 @@ const styles = StyleSheet.create({
   headTitle: { fontSize: 17, lineHeight: 22, fontWeight: "600" },
   headLine: { fontSize: 14, lineHeight: 19 },
   headAction: { fontSize: 17, fontWeight: "600" },
+  card: { flexDirection: "column", alignItems: "stretch", gap: spacing.sm },
+  read: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
+  readValue: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: "600", textAlign: "right" },
+  help: { fontSize: 13, lineHeight: 18, marginHorizontal: spacing.md, marginTop: -10 },
 });
