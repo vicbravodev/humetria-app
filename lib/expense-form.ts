@@ -1,9 +1,7 @@
 import type { PaidWith } from "./expense-drafts";
-import type { Draft, ExpenseLimits, LineDraft, NoInvoice, PickedReceipt, ReimbursementDraft } from "./expenses";
+import type { Draft, ExpenseLimits, NoInvoice, PickedReceipt } from "./expenses";
 
-export type { LineDraft } from "./expenses";
-
-/* A reimbursement before it is sent: the same checks as the server's (PortalExpenseRequest), in its words. */
+/* An expense before it is kept or sent: the same checks as the server's, in its words. */
 
 /** The most pixels the server takes in a photo (ReceiptFiles): a 48 MP photo from the library is refused. */
 const MAX_PIXELS = 25_000_000;
@@ -49,97 +47,6 @@ export function fileProblem(file: PickedReceipt, limits: ExpenseLimits): string 
   if (file.pixels !== null && file.pixels > MAX_PIXELS) return "Esta foto es demasiado grande (más de 25 megapíxeles). Tome la foto con la cámara de la app.";
   if (over(limits.photoKb)) return `La foto debe pesar menos de ${megabytes(limits.photoKb)} MB. Tome la foto con la cámara de la app.`;
   return null;
-}
-
-/** The cap of the line's category when the amount passes it (then the line needs why), or null. */
-export function overrunCap(line: LineDraft, caps: Record<string, string>): string | null {
-  const cap = line.categoryId === null ? undefined : caps[line.categoryId];
-  if (cap === undefined) return null;
-  const amount = toCents(line.amount);
-  const limit = toCents(cap);
-  return amount !== null && limit !== null && amount > limit ? cap : null;
-}
-
-export type LineField = "category" | "amount" | "spentOn" | "description" | "overrunReason" | "receipt" | "invoice";
-export type LineErrors = Partial<Record<LineField, string>>;
-
-export interface FormContext {
-  today: string;
-  caps: Record<string, string>;
-  limits: ExpenseLimits;
-}
-
-/** What is missing or wrong in a line, by field, in the portal's words. */
-export function lineProblems(line: LineDraft, context: FormContext): LineErrors {
-  const problems: LineErrors = {};
-  if (line.categoryId === null && line.invoice === null) problems.category = "Elija la categoría de este concepto.";
-  const cents = toCents(line.amount);
-  if (cents === null || cents <= 0) problems.amount = "Escriba un monto mayor a cero, en pesos, como 1500.50.";
-  if (line.spentOn === "") problems.spentOn = "Escriba el día del gasto.";
-  else if (line.spentOn > context.today) problems.spentOn = "El día del gasto no puede ser después de hoy.";
-  if (overrunCap(line, context.caps) !== null && line.overrunReason.trim() === "") {
-    problems.overrunReason = "Este gasto pasa de lo que permite su política. Cuéntenos por qué se pasó.";
-  }
-  if (line.receipt === null && line.invoice === null) problems.receipt = "Cada gasto necesita su comprobante.";
-  const receipt = line.receipt === null ? null : fileProblem(line.receipt, context.limits);
-  if (receipt !== null) problems.receipt = receipt;
-  const invoice = line.invoice === null ? null : fileProblem(line.invoice, context.limits);
-  if (invoice !== null) problems.invoice = invoice;
-  return problems;
-}
-
-/** What is wrong with the request as a whole (`fields`, by the server's names) and with each line. */
-export function draftProblems(draft: ReimbursementDraft, context: FormContext): { fields: Record<string, string>; lines: LineErrors[] } {
-  const fields: Record<string, string> = {};
-  const reason = draft.reason.trim();
-  if (reason === "") fields["reason"] = "El campo motivo es obligatorio.";
-  else if (reason.length < 5) fields["reason"] = "El campo motivo debe tener al menos 5 caracteres.";
-  if (draft.lines.length === 0) fields["lines"] = "Agregue al menos un gasto con su comprobante.";
-  if (draft.lines.length > context.limits.maxLines) fields["lines"] = `Una solicitud lleva a lo más ${String(context.limits.maxLines)} conceptos.`;
-  return { fields, lines: draft.lines.map((line) => lineProblems(line, context)) };
-}
-
-export function hasProblems(problems: { fields: Record<string, string>; lines: LineErrors[] }): boolean {
-  return Object.keys(problems.fields).length > 0 || problems.lines.some((line) => Object.keys(line).length > 0);
-}
-
-/** The first and the last day spent: the days the request covers. */
-export function spanOf(lines: readonly LineDraft[]): { startsOn: string; endsOn: string } {
-  const days = lines.map((line) => line.spentOn).filter((day) => day !== "").sort();
-  return { startsOn: days[0] ?? "", endsOn: days.at(-1) ?? "" };
-}
-
-const LINE_FIELDS: Partial<Record<string, LineField>> = {
-  category_id: "category",
-  amount: "amount",
-  spent_on: "spentOn",
-  description: "description",
-  overrun_reason: "overrunReason",
-};
-
-/** The server's refusals (`lines.1.amount`, `receipt_1`, `reason`…) under each line, and the rest on the request. */
-export function refusalsFrom(refused: Record<string, string>): { fields: Record<string, string>; lines: Record<number, LineErrors> } {
-  const fields: Record<string, string> = {};
-  const lines: Record<number, LineErrors> = {};
-  for (const [key, message] of Object.entries(refused)) {
-    const ofLine = /^lines\.(\d+)\.([a-z_]+)$/.exec(key);
-    const file = /^(receipt|invoice)_(\d+)$/.exec(key);
-    const index = ofLine?.[1] ?? file?.[2];
-    const field = ofLine === null ? (file?.[1] === "invoice" ? "invoice" : file === null ? undefined : "receipt") : LINE_FIELDS[ofLine[2] ?? ""];
-    if (index === undefined || field === undefined) {
-      fields[key] = message;
-      continue;
-    }
-    lines[Number(index)] = { ...lines[Number(index)], [field]: message };
-  }
-  return { fields, lines };
-}
-
-const USED = ["Este comprobante ya se presentó en otro gasto.", "Esta factura ya se usó."];
-
-/** A receipt or an invoice the server says was used: this request may have gone already (a send that seemed to fail). */
-export function seemsSent(refused: Record<string, string>): boolean {
-  return Object.entries(refused).some(([key, message]) => /^(receipt|invoice)_\d+$/.test(key) && USED.includes(message));
 }
 
 /* Gastos v2: an expense kept to ask for later («Por enviar») and what it takes to ask for it. */

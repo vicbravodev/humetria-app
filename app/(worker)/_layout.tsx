@@ -18,7 +18,6 @@ export default function WorkerLayout() {
       <Stack.Screen name="vacations/request" options={{ presentation: "modal" }} />
       <Stack.Screen name="expenses/index" />
       <Stack.Screen name="expenses/[id]" />
-      <Stack.Screen name="expenses/new" options={{ presentation: "modal" }} />
       <Stack.Screen name="expenses/capture" options={{ presentation: "fullScreenModal" }} />
       <Stack.Screen name="expenses/send" options={{ presentation: "modal" }} />
       <Stack.Screen name="expenses/advance" options={{ presentation: "modal" }} />

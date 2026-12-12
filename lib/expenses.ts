@@ -1,10 +1,9 @@
 import type { WorkerSession } from "../types/worker";
-import { ApiError, apiFetch, apiUpload } from "./api";
-import { plainAmount, spanOf } from "./expense-form";
+import { ApiError, apiFetch } from "./api";
 import { isRecord } from "./guards";
-import { withFreshProof, withProof } from "./proof";
+import { withFreshProof } from "./proof";
 
-/* «Mis gastos» (docs/api/gastos.md in the backend): the person's own requests, one of them, a reimbursement and a cancel. */
+/* «Mis gastos» (docs/api/gastos.md in the backend): the person's own requests, one of them, and a cancel. */
 
 export interface Named {
   id: string;
@@ -190,25 +189,6 @@ export interface PickedReceipt {
   mimeType: string | null;
 }
 
-/** A line as the person writes it: the amount as typed, the receipt (photo or PDF) and the invoice (XML). */
-export interface LineDraft {
-  /** Only for the screen's list. */
-  key: string;
-  categoryId: string | null;
-  amount: string;
-  spentOn: string;
-  description: string;
-  overrunReason: string;
-  receipt: PickedReceipt | null;
-  invoice: PickedReceipt | null;
-}
-
-export interface ReimbursementDraft {
-  reason: string;
-  projectId: string | null;
-  lines: LineDraft[];
-}
-
 type Renewed = (session: WorkerSession) => Promise<void>;
 
 function path(slug: string, rest: string): string {
@@ -324,31 +304,6 @@ export async function append(form: FormData, field: string, file: Pick<PickedRec
 }
 
 /**
- * The request as the portal sends it (snake_case, contract §3): each line's fields under `lines[n]`, nothing more inside a
- * line, and its files beside it as `invoice_n` (the XML) and `receipt_n` (a photo or a PDF). The days of the request are the
- * first and the last day spent.
- */
-export async function reimbursementForm(draft: ReimbursementDraft): Promise<FormData> {
-  const form = new FormData();
-  const { startsOn, endsOn } = spanOf(draft.lines);
-  form.append("reason", draft.reason.trim());
-  if (draft.projectId !== null) form.append("project_id", draft.projectId);
-  form.append("starts_on", startsOn);
-  form.append("ends_on", endsOn);
-  for (const [index, line] of draft.lines.entries()) {
-    const field = (name: string) => `lines[${String(index)}][${name}]`;
-    if (line.categoryId !== null) form.append(field("category_id"), line.categoryId);
-    form.append(field("amount"), plainAmount(line.amount) ?? line.amount);
-    form.append(field("spent_on"), line.spentOn);
-    if (line.description.trim() !== "") form.append(field("description"), line.description.trim());
-    if (line.overrunReason.trim() !== "") form.append(field("overrun_reason"), line.overrunReason.trim());
-    if (line.invoice !== null) await append(form, `invoice_${String(index)}`, line.invoice);
-    if (line.receipt !== null) await append(form, `receipt_${String(index)}`, line.receipt);
-  }
-  return form;
-}
-
-/**
  * What the server refused, by field: `expense_refused`, or `center_disabled` (Gastos off in the person's center, said on
  * `request`); null for any other failure.
  */
@@ -357,25 +312,6 @@ export function refusedFields(error: unknown): Record<string, string> | null {
   const fields: Record<string, string> = {};
   for (const [key, value] of Object.entries(error.body["fields"])) if (typeof value === "string") fields[key] = value;
   return fields;
-}
-
-export type SubmitResult = { kind: "sent"; id: string } | { kind: "refused"; fields: Record<string, string> };
-
-/**
- * Asks for a reimbursement, with recent proof. The form is built inside the call: when the server asks for proof, the
- * second try reads the files again.
- */
-export async function submitReimbursement(session: WorkerSession, draft: ReimbursementDraft, onRenewed: Renewed): Promise<SubmitResult> {
-  let sent: unknown;
-  try {
-    sent = await withProof(session, (token) => apiUpload(path(session.slug, "expenses/requests"), () => reimbursementForm(draft), token), onRenewed);
-  } catch (error) {
-    const fields = refusedFields(error);
-    if (fields === null) throw error;
-    return { kind: "refused", fields };
-  }
-  if (!isRecord(sent) || typeof sent["id"] !== "string") throw new ApiError("invalid_response", 201);
-  return { kind: "sent", id: sent["id"] };
 }
 
 export type ExpenseCancelResult = { kind: "cancelled" } | { kind: "refused"; reason: string };
