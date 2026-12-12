@@ -11,7 +11,7 @@ import { Note } from "../../lib/components/Note";
 import { RadioPills } from "../../lib/components/RadioPills";
 import { Sheet } from "../../lib/components/Sheet";
 import { TextField } from "../../lib/components/TextField";
-import { addDays, dateOf, dayOf } from "../../lib/calendar";
+import { addDays, dateOf, dayOf, utcDayOf } from "../../lib/calendar";
 import { readInvoice, type ReadInvoice } from "../../lib/expense-drafts";
 import { errorMessage } from "../../lib/error-messages";
 import { captureProblems, overrunBy, plainAmount, type CaptureErrors } from "../../lib/expense-form";
@@ -92,7 +92,7 @@ function DayQuestion({ today, choice, other, error, onChoice, onOther }: { today
             dismissButtonLabel="Cancelar"
             onDateSelected={(date) => {
               setDialog(false);
-              onOther(dayOf(date));
+              onOther(utcDayOf(date));
             }}
             onDismissRequest={() => {
               setDialog(false);

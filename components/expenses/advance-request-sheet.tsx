@@ -15,7 +15,7 @@ import { Note } from "../../lib/components/Note";
 import { RadioPills } from "../../lib/components/RadioPills";
 import { Sheet } from "../../lib/components/Sheet";
 import { TextField } from "../../lib/components/TextField";
-import { dateOf, dayOf } from "../../lib/calendar";
+import { dateOf, dayOf, utcDayOf } from "../../lib/calendar";
 import { errorMessage } from "../../lib/error-messages";
 import { askAdvance } from "../../lib/expense-advances";
 import { overrunBy, pesos, toCents } from "../../lib/expense-form";
@@ -89,7 +89,7 @@ function DayField({ testID, label, day, from, today, onPick }: { testID: string;
                 dismissButtonLabel="Cancelar"
                 onDateSelected={(date) => {
                   setDialog(false);
-                  onPick(dayOf(date));
+                  onPick(utcDayOf(date));
                 }}
                 onDismissRequest={() => {
                   setDialog(false);

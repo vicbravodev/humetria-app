@@ -90,3 +90,8 @@ export function dateOf(day: string): Date {
 export function dayOf(date: Date): string {
   return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+
+/** The day Material's date picker gave (Android): it counts days at midnight UTC, which a phone west of UTC reads as the evening before. */
+export function utcDayOf(date: Date): string {
+  return iso(date);
+}

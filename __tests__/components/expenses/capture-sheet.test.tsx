@@ -29,10 +29,11 @@ interface PickerProps {
 }
 jest.mock("@expo/ui/swift-ui", () => {
   const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { phoneDate, TOKYO } = jest.requireActual<typeof import("../../support/phone-date")>("../../support/phone-date");
   return {
     Host: ({ children }: { children: ReactNode }) => children,
     DatePicker: ({ onDateChange }: PickerProps) => (
-      <Pressable accessibilityLabel="ios-day" onPress={() => onDateChange?.(new Date(2026, 9, 27, 12))}>
+      <Pressable accessibilityLabel="ios-day" onPress={() => onDateChange?.(phoneDate(TOKYO, Date.UTC(2026, 9, 26, 15)))}>
         <Text>día</Text>
       </Pressable>
     ),
@@ -41,10 +42,11 @@ jest.mock("@expo/ui/swift-ui", () => {
 jest.mock("@expo/ui/swift-ui/modifiers", () => ({ datePickerStyle: jest.fn(), labelsHidden: jest.fn(), environment: jest.fn() }));
 jest.mock("@expo/ui/jetpack-compose", () => {
   const { Pressable } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { phoneDate, MEXICO } = jest.requireActual<typeof import("../../support/phone-date")>("../../support/phone-date");
   return {
     Host: ({ children }: { children: ReactNode }) => children,
     DatePickerDialog: ({ onDateSelected }: PickerProps) => (
-      <Pressable accessibilityLabel="android-day" onPress={() => onDateSelected?.(new Date(2026, 9, 26, 12))} />
+      <Pressable accessibilityLabel="android-day" onPress={() => onDateSelected?.(phoneDate(MEXICO, Date.UTC(2026, 9, 26)))} />
     ),
   };
 });
@@ -178,6 +180,7 @@ describe("CaptureSheet", () => {
     });
   });
 
+  // SwiftUI keeps the hour it was given: the day is the phone's own, read where the phone is (here a phone in Tokyo at 0:00).
   it("takes another day from the phone's date picker, never after today", async () => {
     await open();
     await fireEvent.press(screen.getByRole("radio", { name: "Alimentos" }));
@@ -193,7 +196,8 @@ describe("CaptureSheet", () => {
     expect(jest.mocked(keepExpense).mock.calls[0]?.[1].fields.spentOn).toBe("2026-10-27");
   });
 
-  it("opens Material's date dialog on Android and says the day it took", async () => {
+  // Material gives the day at 0:00 UTC: a phone in México reads it as the evening before.
+  it("opens Material's date dialog on Android and says the day it took, not the one before", async () => {
     Platform.OS = "android";
     await open();
     await fireEvent.press(screen.getByRole("radio", { name: "Otro día" }));

@@ -9,6 +9,7 @@ import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
 import { askAdvance } from "../../../lib/expense-advances";
 import { EXPENSES } from "../../support/expenses";
+import { MEXICO, phoneDate, TOKYO } from "../../support/phone-date";
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(() => Promise.resolve(null)),
@@ -122,17 +123,18 @@ describe("Pedir anticipo", () => {
     }, expect.any(Function));
   });
 
+  // SwiftUI keeps the hour it was given: the day is the phone's own, read where the phone is (here a phone in Tokyo at 0:00).
   it("takes the days from today on, and the last one never before the first", async () => {
     await open();
     const first = within(screen.getByTestId("starts-on")).getByLabelText("día");
     expect(first.props.accessibilityHint).toBe("2026-11-02");
 
-    mockPick.next = new Date(2026, 10, 14, 12);
+    mockPick.next = phoneDate(TOKYO, Date.UTC(2026, 10, 13, 15));
     await fireEvent.press(first);
 
     const last = within(screen.getByTestId("ends-on")).getByLabelText("día");
     expect(last.props.accessibilityHint).toBe("2026-11-14");
-    mockPick.next = new Date(2026, 10, 16, 12);
+    mockPick.next = phoneDate(TOKYO, Date.UTC(2026, 10, 15, 15));
     await fireEvent.press(last);
     await fireEvent.changeText(screen.getByLabelText("¿Para qué es?"), "Feria industrial en León");
     await concept(0, "Alimentos", "100");
@@ -144,13 +146,14 @@ describe("Pedir anticipo", () => {
     expect(jest.mocked(askAdvance).mock.calls[0]?.[1]).toMatchObject({ startsOn: "2026-11-14", endsOn: "2026-11-16" });
   });
 
-  it("opens Android's date dialog from each day, from today on", async () => {
+  // Material gives the day at 0:00 UTC: a phone in México reads it as the evening before.
+  it("opens Android's date dialog from each day, from today on, and takes the day it gave, not the one before", async () => {
     Platform.OS = "android";
     await open();
 
     await fireEvent.press(screen.getByRole("button", { name: "Del 2 nov" }));
     expect(screen.getByLabelText("android-day").props.accessibilityHint).toBe("2026-11-02");
-    mockPick.next = new Date(2026, 10, 20, 12);
+    mockPick.next = phoneDate(MEXICO, Date.UTC(2026, 10, 20));
     await fireEvent.press(screen.getByLabelText("android-day"));
 
     expect(screen.queryByLabelText("android-day")).toBeNull();
