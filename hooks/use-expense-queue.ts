@@ -11,7 +11,7 @@ import { EXPENSES_ROOT, expenseStore, type CaptureInput, type ExpenseStore } fro
 import { runExpenseUpload, type Read, type Uploaded } from "../lib/expenses-offline/upload";
 import { asyncStore } from "../lib/offline/async-store";
 import type { WorkerSession } from "../types/worker";
-import { keepExpensesCopy, phoneOwner } from "./use-expenses";
+import { expenseCopies, keepExpensesCopy, phoneOwner } from "./use-expenses";
 import { useSession } from "./use-session";
 
 /*
@@ -126,6 +126,20 @@ export async function sendToPending(session: WorkerSession, id: string): Promise
   await expenseQueueFor(session.slug).put(toPending(entry));
   await refreshExpenseQueue(session.slug);
   void syncExpenses(session).catch(() => undefined);
+}
+
+/** How many of the person's expenses are still on the phone only (waiting, or not taken). */
+export async function waitingCount(slug: string): Promise<number> {
+  const owner = await phoneOwner();
+  return owner === null ? 0 : expenseQueueFor(slug).count(owner);
+}
+
+/** «Quitar este teléfono», once the server let the key go: what waits, its files and the copies go too. */
+export async function forgetExpenses(slug: string): Promise<void> {
+  const owner = await phoneOwner();
+  if (owner !== null) await expenseQueueFor(slug).forget(owner);
+  await expenseCopies(slug).forget();
+  await refreshExpenseQueue(slug);
 }
 
 /** Uploads when the app opens, each time it comes back to the front and each minute while one waits. */

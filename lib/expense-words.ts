@@ -126,6 +126,11 @@ export const QUEUE_WORDS = {
   noCopy: "Abra Mis gastos una vez con señal para poder guardar gastos sin ella",
 };
 
+/** «Quitar este teléfono» with expenses that did not go up: they go with the phone's key. */
+export function unsentOnRemoval(count: number): string {
+  return count === 1 ? "Tiene 1 gasto sin subir; se borrará." : `Tiene ${String(count)} gastos sin subir; se borrarán.`;
+}
+
 /** A request in «Enviados», under its reason: «$3,350.00 · del 28 al 29 oct». */
 export function sentLine(row: Pick<ExpenseRow, "amount" | "startsOn" | "endsOn">, today: string): string {
   return `${money(row.amount)} · ${shortSpan(row.startsOn, row.endsOn, today)}`;

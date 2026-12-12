@@ -1,15 +1,20 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { Platform } from "react-native";
 
 import AccountScreen from "../../../components/account/account-screen";
+import { expenseQueueFor } from "../../../hooks/use-expense-queue";
+import { expenseCopies } from "../../../hooks/use-expenses";
 import { useSession } from "../../../hooks/use-session";
 import { removePhone, signOut } from "../../../lib/account";
 import { ApiError, apiFetch } from "../../../lib/api";
 import { chooseLook } from "../../../lib/appearance";
 import { forgetDevice, readDevice } from "../../../lib/auth";
 import { runningUpdate } from "../../../lib/fresh-update";
+import { EXPENSES } from "../../support/expenses";
+import { memoryFiles } from "../../support/memory-files";
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   jest.requireActual<object>("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -24,6 +29,8 @@ jest.mock("../../../lib/api", () => ({
   apiFetch: jest.fn(),
 }));
 jest.mock("../../../lib/account");
+const mockFiles = memoryFiles();
+jest.mock("../../../lib/expenses-offline/files", () => ({ deviceFiles: () => mockFiles }));
 jest.mock("../../../lib/fresh-update", () => ({ runningUpdate: jest.fn(() => ""), currentLaunch: jest.fn(() => ({ enabled: false, embedded: true, createdAt: null })) }));
 jest.mock("../../../lib/auth");
 jest.mock("../../../lib/appearance", () => ({
@@ -69,8 +76,10 @@ async function renderAccount() {
   );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await AsyncStorage.clear();
+  mockFiles.paths.clear();
   jest.mocked(apiFetch).mockResolvedValue({
     now: "2026-12-07T15:00:00Z",
     company: { slug: "acme", name: "Constructora Acme" },
@@ -265,5 +274,103 @@ describe("Cuenta", () => {
     expect(await screen.findByText("Revise su conexión e intente de nuevo.")).toBeTruthy();
     expect(forgetDevice).not.toHaveBeenCalled();
     expect(useSession.getState().session).toEqual(session);
+  });
+
+});
+
+const HOME_WITH_EXPENSES = {
+  company: { name: "Constructora Acme", initials: "CA", logo: null, logoDark: null, colors: null },
+  person: { firstName: "María", fullName: "María López" },
+  sections: [{ key: "expenses", label: "Mis gastos", description: "Sus anticipos y lo que ha pedido", pending: 0 }],
+};
+
+async function waiting(count: number) {
+  for (let index = 0; index < count; index += 1) {
+    await expenseQueueFor("acme").capture({
+      id: `0a000000-0000-4000-8000-00000000000${String(index)}`,
+      owner: "k-1",
+      now: 1_797_000_000_000 + index,
+      target: { kind: "pending" },
+      fields: { amount: "350", categoryId: "c-food", spentOn: "2026-12-11", description: "", overrunReason: "" },
+      invoice: null,
+      receipt: { uri: `file:///cache/${String(index)}.jpg`, name: "ticket.jpg", kind: "photo" },
+    });
+  }
+}
+
+describe("Cuenta and «Por subir»", () => {
+  it("keeps a copy of what it shows of the start, for no signal", async () => {
+    await renderAccount();
+    await screen.findByRole("button", { name: "Mis avisos" });
+
+    await waitFor(async () => {
+      expect(await expenseCopies("acme").readHome("k-1")).toMatchObject({ person: { fullName: "María López" }, sections: [] });
+    });
+  });
+
+  it("opens with no signal from that copy, «Mis gastos» still there", async () => {
+    await expenseCopies("acme").saveHome("k-1", HOME_WITH_EXPENSES);
+    jest.mocked(apiFetch).mockRejectedValue(new ApiError("network_error", 0));
+
+    await renderAccount();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Mis gastos" }));
+    expect(router.push).toHaveBeenCalledWith("/expenses");
+    expect(screen.getByText("María López")).toBeTruthy();
+  });
+
+  it("says how many expenses have not gone up before removing the phone, and drops them with the copies once removed", async () => {
+    await waiting(3);
+    await expenseCopies("acme").saveIndex("k-1", EXPENSES);
+    await renderAccount();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Quitar este teléfono" }));
+    expect(await screen.findByText(/Tiene 3 gastos sin subir; se borrarán\./)).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar" }));
+
+    await waitFor(() => {
+      expect(useSession.getState().session).toBeNull();
+    });
+    expect(await expenseQueueFor("acme").count("k-1")).toBe(0);
+    expect(mockFiles.paths.size).toBe(0);
+    expect(await expenseCopies("acme").readIndex("k-1")).toBeNull();
+    expect(await expenseCopies("acme").readHome("k-1")).toBeNull();
+    expect(forgetDevice).toHaveBeenCalled();
+  });
+
+  it("says one in the singular", async () => {
+    await waiting(1);
+    await renderAccount();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Quitar este teléfono" }));
+
+    expect(await screen.findByText(/Tiene 1 gasto sin subir; se borrará\./)).toBeTruthy();
+  });
+
+  it("keeps them when the phone could not be removed", async () => {
+    jest.mocked(removePhone).mockRejectedValue(new ApiError("network_error", 0));
+    await waiting(2);
+    await renderAccount();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Quitar este teléfono" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Quitar" }));
+
+    expect(await screen.findByText("Revise su conexión e intente de nuevo.")).toBeTruthy();
+    expect(await expenseQueueFor("acme").count("k-1")).toBe(2);
+  });
+
+  it("keeps them on «Salir»", async () => {
+    await waiting(2);
+    await renderAccount();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Salir" }));
+    const [, confirm] = screen.getAllByRole("button", { name: "Salir" });
+    if (confirm === undefined) throw new Error("No confirmation");
+    await fireEvent.press(confirm);
+
+    await waitFor(() => {
+      expect(useSession.getState().session).toBeNull();
+    });
+    expect(await expenseQueueFor("acme").count("k-1")).toBe(2);
   });
 });

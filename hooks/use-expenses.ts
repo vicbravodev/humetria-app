@@ -1,12 +1,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 
 import { ApiError } from "../lib/api";
 import { readDevice } from "../lib/auth";
 import { fetchExpenseRequest, fetchExpenses, type Expenses } from "../lib/expenses";
-import { expenseSnapshots } from "../lib/expenses-offline/snapshot";
+import { expenseSnapshots, type HomeCopy } from "../lib/expenses-offline/snapshot";
 import { EXPENSES_ROOT } from "../lib/expenses-offline/store";
 import { asyncStore } from "../lib/offline/async-store";
-import type { WorkerSession } from "../types/worker";
+import type { HomeData, WorkerSession } from "../types/worker";
 
 /** The person on this phone, as «Por subir» and its copies know them: the phone's key. Null with no key. */
 export async function phoneOwner(): Promise<string | null> {
@@ -66,4 +67,30 @@ export function useExpenseRequest(session: WorkerSession | null, id: string) {
     retry: false,
     placeholderData: keepPreviousData,
   });
+}
+
+/**
+ * What Cuenta draws of the start with no signal: the last copy, kept each time the start is read. Null while there is
+ * signal, or when there is no copy of this key.
+ */
+export function useHomeCopy(session: WorkerSession | null, home: HomeData | undefined, failure: unknown): HomeCopy | null {
+  const slug = session?.slug ?? null;
+
+  useEffect(() => {
+    if (slug === null || home === undefined) return;
+    void phoneOwner().then(async (owner) => {
+      if (owner !== null) await expenseCopies(slug).saveHome(owner, home).catch(() => undefined);
+    });
+  }, [slug, home]);
+
+  const offline = home === undefined && failure instanceof ApiError && failure.code === "network_error";
+  const { data } = useQuery({
+    queryKey: ["expenses", "home-copy", slug],
+    queryFn: async () => {
+      const owner = await phoneOwner();
+      return slug === null || owner === null ? null : expenseCopies(slug).readHome(owner);
+    },
+    enabled: offline && slug !== null,
+  });
+  return offline ? (data ?? null) : null;
 }
