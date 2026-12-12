@@ -1,8 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
+import { PendingRow, type RowNote } from "./pending-row";
+import { StepsCard } from "./steps-card";
 import { useExpenseRequest } from "../../hooks/use-expenses";
 import { useSession } from "../../hooks/use-session";
 import { Badge } from "../../lib/components/Badge";
@@ -13,9 +15,10 @@ import { LoadState } from "../../lib/components/LoadState";
 import { Note } from "../../lib/components/Note";
 import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
-import { EXPENSE_STATUS_TONE, money, receiptsWords } from "../../lib/expense-words";
+import { reimbursementSteps } from "../../lib/expense-steps";
+import { EXPENSE_STATUS_TONE, holderLine, lineReceipt, money, receiptsWords, rowLine, sentSummary } from "../../lib/expense-words";
 import { cancelExpense, type ExpenseDetail, type ExpenseLine } from "../../lib/expenses";
-import { MIN_TOUCH_TARGET, spacing, useTheme } from "../../lib/tokens";
+import { fonts, MIN_TOUCH_TARGET, radius, spacing, useTheme } from "../../lib/tokens";
 import { dateSpan } from "../../lib/vacation-words";
 import type { WorkerSession } from "../../types/worker";
 
@@ -132,6 +135,90 @@ function Detail({ session, detail, sent, onChanged }: { session: WorkerSession; 
   );
 }
 
+/** What a line of a reimbursement says under it: why it was rejected (red), or why it passed the policy (amber). */
+function lineNote(line: ExpenseLine): RowNote | null {
+  if (line.status === "rejected") return { text: line.rejectionReason ?? "Se rechazó este comprobante.", tone: "danger" };
+  if (line.exceedsPolicy && line.overrunReason !== null) return { text: `Pasa de su política: ${line.overrunReason}`, tone: "warn" };
+  return null;
+}
+
+/**
+ * A reimbursement sent (GV2Detalle): its reason as the title; a card with the amount, its days, the steps and who has it; each
+ * expense drawn as in «Por enviar»; and «Cancelar este reembolso», which says how much and that the expenses do not go back.
+ */
+function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSession; detail: ExpenseDetail; onChanged: () => Promise<unknown> }) {
+  const theme = useTheme();
+  const setSession = useSession((state) => state.setSession);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const { request, lines } = detail;
+  const holder = holderLine(request);
+  const days = lines.flatMap((line) => (line.spentOn === null ? [] : [line.spentOn]));
+
+  async function cancel() {
+    setAsking(false);
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await cancelExpense(session, request.id, setSession);
+      if (result.kind === "refused") {
+        setNotice(result.reason);
+        return;
+      }
+      await onChanged();
+    } catch (error) {
+      setNotice(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={styles.page}>
+      <Screen title={request.reason} onBack={() => {
+        router.back();
+      }}>
+        <View style={[styles.card, { backgroundColor: Platform.OS === "android" ? theme.container : theme.card, borderRadius: radius.card }]}>
+          <Text style={[styles.amount, { color: theme.ink }]}>{money(request.amount)}</Text>
+          <Text style={[styles.summary, { color: theme.ink2 }]}>{sentSummary({ days, count: lines.length, askedOn: request.askedOn }, detail.today)}</Text>
+          <StepsCard steps={reimbursementSteps(request, lines)} />
+          {holder === null ? null : <Text style={[styles.holder, { color: theme.ink2 }]}>{holder}</Text>}
+        </View>
+        <ListGroup title="Gastos">
+          <View style={styles.lines}>
+            {lines.map((line, index) => (
+              <PendingRow
+                key={line.id}
+                first={index === 0}
+                category={line.category}
+                line={line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, lineReceipt(line.receipts), detail.today, "list")}
+                amount={line.amount}
+                receipt={lineReceipt(line.receipts)}
+                note={lineNote(line)}
+              />
+            ))}
+          </View>
+        </ListGroup>
+        {notice === null ? null : <Note kind="warn">{notice}</Note>}
+        {detail.canCancel ? <Button kind="plain" danger title="Cancelar este reembolso" disabled={busy} onPress={() => {
+          setAsking(true);
+        }} /> : null}
+      </Screen>
+      {asking ? (
+        <Dialog
+          title={`¿Cancelar el reembolso de ${money(request.amount)}?`}
+          body="Ya no lo revisará nadie. Sus gastos no regresan a «Por enviar» y sus facturas quedan libres para usarlas otra vez."
+          buttons={[
+            { label: "No", onPress: () => { setAsking(false); } },
+            { label: "Sí, cancelar", primary: true, danger: true, onPress: () => void cancel() },
+          ]}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 /** One request of the person: what it asks, who has it, each expense with its receipt, and «Cancelar solicitud». */
 export default function DetailScreen() {
   const session = useSession((state) => state.session);
@@ -152,7 +239,9 @@ export default function DetailScreen() {
       />
     );
   }
-  return <Detail session={session} detail={data} sent={sent === "1"} onChanged={() => queryClient.invalidateQueries({ queryKey: ["expenses"] })} />;
+  const onChanged = () => queryClient.invalidateQueries({ queryKey: ["expenses"] });
+  if (data.request.kind === "reimbursement") return <ReimbursementDetail session={session} detail={data} onChanged={onChanged} />;
+  return <Detail session={session} detail={data} sent={sent === "1"} onChanged={onChanged} />;
 }
 
 const styles = StyleSheet.create({
@@ -161,4 +250,9 @@ const styles = StyleSheet.create({
   line: { minHeight: MIN_TOUCH_TARGET + 12, paddingHorizontal: spacing.md, paddingVertical: 10, gap: 2 },
   lineTitle: { fontSize: 17, fontWeight: "400" },
   lineText: { fontSize: 14, fontWeight: "400" },
+  card: { padding: spacing.md, gap: 10 },
+  amount: { fontFamily: fonts.bold, fontSize: 40, lineHeight: 46, fontVariant: ["tabular-nums"] },
+  summary: { fontSize: 15, lineHeight: 20, marginTop: -6 },
+  holder: { fontSize: 14, lineHeight: 19 },
+  lines: { paddingHorizontal: spacing.md },
 });
