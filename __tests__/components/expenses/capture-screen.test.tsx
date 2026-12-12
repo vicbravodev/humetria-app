@@ -8,7 +8,7 @@ import { pickFromPhotos } from "../../../components/expenses/receipt-picker";
 import { useSession } from "../../../hooks/use-session";
 import { attachPendingReceipt } from "../../../lib/expense-drafts";
 import type { PickedReceipt } from "../../../lib/expenses";
-import { DRAFTS, EXPENSES } from "../../support/expenses";
+import { DRAFTS, EXPENSES, OPEN_ADVANCE } from "../../support/expenses";
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(() => Promise.resolve(null)),
@@ -86,5 +86,16 @@ describe("expenses/capture", () => {
     await renderScreen();
 
     expect(await screen.findByText("Elegida de Fotos")).toBeTruthy();
+  });
+
+  it("keeps the new expense in the advance it names, without asking", async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ advance: OPEN_ADVANCE.id });
+    mockState.expenses = { ...EXPENSES, openAdvances: [OPEN_ADVANCE], offline: false };
+    await renderScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante después" }));
+
+    expect(screen.queryByText("¿Es del anticipo o para reembolso?")).toBeNull();
+    expect(screen.getByRole("button", { name: "Guardar en el anticipo" })).toBeTruthy();
   });
 });

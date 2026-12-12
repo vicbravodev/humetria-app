@@ -32,6 +32,8 @@ interface CaptureFlowProps {
   attach: string | null;
   /** «Elegir de Fotos» or «Subir factura XML» from the list's menu: that picker opens first; closed, nothing opens. */
   start?: "photos" | "xml" | null;
+  /** «Agregar gasto» of an advance: the new expense goes to it, without asking. */
+  advance?: string | null;
   onDone: () => void;
   /** The receipt went up with the expense kept (attach): the list reads again. */
   onAttached: () => void;
@@ -57,7 +59,7 @@ function filesOf(file: PickedReceipt, note: string | null): Files {
  * mounted while the camera opens again, so what was written stays. With `attach`, the receipt goes to an expense already
  * kept, which needs signal; the face is asked by the call itself.
  */
-export function CaptureFlow({ session, company, timezone, expenses, attach, start = null, onDone, onAttached }: CaptureFlowProps) {
+export function CaptureFlow({ session, company, timezone, expenses, attach, start = null, advance = null, onDone, onAttached }: CaptureFlowProps) {
   const [camera, setCamera] = useState(true);
   const [files, setFiles] = useState<Files | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -172,6 +174,7 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, star
             invoice={files.invoice}
             receiptNote={files.note}
             fileNote={pdfNote}
+            advance={advance}
             onAddReceipt={() => {
               setProblem(null);
               setCamera(true);
@@ -200,9 +203,12 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, star
   );
 }
 
-/** `expenses/capture`: a new expense (`?from=photos|xml` opens that picker first), or `?attach={id}` to add the receipt to one kept without it. */
+/**
+ * `expenses/capture`: a new expense (`?from=photos|xml` opens that picker first; `?advance={id}` keeps it in that advance), or
+ * `?attach={id}` to add the receipt to one kept without it.
+ */
 export default function CaptureScreen() {
-  const { attach, from } = useLocalSearchParams();
+  const { attach, from, advance } = useLocalSearchParams();
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useExpenses(session, 1);
   const home = useHome(session);
@@ -222,6 +228,7 @@ export default function CaptureScreen() {
       expenses={data}
       attach={typeof attach === "string" && attach !== "" ? attach : null}
       start={from === "photos" || from === "xml" ? from : null}
+      advance={typeof advance === "string" && advance !== "" ? advance : null}
       onDone={back}
       onAttached={() => {
         void client.invalidateQueries({ queryKey: ["expenses"] });

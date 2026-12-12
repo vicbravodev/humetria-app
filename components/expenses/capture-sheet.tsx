@@ -45,7 +45,12 @@ interface CaptureSheetProps {
   onClose: () => void;
   /** Kept on the phone («Por subir»): the sheet closes. */
   onSaved: () => void;
+  /** The advance it was opened from («Agregar gasto» of an advance): it goes there, without asking. */
+  advance?: string | null;
 }
+
+/** Where an expense goes: «Por enviar», or the id of an advance being proven. */
+const TO_PENDING = "pending";
 
 /** «2026-10-27» at noon where the phone is: the date picker's day, never moved by the time zone. */
 function dateOf(day: string): Date {
@@ -168,10 +173,10 @@ function PdfRow({ pdf, onAdd }: { pdf: PickedReceipt | null; onAdd: () => void }
 }
 
 /** What the sheet keeps of the receipt: the photo or the PDF of the ticket, or none yet. */
-function ReceiptHead({ receipt, note, onAdd }: { receipt: PickedReceipt | null; note: string | null; onAdd: () => void }) {
+function ReceiptHead({ receipt, note, advance, onAdd }: { receipt: PickedReceipt | null; note: string | null; advance: boolean; onAdd: () => void }) {
   const theme = useTheme();
   const title = receipt === null ? "Sin comprobante" : receipt.kind === "pdf" ? "PDF del ticket" : "Foto del ticket";
-  const line = receipt === null ? "Agréguelo cuando lo tenga. Para pedir el reembolso, hace falta." : note;
+  const line = receipt === null ? `Agréguelo cuando lo tenga. ${advance ? "Para enviar la comprobación, hace falta." : "Para pedir el reembolso, hace falta."}` : note;
   return (
     <View style={[styles.head, { backgroundColor: receipt === null ? theme.warnBg : theme.fill }]}>
       <View style={styles.headWords}>
@@ -192,7 +197,7 @@ function ReceiptHead({ receipt, note, onAdd }: { receipt: PickedReceipt | null; 
  * signal, the server reads it first: the amount comes filled (it may go down, never up), the category suggested and the
  * day is the invoice's. Without signal it asks the amount and the day, and the server reads it when it goes up.
  */
-export function CaptureSheet({ session, company, expenses, receipt, invoice, receiptNote, onAddReceipt, onAddPdf, fileNote = null, onClose, onSaved }: CaptureSheetProps) {
+export function CaptureSheet({ session, company, expenses, receipt, invoice, receiptNote, onAddReceipt, onAddPdf, fileNote = null, onClose, onSaved, advance = null }: CaptureSheetProps) {
   const theme = useTheme();
   const entries = useExpenseQueue((state) => state.entries);
   const [id] = useState(() => randomUUID().toLowerCase());
@@ -205,6 +210,16 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<{ uri: string; read: Read } | null>(null);
   const offline = expenses.offline;
+  const advances = expenses.openAdvances;
+  const [where, setWhere] = useState(() => advance ?? advances[0]?.id ?? TO_PENDING);
+  const toAdvance = where !== TO_PENDING;
+  const chosenAdvance = advances.find((open) => open.id === where) ?? null;
+  // One advance is «Del anticipo»; two or more go by their reason. With Gastos off in the center only an advance takes it.
+  const places = [
+    ...advances.map((open) => ({ value: open.id, label: advances.length === 1 ? "Del anticipo" : open.reason })),
+    ...(expenses.frozen ? [] : [{ value: TO_PENDING, label: "Para reembolso" }]),
+  ];
+  const asking = advance === null && places.length > 1;
 
   useEffect(() => {
     if (invoice === null || offline) return;
@@ -233,10 +248,12 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
   const pdf = invoice !== null && receipt?.kind === "pdf" ? receipt : null;
   const spentOn = known !== null ? known.issuedOn : day === "today" ? expenses.today : day === "yesterday" ? addDays(expenses.today, -1) : other;
   const category = expenses.categories.find((known) => known.id === categoryId);
-  const excess = overrunBy({ amount, categoryId, proof: invoice !== null ? "invoice" : receipt !== null ? "ticket" : "none" }, expenses.caps, expenses.noInvoice);
+  // An advance is held to its category and to one ticket without invoice: what is left without invoice is the reimbursement's.
+  const noInvoice = toAdvance && expenses.noInvoice !== null ? { ...expenses.noInvoice, left: null } : expenses.noInvoice;
+  const excess = overrunBy({ amount, categoryId, proof: invoice !== null ? "invoice" : receipt !== null ? "ticket" : "none" }, expenses.caps, noInvoice);
   const policy = excess === null
     ? null
-    : policyNotice({ amount, excess, categoryCap: categoryId === null ? null : (expenses.caps[categoryId] ?? null), category: category?.name ?? "su categoría", perExpense: receipt !== null && invoice === null ? (expenses.noInvoice?.perExpense ?? null) : null });
+    : policyNotice({ amount, excess, categoryCap: categoryId === null ? null : (expenses.caps[categoryId] ?? null), category: category?.name ?? "su categoría", perExpense: receipt !== null && invoice === null ? (expenses.noInvoice?.perExpense ?? null) : null }, toAdvance ? "proof" : "reimbursement");
 
   function clear(fields: readonly (keyof CaptureErrors)[]) {
     setShown((current) => Object.fromEntries(Object.entries(current).filter(([field]) => !fields.some((cleared) => cleared === field))));
@@ -250,7 +267,7 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
       setShown(problems);
       return;
     }
-    const full = pendingLimit(expenses.pending.data.length, entries, expenses.limits.maxPending);
+    const full = toAdvance ? null : pendingLimit(expenses.pending.data.length, entries, expenses.limits.maxPending);
     if (full !== null) {
       setNotice(full);
       return;
@@ -261,7 +278,7 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
       if (!(await confirmLocally("Confirme que es usted para guardar el gasto"))) return;
       await keepExpense(session, {
         id,
-        target: { kind: "pending" },
+        target: toAdvance ? { kind: "advance", requestId: where, paidWith: null } : { kind: "pending" },
         fields: { amount: plainAmount(amount) ?? amount, categoryId, spentOn, description: "", overrunReason: "" },
         invoice: invoice === null ? null : { uri: invoice.uri, name: invoice.name },
         receipt: receipt === null || receipt.kind === "xml" ? null : { uri: receipt.uri, name: receipt.name, kind: receipt.kind },
@@ -277,11 +294,18 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
   const bare = receipt === null && invoice === null;
   return (
     <Sheet title="Nuevo gasto" onClose={onClose}>
-      {invoice === null ? <ReceiptHead receipt={receipt} note={receiptNote} onAdd={onAddReceipt} /> : null}
+      {invoice === null ? <ReceiptHead receipt={receipt} note={receiptNote} advance={toAdvance} onAdd={onAddReceipt} /> : null}
       {known !== null ? <InvoiceCard invoice={known} company={company} today={expenses.today} /> : null}
       {read === "reading" ? <InvoiceHead line="Leyendo su factura…" refused={false} onChange={onAddReceipt} /> : null}
       {settled?.kind === "unread" ? <InvoiceHead line="Sin señal: la leemos cuando se suba." refused={false} onChange={onAddReceipt} /> : null}
       {settled?.kind === "refused" ? <InvoiceHead line={settled.message} refused onChange={onAddReceipt} /> : null}
+      {asking || chosenAdvance !== null ? (
+        <View style={styles.question}>
+          {asking ? <Text style={[styles.label, { color: theme.ink2 }]}>¿Es del anticipo o para reembolso?</Text> : null}
+          {asking ? <RadioPills options={places} value={where} onChange={setWhere} /> : null}
+          {chosenAdvance === null ? null : <Text style={[styles.help, styles.place, { color: theme.ink2 }]}>{`Anticipo «${chosenAdvance.reason}» · le quedan ${money(chosenAdvance.left)}`}</Text>}
+        </View>
+      ) : null}
       {shown.receipt === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{shown.receipt}</Text>}
       {shown.invoice === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{shown.invoice}</Text>}
       {read === "reading" || settled?.kind === "refused" ? null : (
@@ -313,9 +337,15 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
           {policy === null ? null : <Note kind="warn">{policy}</Note>}
         </>
       )}
-      {bare ? <Note kind="info">Se guarda en «Por enviar» con «Falta comprobante». No entra en un reembolso hasta que le agregue la foto o la factura.</Note> : null}
+      {bare ? (
+        <Note kind="info">
+          {toAdvance
+            ? "Se guarda en el anticipo con «Falta comprobante». Para enviar la comprobación, hace falta la foto o la factura."
+            : "Se guarda en «Por enviar» con «Falta comprobante». No entra en un reembolso hasta que le agregue la foto o la factura."}
+        </Note>
+      ) : null}
       {notice === null ? null : <Note kind="warn">{notice}</Note>}
-      <Button title={bare ? "Guardar sin comprobante" : "Guardar gasto"} disabled={busy || read === "reading" || settled?.kind === "refused"} onPress={() => void save()} />
+      <Button title={toAdvance ? "Guardar en el anticipo" : bare ? "Guardar sin comprobante" : "Guardar gasto"} disabled={busy || read === "reading" || settled?.kind === "refused"} onPress={() => void save()} />
     </Sheet>
   );
 }
@@ -333,4 +363,5 @@ const styles = StyleSheet.create({
   read: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
   readValue: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: "600", textAlign: "right" },
   help: { fontSize: 13, lineHeight: 18, marginHorizontal: spacing.md, marginTop: -10 },
+  place: { marginTop: 0 },
 });

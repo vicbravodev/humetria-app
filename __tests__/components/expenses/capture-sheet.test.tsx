@@ -9,7 +9,7 @@ import { newEntry } from "../../../lib/expenses-offline/entry";
 import { ApiError } from "../../../lib/api";
 import { readInvoice } from "../../../lib/expense-drafts";
 import { confirmLocally } from "../../../lib/proof";
-import { DRAFTS, EXPENSES } from "../../support/expenses";
+import { DRAFTS, EXPENSES, OPEN_ADVANCE } from "../../support/expenses";
 
 jest.mock("expo-crypto", () => ({ randomUUID: () => "9F1C2B3A-0000-4000-8000-00000000AAAA" }));
 jest.mock("../../../lib/proof", () => ({ confirmLocally: jest.fn() }));
@@ -60,9 +60,12 @@ const XML: PickedReceipt = { uri: "file:///cache/factura.xml", name: "FAC-1.xml"
 const PDF: PickedReceipt = { uri: "file:///cache/factura.pdf", name: "FAC-1.pdf", kind: "pdf", size: 4096, pixels: null, mimeType: "application/pdf" };
 const READ = { issuer: "Gasolinera Los Altos", issuedOn: "2026-10-30", total: "1100.00", categoryId: "c-food", forCompany: true };
 
-async function open(receipt: PickedReceipt | null = PHOTO, data = DATA, invoice: PickedReceipt | null = null) {
-  await render(<CaptureSheet session={SESSION} company="Alba del Bajío" expenses={data} receipt={receipt} invoice={invoice} receiptNote="Tomada hoy a las 14:32" onAddReceipt={onAddReceipt} onAddPdf={onAddPdf} onClose={onClose} onSaved={onSaved} />);
+async function open(receipt: PickedReceipt | null = PHOTO, data = DATA, invoice: PickedReceipt | null = null, advance: string | null = null) {
+  await render(<CaptureSheet session={SESSION} company="Alba del Bajío" expenses={data} receipt={receipt} invoice={invoice} receiptNote="Tomada hoy a las 14:32" advance={advance} onAddReceipt={onAddReceipt} onAddPdf={onAddPdf} onClose={onClose} onSaved={onSaved} />);
 }
+
+const ADVANCE_TARGET = { kind: "advance", requestId: OPEN_ADVANCE.id, paidWith: null };
+const WITH_ADVANCE = { ...DATA, openAdvances: [OPEN_ADVANCE] };
 
 const originalOS = Platform.OS;
 beforeEach(() => {
@@ -307,6 +310,127 @@ describe("CaptureSheet", () => {
 
       expect(await screen.findByText("¿Qué día?")).toBeTruthy();
       expect(screen.getByLabelText("¿Cuánto pagó?")).toBeTruthy();
+    });
+  });
+
+  describe("with an advance being proven (P11)", () => {
+    beforeEach(() => {
+      jest.mocked(keepExpense).mockResolvedValue(newEntry({ id: "x", owner: "k", createdAt: 1, target: { kind: "pending" }, fields: { amount: "250.00", categoryId: "c-food", spentOn: "2026-11-02", description: "", overrunReason: "" }, files: { invoice: null, receipt: null } }));
+    });
+
+    async function fill() {
+      await fireEvent.press(screen.getByRole("radio", { name: "Alimentos" }));
+      await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "250");
+    }
+
+    it("asks whether it is of the advance or to be reimbursed, with the advance marked, and keeps it in the advance", async () => {
+      await open(PHOTO, WITH_ADVANCE);
+
+      expect(screen.getByText("¿Es del anticipo o para reembolso?")).toBeTruthy();
+      expect(screen.getByRole("radio", { name: "Del anticipo" }).props.accessibilityState).toMatchObject({ checked: true });
+      expect(screen.getByRole("radio", { name: "Para reembolso" })).toBeTruthy();
+      expect(screen.getByText("Anticipo «Visita a la planta de Monterrey» · le quedan $3,500.00")).toBeTruthy();
+      await fill();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar en el anticipo" }));
+
+      await waitFor(() => {
+        expect(onSaved).toHaveBeenCalled();
+      });
+      expect(confirmLocally).toHaveBeenCalledWith("Confirme que es usted para guardar el gasto");
+      expect(jest.mocked(keepExpense).mock.calls[0]?.[1].target).toEqual(ADVANCE_TARGET);
+    });
+
+    it("keeps it to be reimbursed when the person says so", async () => {
+      await open(PHOTO, WITH_ADVANCE);
+      await fireEvent.press(screen.getByRole("radio", { name: "Para reembolso" }));
+      await fill();
+
+      expect(screen.queryByText(/le quedan/)).toBeNull();
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar gasto" }));
+
+      await waitFor(() => {
+        expect(keepExpense).toHaveBeenCalled();
+      });
+      expect(jest.mocked(keepExpense).mock.calls[0]?.[1].target).toEqual({ kind: "pending" });
+    });
+
+    it("names two advances by their reason, the first marked", async () => {
+      const second = { ...OPEN_ADVANCE, id: "a-2", reason: "Feria industrial en León", left: "1650.00" };
+      await open(PHOTO, { ...DATA, openAdvances: [OPEN_ADVANCE, second] });
+
+      expect(screen.getByRole("radio", { name: "Visita a la planta de Monterrey" }).props.accessibilityState).toMatchObject({ checked: true });
+      await fireEvent.press(screen.getByRole("radio", { name: "Feria industrial en León" }));
+
+      expect(screen.getByText("Anticipo «Feria industrial en León» · le quedan $1,650.00")).toBeTruthy();
+      await fill();
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar en el anticipo" }));
+      await waitFor(() => {
+        expect(keepExpense).toHaveBeenCalled();
+      });
+      expect(jest.mocked(keepExpense).mock.calls[0]?.[1].target).toEqual({ ...ADVANCE_TARGET, requestId: "a-2" });
+    });
+
+    it("does not ask without an advance", async () => {
+      await open();
+
+      expect(screen.queryByText("¿Es del anticipo o para reembolso?")).toBeNull();
+      expect(screen.getByRole("button", { name: "Guardar gasto" })).toBeTruthy();
+    });
+
+    it("offers only the advance when Gastos is off in the center", async () => {
+      await open(PHOTO, { ...WITH_ADVANCE, frozen: true, canAsk: false });
+
+      expect(screen.queryByText("¿Es del anticipo o para reembolso?")).toBeNull();
+      expect(screen.queryByRole("radio", { name: "Para reembolso" })).toBeNull();
+      expect(screen.getByText("Anticipo «Visita a la planta de Monterrey» · le quedan $3,500.00")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Guardar en el anticipo" })).toBeTruthy();
+    });
+
+    it("keeps the advance it was opened from without asking", async () => {
+      await open(PHOTO, WITH_ADVANCE, null, OPEN_ADVANCE.id);
+
+      expect(screen.queryByText("¿Es del anticipo o para reembolso?")).toBeNull();
+      await fill();
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar en el anticipo" }));
+
+      await waitFor(() => {
+        expect(keepExpense).toHaveBeenCalled();
+      });
+      expect(jest.mocked(keepExpense).mock.calls[0]?.[1].target).toEqual(ADVANCE_TARGET);
+    });
+
+    it("does not count «Por enviar» toward its 50", async () => {
+      const [base] = DRAFTS;
+      if (base === undefined) throw new Error("no draft");
+      const many: Draft[] = Array.from({ length: 50 }, (_, index) => ({ ...base, id: `d-${String(index)}` }));
+      await open(PHOTO, { ...WITH_ADVANCE, pending: { ...DATA.pending, data: many } });
+      await fill();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar en el anticipo" }));
+
+      await waitFor(() => {
+        expect(keepExpense).toHaveBeenCalled();
+      });
+    });
+
+    it("says why is asked when the proof is sent, held to its category and to one ticket without invoice", async () => {
+      await open(PHOTO, { ...WITH_ADVANCE, noInvoice: { perExpense: "500.00", perRequest: null, left: "100.00" } });
+      await fill();
+      expect(screen.queryByText(/Su política acepta/)).toBeNull();
+
+      await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "600");
+
+      expect(screen.getByText("Su política acepta hasta $500.00 por gasto sin factura. Puede guardarlo: al enviar la comprobación le pedimos el porqué.")).toBeTruthy();
+    });
+
+    it("keeps one without receipt in the advance, never saying «Por enviar»", async () => {
+      await open(null, WITH_ADVANCE);
+
+      expect(screen.getByText("Agréguelo cuando lo tenga. Para enviar la comprobación, hace falta.")).toBeTruthy();
+      expect(screen.getByText("Se guarda en el anticipo con «Falta comprobante». Para enviar la comprobación, hace falta la foto o la factura.")).toBeTruthy();
+      expect(screen.queryByText(/Por enviar/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Guardar en el anticipo" })).toBeTruthy();
     });
   });
 });

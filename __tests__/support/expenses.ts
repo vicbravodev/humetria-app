@@ -1,4 +1,7 @@
-import type { Draft, ExpenseDetail, Expenses } from "../../lib/expenses";
+import type { Draft, ExpenseDetail, Expenses, OpenAdvance } from "../../lib/expenses";
+
+/** An advance whose money was given and is being proven, as `openAdvances` names it (§1). */
+export const OPEN_ADVANCE: OpenAdvance = { id: "5e1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", reason: "Visita a la planta de Monterrey", released: "5000.00", left: "3500.00", proofDueOn: "2026-12-01" };
 
 /** Two expenses kept to ask for later («Por enviar»), as `GET /expenses` answers them (docs/api/gastos.md §1). */
 export const DRAFTS: Draft[] = [
@@ -20,7 +23,7 @@ export const EXPENSES: Expenses = {
   canAskAdvance: true,
   teamPending: 0,
   attention: [],
-  openAdvances: [{ id: "5e1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", reason: "Visita a la planta de Monterrey", released: "5000.00", left: "3500.00", proofDueOn: "2026-12-01" }],
+  openAdvances: [],
   pending: { data: DRAFTS, total: "3350.00", missingReceipts: 1 },
   requests: {
     data: [

@@ -1,7 +1,7 @@
 import { ApiError, apiFetch, apiUpload } from "../../lib/api";
 import { cancelExpense, fetchExpenseRequest, fetchExpenses, reimbursementForm, submitReimbursement, type ReimbursementDraft } from "../../lib/expenses";
 import { withFreshProof, withProof } from "../../lib/proof";
-import { ADVANCE_DETAIL, DETAIL, EXPENSES } from "../support/expenses";
+import { ADVANCE_DETAIL, DETAIL, EXPENSES, OPEN_ADVANCE } from "../support/expenses";
 
 jest.mock("../../lib/api", () => ({
   ...jest.requireActual<typeof import("../../lib/api")>("../../lib/api"),
@@ -46,7 +46,7 @@ describe("fetchExpenses", () => {
   });
 
   it("reads what waits to be asked for, the advances being proven and whether Gastos is frozen", async () => {
-    jest.mocked(apiFetch).mockResolvedValue({ ...EXPENSES, frozen: true, canAsk: false, canAskAdvance: false });
+    jest.mocked(apiFetch).mockResolvedValue({ ...EXPENSES, frozen: true, canAsk: false, canAskAdvance: false, openAdvances: [OPEN_ADVANCE] });
 
     const read = await fetchExpenses("alba", "s-1", 1);
 
