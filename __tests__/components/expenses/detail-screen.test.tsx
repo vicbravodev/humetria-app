@@ -39,7 +39,7 @@ beforeEach(() => {
   jest.mocked(cancelExpense).mockResolvedValue({ kind: "cancelled" });
 });
 
-/** An advance keeps the page it had (v1). */
+/** An advance: it has a page of its own (advance-screen). */
 const ADVANCE: ExpenseDetail = { ...DETAIL, request: { ...DETAIL.request, kind: "advance", kindLabel: "Anticipo" } };
 
 function withLines(change: (lines: ExpenseDetail["lines"]) => ExpenseDetail["lines"]): ExpenseDetail {
@@ -140,43 +140,13 @@ describe("Un reembolso enviado", () => {
 });
 
 describe("Un anticipo", () => {
-  it("keeps what was asked, who has it and each expense with its receipt", async () => {
+  it("opens the advance's own page, never the v1 one", async () => {
     jest.mocked(fetchExpenseRequest).mockResolvedValue(ADVANCE);
     await renderDetail();
 
-    expect(await screen.findByText("Anticipo de $3,350.00")).toBeTruthy();
-    expect(screen.getByText("Con su jefe")).toBeTruthy();
-    expect(screen.getByText("Planta norte")).toBeTruthy();
-    expect(screen.getByText("La tiene Beto Ruiz. Si no responde en 3 días hábiles, pasa a quien sigue.")).toBeTruthy();
-    expect(screen.getByText("Hospedaje · $3,000.00")).toBeTruthy();
-    expect(screen.getByText("28 de octubre de 2026 · Factura (XML y PDF) · Hotel del Norte")).toBeTruthy();
-  });
-
-  it("says when it was just sent", async () => {
-    mockParams = { id: "r-1", sent: "1" };
-    jest.mocked(fetchExpenseRequest).mockResolvedValue(ADVANCE);
-    await renderDetail();
-
-    expect(await screen.findByText("Solicitud enviada. Le avisamos cuando le respondan.")).toBeTruthy();
-  });
-
-  it("sends its proof to the web portal", async () => {
-    jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...ADVANCE, canAddProof: true, canCancel: false, request: { ...ADVANCE.request, released: "3000.00", proofDueOn: "2026-11-20" } });
-    await renderDetail();
-
-    expect(await screen.findByText("Para comprobar este anticipo, continúe en el portal web de Humetría.")).toBeTruthy();
-    expect(screen.getByText("Entregado: $3,000.00 · compruébelo a más tardar el 20 de noviembre de 2026")).toBeTruthy();
+    expect(await screen.findByText("Anticipo pedido")).toBeTruthy();
+    expect(screen.queryByText("Anticipo de $3,350.00")).toBeNull();
+    expect(screen.queryByText("Para comprobar este anticipo, continúe en el portal web de Humetría.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancelar solicitud" })).toBeNull();
-  });
-
-  it("cancels it after the person confirms", async () => {
-    jest.mocked(fetchExpenseRequest).mockResolvedValue(ADVANCE);
-    await renderDetail();
-
-    await fireEvent.press(await screen.findByRole("button", { name: "Cancelar solicitud" }));
-    expect(screen.getByText("¿Cancelar esta solicitud?")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("button", { name: "Sí, cancelar" }));
-
-    expect(cancelExpense).toHaveBeenCalledWith({ slug: "alba", name: "Ximena Chávez", token: "s-1" }, "r-1", expect.any(Function));
   });
 });

@@ -1,5 +1,6 @@
 import {
   advanceAskedLine,
+  advanceHolderLine,
   advanceTask,
   missingProofLine,
   proofDueLine,
@@ -364,5 +365,16 @@ describe("the team's requests in «Pendientes»", () => {
   it("says how many wait for the person, answered on the web portal", () => {
     expect(teamTask(1)).toEqual({ title: "1 solicitud de su equipo espera su respuesta", line: "Respóndala en el portal web de Humetría.", action: "Abrir" });
     expect(teamTask(3)).toMatchObject({ title: "3 solicitudes de su equipo esperan su respuesta", line: "Respóndalas en el portal web de Humetría." });
+  });
+});
+
+describe("advanceHolderLine", () => {
+  it("says who has an advance asked and what comes after, while the manager has it", () => {
+    expect(advanceHolderLine({ status: "awaiting_manager", approver: "Jorge Treviño" })).toBe("Lo tiene Jorge Treviño. Después, contabilidad le entrega el dinero y aquí dirá «Entregado».");
+  });
+
+  it("says nothing once the manager answered, or with no one named", () => {
+    expect(advanceHolderLine({ status: "awaiting_accounting", approver: "Jorge Treviño" })).toBeNull();
+    expect(advanceHolderLine({ status: "awaiting_manager", approver: null })).toBeNull();
   });
 });

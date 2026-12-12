@@ -245,6 +245,12 @@ export function holderLine(request: Pick<ExpenseDetail["request"], "status" | "a
   return `Lo tiene ${request.approver}. Si no responde en ${days === 1 ? "1 día hábil" : `${String(days)} días hábiles`}, pasa a quien sigue.`;
 }
 
+/** Under an advance asked, while the manager has it: who has it, and that accounting hands the money after. */
+export function advanceHolderLine(request: Pick<ExpenseDetail["request"], "status" | "approver">): string | null {
+  if (request.status !== "awaiting_manager" || request.approver === null) return null;
+  return `Lo tiene ${request.approver}. Después, contabilidad le entrega el dinero y aquí dirá «Entregado».`;
+}
+
 const ASKED_LATER = {
   reimbursement: "Puede guardarlo: al pedir el reembolso le pedimos el porqué.",
   proof: "Puede guardarlo: al enviar la comprobación le pedimos el porqué.",

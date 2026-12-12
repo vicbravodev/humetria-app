@@ -1,4 +1,4 @@
-import type { Draft, ExpenseDetail, Expenses, OpenAdvance } from "../../lib/expenses";
+import type { Draft, ExpenseDetail, ExpenseLine, Expenses, OpenAdvance } from "../../lib/expenses";
 
 /** An advance whose money was given and is being proven, as `openAdvances` names it (§1). */
 export const OPEN_ADVANCE: OpenAdvance = { id: "5e1a2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b", reason: "Visita a la planta de Monterrey", released: "5000.00", left: "3500.00", proofDueOn: "2026-12-01" };
@@ -90,4 +90,27 @@ export const ADVANCE_DETAIL: ExpenseDetail = {
   categories: [{ id: "c-food", name: "Alimentos" }],
   noInvoice: { perExpense: "500.00", perRequest: null, left: null },
   caps: { "c-hotel": "2500.00" },
+};
+
+/** A concept estimated when an advance is asked: no day, no receipt. */
+const ESTIMATE: ExpenseLine = {
+  id: "e-0", phase: "estimate", status: "pending", rejectionReason: null, category: "Alimentos", amount: "0.00", accepted: null, exceedsPolicy: false,
+  spentOn: null, description: null, overrunReason: null, receipts: [], deductible: false, paidWith: "own", sat: null, invoiceTotal: null, invoice: null,
+};
+
+/** An advance just asked, with the manager: what was estimated by concept (§2, §4). */
+export const ADVANCE_ASKED: ExpenseDetail = {
+  ...ADVANCE_DETAIL,
+  request: {
+    ...ADVANCE_DETAIL.request, status: "awaiting_manager", statusLabel: "Con su jefe", reason: "Feria industrial en León", project: null, startsOn: "2026-11-14", endsOn: "2026-11-16",
+    approver: "Jorge Treviño", released: null, proofDueOn: null, escalationDays: 3,
+  },
+  lines: [
+    { ...ESTIMATE, id: "e-1", category: "Hospedaje", amount: "3000.00" },
+    { ...ESTIMATE, id: "e-2", category: "Comidas con cliente", amount: "2000.00" },
+  ],
+  balance: null,
+  canAddProof: false,
+  canSubmitProof: false,
+  canCancel: true,
 };
