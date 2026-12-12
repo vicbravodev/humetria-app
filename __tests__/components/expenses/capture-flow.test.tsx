@@ -61,8 +61,8 @@ if (KEPT === undefined) throw new Error("no draft");
 const onDone = jest.fn();
 const onAttached = jest.fn();
 
-async function open(attach: string | null = null, data = DATA) {
-  await render(<CaptureFlow session={SESSION} company="Alba del Bajío" timezone="America/Mexico_City" expenses={data} attach={attach} onDone={onDone} onAttached={onAttached} />);
+async function open(attach: string | null = null, data = DATA, start: "photos" | "xml" | null = null) {
+  await render(<CaptureFlow session={SESSION} company="Alba del Bajío" timezone="America/Mexico_City" expenses={data} attach={attach} start={start} onDone={onDone} onAttached={onAttached} />);
 }
 
 beforeEach(() => {
@@ -174,6 +174,27 @@ describe("CaptureFlow", () => {
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("starts from Fotos when the list's menu said so, and closes if nothing is chosen", async () => {
+    jest.mocked(pickFromPhotos).mockResolvedValueOnce(PHOTO).mockResolvedValueOnce(null);
+    await open(null, DATA, "photos");
+
+    expect(await screen.findByText("Elegida de Fotos")).toBeTruthy();
+    expect(screen.getByText("Nuevo gasto")).toBeTruthy();
+
+    await open(null, DATA, "photos");
+    await waitFor(() => {
+      expect(onDone).toHaveBeenCalled();
+    });
+  });
+
+  it("starts from the invoice's XML when the list's menu said so", async () => {
+    jest.mocked(pickFile).mockResolvedValue(XML);
+    await open(null, { ...DATA, offline: true }, "xml");
+
+    expect(await screen.findByText("Factura XML")).toBeTruthy();
+    expect(pickFile).toHaveBeenCalledTimes(1);
   });
 
   describe("adding the receipt to an expense kept", () => {

@@ -79,4 +79,12 @@ describe("expenses/capture", () => {
     expect(attachPendingReceipt).toHaveBeenCalledWith(expect.objectContaining({ slug: "alba" }), "d-1", { invoice: null, receipt: PHOTO });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["expenses"] });
   });
+
+  it("opens Fotos first when the list's menu said so", async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ from: "photos" });
+    jest.mocked(pickFromPhotos).mockResolvedValue(PHOTO);
+    await renderScreen();
+
+    expect(await screen.findByText("Elegida de Fotos")).toBeTruthy();
+  });
 });

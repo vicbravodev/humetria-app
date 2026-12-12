@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { DocumentCamera } from "../camera/document-camera";
@@ -30,6 +30,8 @@ interface CaptureFlowProps {
   expenses: Expenses & { offline: boolean };
   /** The id of an expense kept without its receipt: the flow only adds the receipt to it. */
   attach: string | null;
+  /** «Elegir de Fotos» or «Subir factura XML» from the list's menu: that picker opens first; closed, nothing opens. */
+  start?: "photos" | "xml" | null;
   onDone: () => void;
   /** The receipt went up with the expense kept (attach): the list reads again. */
   onAttached: () => void;
@@ -55,7 +57,7 @@ function filesOf(file: PickedReceipt, note: string | null): Files {
  * mounted while the camera opens again, so what was written stays. With `attach`, the receipt goes to an expense already
  * kept, which needs signal; the face is asked by the call itself.
  */
-export function CaptureFlow({ session, company, timezone, expenses, attach, onDone, onAttached }: CaptureFlowProps) {
+export function CaptureFlow({ session, company, timezone, expenses, attach, start = null, onDone, onAttached }: CaptureFlowProps) {
   const [camera, setCamera] = useState(true);
   const [files, setFiles] = useState<Files | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -96,16 +98,27 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, onDo
     setCamera(false);
   }
 
-  async function fromPhotos() {
+  async function fromPhotos(opening = false) {
     const picked = await pickFromPhotos();
     if (picked !== null) take(picked, "Elegida de Fotos");
+    else if (opening) onDone();
   }
 
-  async function fromFiles() {
+  async function fromFiles(opening = false) {
     const picked = await pickFile();
     if (picked === "unknown") setProblem(NOT_A_FILE);
     else if (picked !== null) take(picked, picked.name);
+    else if (opening) onDone();
   }
+
+  // The list's menu chose the way in: its picker opens once, over the camera.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || start === null || attach !== null) return;
+    opened.current = true;
+    if (start === "photos") void fromPhotos(true);
+    else void fromFiles(true);
+  });
 
   async function addPdf() {
     const picked = await pickFile();
@@ -187,9 +200,9 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, onDo
   );
 }
 
-/** `expenses/capture`: a new expense, or `?attach={id}` to add the receipt to one kept without it. */
+/** `expenses/capture`: a new expense (`?from=photos|xml` opens that picker first), or `?attach={id}` to add the receipt to one kept without it. */
 export default function CaptureScreen() {
-  const { attach } = useLocalSearchParams();
+  const { attach, from } = useLocalSearchParams();
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useExpenses(session, 1);
   const home = useHome(session);
@@ -208,6 +221,7 @@ export default function CaptureScreen() {
       timezone={home.data?.day?.timezone ?? "America/Mexico_City"}
       expenses={data}
       attach={typeof attach === "string" && attach !== "" ? attach : null}
+      start={from === "photos" || from === "xml" ? from : null}
       onDone={back}
       onAttached={() => {
         void client.invalidateQueries({ queryKey: ["expenses"] });
