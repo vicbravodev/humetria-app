@@ -10,7 +10,7 @@ import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
 import { fetchExpenses, type Expenses } from "../../../lib/expenses";
 import { newEntry } from "../../../lib/expenses-offline/entry";
-import { DRAFTS, EXPENSES } from "../../support/expenses";
+import { DRAFTS, EXPENSES, OPEN_ADVANCE } from "../../support/expenses";
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(() => Promise.resolve(null)),
@@ -127,6 +127,7 @@ describe("Mis gastos", () => {
 
       expect(await screen.findByText("Sin señal: lo que agregue se sube al volver")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Pedir reembolso" }).props.accessibilityState).toMatchObject({ disabled: true });
+      expect(screen.queryByText("Dinero antes de gastar")).toBeNull();
       expect(screen.getByRole("button", { name: "Agregar gasto" })).toBeTruthy();
     });
 
@@ -170,14 +171,14 @@ describe("Mis gastos", () => {
       expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/[id]", params: { id: "r-1" } });
     });
 
-    it("still names what an advance waits for on the web portal", async () => {
+    it("no longer sends an advance to the web portal", async () => {
       await renderExpenses({
         ...EXPENSES,
         attention: [{ id: "r-2", kind: "return", reason: "Curso en Saltillo", startsOn: "2026-09-10", endsOn: "2026-09-10", released: "1500.50", proven: "1000.00", proofDueOn: null, rejected: 0, owed: "500.50" }],
       });
 
-      expect(screen.getByText("Por devolver $500.50 de «Curso en Saltillo»")).toBeTruthy();
-      expect(screen.getByText("Continúe en el portal web de Humetría.")).toBeTruthy();
+      expect(screen.queryByText("Lo que espera de usted")).toBeNull();
+      expect(screen.queryByText("Continúe en el portal web de Humetría.")).toBeNull();
     });
 
     it("says when the person has sent nothing yet", async () => {
@@ -206,10 +207,45 @@ describe("Mis gastos", () => {
     expect(router.push).toHaveBeenLastCalledWith({ pathname: "/expenses/capture", params: { from: "xml" } });
   });
 
-  it("does not offer advances yet", async () => {
-    await renderExpenses();
+  describe("advances", () => {
+    it("puts each advance being proven on top, with what is left and until when, and opens it", async () => {
+      await renderExpenses({ ...EXPENSES, openAdvances: [OPEN_ADVANCE] });
 
-    expect(screen.queryByText("Pedir anticipo")).toBeNull();
+      expect(screen.getByText("Entregado · Visita a la planta de Monterrey")).toBeTruthy();
+      expect(screen.getByText("Le quedan por comprobar")).toBeTruthy();
+      expect(screen.getByText("$3,500.00")).toBeTruthy();
+      expect(screen.getByText("Compruébelo antes del 1 dic.")).toBeTruthy();
+      const names = screen.getAllByRole("button").map((button) => String(button.props.accessibilityLabel ?? ""));
+      const card = names.findIndex((name) => name.startsWith("Entregado · Visita a la planta de Monterrey"));
+      expect(card).toBeGreaterThanOrEqual(0);
+      expect(card).toBeLessThan(names.indexOf("Agregar comprobante a Alimentos"));
+
+      await fireEvent.press(screen.getByRole("button", { name: /^Entregado · Visita a la planta de Monterrey/ }));
+
+      expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/[id]", params: { id: OPEN_ADVANCE.id } });
+    });
+
+    it("offers to ask for an advance at the end, when it can be asked", async () => {
+      await renderExpenses();
+
+      expect(screen.getByText("Dinero antes de gastar")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: /^Pedir anticipo/ }));
+
+      expect(router.push).toHaveBeenCalledWith("/expenses/advance");
+    });
+
+    it("does not offer to ask for one when it cannot be asked", async () => {
+      await renderExpenses({ ...EXPENSES, canAskAdvance: false });
+
+      expect(screen.queryByText("Dinero antes de gastar")).toBeNull();
+    });
+
+    it("still adds an expense to an advance when Gastos is off in the center", async () => {
+      await renderExpenses({ ...EXPENSES, frozen: true, canAsk: false, openAdvances: [OPEN_ADVANCE] });
+
+      expect(screen.getByRole("button", { name: "Agregar gasto" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Pedir reembolso" }).props.accessibilityState).toMatchObject({ disabled: true });
+    });
   });
 
   it("says that what the person approves for the team stays on the web portal", async () => {

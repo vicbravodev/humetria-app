@@ -11,13 +11,13 @@ import { useSession } from "../../hooks/use-session";
 import { Badge } from "../../lib/components/Badge";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
-import { ListGroup } from "../../lib/components/ListGroup";
+import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Note } from "../../lib/components/Note";
 import { Screen } from "../../lib/components/Screen";
 import { ThumbButton } from "../../lib/components/ThumbButton";
-import { attentionLine, EXPENSE_STATUS_TONE, money, pendingFooter, QUEUE_WORDS, rowLine, rowSubtitle, sentLine, statusWords } from "../../lib/expense-words";
-import type { ExpenseRow, Expenses } from "../../lib/expenses";
+import { EXPENSE_STATUS_TONE, money, pendingFooter, proofDueLine, QUEUE_WORDS, rowLine, rowSubtitle, sentLine, statusWords } from "../../lib/expense-words";
+import type { ExpenseRow, Expenses, OpenAdvance } from "../../lib/expenses";
 import { enterFade, enterRow, REDUCED_FADE } from "../../lib/motion";
 import { fonts, MIN_TOUCH_TARGET, radius, spacing, useTheme } from "../../lib/tokens";
 
@@ -34,21 +34,31 @@ function useEntering() {
   };
 }
 
-/** What waits for the person about an advance (to prove it, to return…): named here, resolved on the web portal. */
-function Attention({ expenses }: { expenses: Expenses }) {
+/** An advance whose money was given (P13 «Entregado»): what is left to prove and until when; it opens the advance. */
+function AdvanceCard({ advance, today }: { advance: OpenAdvance; today: string }) {
   const theme = useTheme();
-  const items = expenses.attention.filter((item) => item.kind !== "fix");
-  if (items.length === 0) return null;
+  const title = `Entregado · ${advance.reason}`;
+  const due = advance.proofDueOn === null ? null : proofDueLine(advance.proofDueOn, today);
   return (
-    <Note kind="warn">
-      <View style={styles.attention}>
-        <Text style={[styles.attentionTitle, { color: theme.warn }]}>Lo que espera de usted</Text>
-        {items.map((item) => (
-          <Text key={`${item.kind}-${item.id}`} style={[styles.attentionLine, { color: theme.warn }]}>{attentionLine(item)}</Text>
-        ))}
-        <Text style={[styles.attentionLine, { color: theme.warn }]}>Continúe en el portal web de Humetría.</Text>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, Le quedan por comprobar ${money(advance.left)}${due === null ? "" : `, ${due}`}`}
+      android_ripple={{ color: theme.separator }}
+      style={[styles.card, styles.advance, { backgroundColor: Platform.OS === "android" ? theme.container : theme.card, borderRadius: radius.card }]}
+      onPress={() => {
+        router.push({ pathname: "/expenses/[id]", params: { id: advance.id } });
+      }}
+    >
+      <View style={styles.advanceHead}>
+        <Text style={[styles.advanceTitle, { color: theme.ink }]}>{title}</Text>
+        <Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />
       </View>
-    </Note>
+      <View style={styles.advanceLeft}>
+        <Text style={[styles.count, { color: theme.ink2 }]}>Le quedan por comprobar</Text>
+        <Text style={[styles.total, { color: theme.ink }]}>{money(advance.left)}</Text>
+      </View>
+      {due === null ? null : <Text style={[styles.count, { color: theme.ink2 }]}>{due}</Text>}
+    </Pressable>
   );
 }
 
@@ -166,8 +176,9 @@ function Sent({ expenses, onPage }: { expenses: Expenses; onPage: (page: number)
 }
 
 /**
- * «Mis gastos» (GV2Lista): on top what is left to ask for, in one card with its total; under it what was sent, with its state;
- * and the thumb's button opens the camera. Advances, proving them and the team's requests stay on the web portal.
+ * «Mis gastos» (GV2Lista, GV2Pasos): on top each advance being proven, then what is left to ask for, in one card with its total;
+ * under it what was sent, with its state, and «Pedir anticipo» at the end; the thumb's button opens the camera. With Gastos off
+ * in the center an expense still goes to an advance being proven. The team's requests stay on the web portal.
  */
 export default function ExpensesScreen() {
   const theme = useTheme();
@@ -190,16 +201,23 @@ export default function ExpensesScreen() {
       />
     );
   }
-  const adding = data.canAsk && !data.frozen;
+  const adding = (data.canAsk && !data.frozen) || data.openAdvances.length > 0;
   return (
     <View style={styles.page}>
       <Screen title="Mis gastos" onBack={back} onRefresh={refetch}>
         {data.offline ? <Note kind="info">{QUEUE_WORDS.offline}</Note> : null}
         {data.frozen ? <Note kind="info">{`${QUEUE_WORDS.frozen}. Aquí sigue viendo lo que ya pidió.`}</Note> : null}
         {data.canAsk ? null : <Note kind="info">Pedir un reembolso nuevo no está disponible en su centro de trabajo. Aquí sigue viendo lo que ya pidió.</Note>}
-        <Attention expenses={data} />
+        {data.openAdvances.map((advance) => <AdvanceCard key={advance.id} advance={advance} today={data.today} />)}
         <ToSend expenses={data} />
         <Sent expenses={data} onPage={setPage} />
+        {data.canAskAdvance && !data.offline ? (
+          <ListGroup>
+            <ListRow first title="Pedir anticipo" subtitle="Dinero antes de gastar" trailing={<Icon name={ICONS.chevron} color={theme.mutedForeground} size={16} />} onPress={() => {
+              router.push("/expenses/advance");
+            }} />
+          </ListGroup>
+        ) : null}
         {data.teamPending > 0 ? <Text style={[styles.portal, { color: theme.ink2 }]}>Lo que aprueba de su equipo sigue en el portal web.</Text> : null}
         {adding ? <View style={{ height: Math.max(72, dock + DOCK_GAP) }} /> : null}
       </Screen>
@@ -247,7 +265,8 @@ const styles = StyleSheet.create({
   sentLine: { fontSize: 14, fontWeight: "400" },
   empty: { fontSize: 16, lineHeight: 22, textAlign: "center", marginVertical: spacing.lg, paddingHorizontal: spacing.md },
   portal: { fontSize: 14, lineHeight: 19, marginHorizontal: spacing.md },
-  attention: { gap: 4 },
-  attentionTitle: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
-  attentionLine: { fontSize: 15, lineHeight: 20 },
+  advance: { paddingBottom: 14, gap: 6 },
+  advanceHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  advanceTitle: { flex: 1, fontSize: 17, lineHeight: 22, fontWeight: "600" },
+  advanceLeft: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.sm },
 });
