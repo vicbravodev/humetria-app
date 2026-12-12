@@ -33,7 +33,7 @@ function isReadInvoice(value: unknown): value is ReadInvoice {
 }
 
 /** Runs a call and turns the server's refusal by field into a result; any other failure goes through. */
-async function orRefused<T>(call: () => Promise<T>): Promise<T | Refused> {
+export async function orRefused<T>(call: () => Promise<T>): Promise<T | Refused> {
   try {
     return await call();
   } catch (error) {
