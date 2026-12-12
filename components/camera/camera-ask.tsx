@@ -13,7 +13,10 @@ interface CameraAskProps {
   onCancel: () => void;
 }
 
-/** Before the camera: why it is needed, centered, and the one step that grants it (the question or the settings). */
+/**
+ * Before the camera: why it is needed, centered, and the one step on (the phone's question or its settings).
+ * Neutral words only: App Review 5.1.1(iv) rejects a screen that pushes the person to allow it.
+ */
 export function CameraAsk({ reason, canAsk, onAllow, onCancel }: CameraAskProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -27,7 +30,7 @@ export function CameraAsk({ reason, canAsk, onAllow, onCancel }: CameraAskProps)
         <View style={[styles.badge, { backgroundColor: theme.accent }]}>
           <Icon name={ICONS.camera} color={theme.primary} size={34} />
         </View>
-        <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>Permita la cámara</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: theme.foreground }]}>Uso de la cámara</Text>
         <Text style={[styles.body, { color: theme.mutedForeground }]}>{reason}</Text>
         {canAsk ? null : (
           <Text style={[styles.body, { color: theme.mutedForeground }]}>Actívela en los ajustes del teléfono, en Permisos, Cámara.</Text>
@@ -35,7 +38,7 @@ export function CameraAsk({ reason, canAsk, onAllow, onCancel }: CameraAskProps)
       </View>
       <View style={styles.actions}>
         {canAsk
-          ? <Button title="Permitir la cámara" onPress={onAllow} />
+          ? <Button title="Continuar" onPress={onAllow} />
           : <Button title="Abrir ajustes" onPress={() => void Linking.openSettings()} />}
         <Button title="Cancelar" kind="plain" onPress={onCancel} />
       </View>

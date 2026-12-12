@@ -3,8 +3,9 @@ import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CameraAsk } from "../camera/camera-ask";
 import { Button } from "../../lib/components/Button";
-import { spacing, useTheme } from "../../lib/tokens";
+import { spacing } from "../../lib/tokens";
 
 interface DocumentCameraProps {
   onTaken: (uri: string) => void;
@@ -13,7 +14,6 @@ interface DocumentCameraProps {
 
 /** The camera to photograph a whole page: the photo stays on the phone until the person sends it. */
 export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
@@ -21,11 +21,12 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
 
   if (permission?.granted !== true) {
     return (
-      <View style={[styles.page, { paddingTop: insets.top + spacing.lg, backgroundColor: theme.background }]}>
-        <Text style={[styles.text, { color: theme.foreground }]}>Para fotografiar su documento, permita el acceso a la cámara.</Text>
-        <Button title="Permitir la cámara" onPress={() => void requestPermission()} />
-        <Button title="Cancelar" kind="plain" onPress={onCancel} />
-      </View>
+      <CameraAsk
+        reason="Para fotografiar su documento. Solo usa la cámara mientras toma la foto."
+        canAsk={permission?.canAskAgain !== false}
+        onAllow={() => void requestPermission()}
+        onCancel={onCancel}
+      />
     );
   }
 
@@ -52,8 +53,6 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: spacing.lg, gap: spacing.md },
-  text: { fontSize: 17, lineHeight: 24, fontWeight: "400" },
   camera: { flex: 1, backgroundColor: "#000000", justifyContent: "space-between" },
   aim: { color: "#FFFFFF", fontSize: 17, fontWeight: "600", textAlign: "center", paddingHorizontal: spacing.lg },
   bottom: { padding: spacing.lg, gap: spacing.sm },
