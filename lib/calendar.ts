@@ -73,3 +73,9 @@ export function mondayOf(date: string): string {
   const back = (weekday(date) + 6) % 7;
   return iso(new Date(Date.UTC(year, month - 1, day - back)));
 }
+
+/** The day `count` days after (or before, when negative): a date of the company, never of a clock. */
+export function addDays(date: string, count: number): string {
+  const [year = 1970, month = 1, day = 1] = date.split("-").map(Number);
+  return iso(new Date(Date.UTC(year, month - 1, day + count)));
+}

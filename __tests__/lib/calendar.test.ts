@@ -1,4 +1,4 @@
-import { addMonths, dayName, mondayOf, monthGrid, monthTitle, pickDay, shortDate, type DateRange } from "../../lib/calendar";
+import { addDays, addMonths, dayName, mondayOf, monthGrid, monthTitle, pickDay, shortDate, type DateRange } from "../../lib/calendar";
 
 describe("monthGrid", () => {
   it("lays the month in weeks from Monday, with blanks before the first day", () => {
@@ -53,5 +53,14 @@ describe("mondayOf", () => {
     expect(mondayOf("2026-12-07")).toBe("2026-12-07");
     expect(mondayOf("2026-12-13")).toBe("2026-12-07");
     expect(mondayOf("2027-01-01")).toBe("2026-12-28");
+  });
+});
+
+describe("addDays", () => {
+  it("moves a day back or ahead, across months and years", () => {
+    expect(addDays("2026-11-02", -1)).toBe("2026-11-01");
+    expect(addDays("2026-11-01", -1)).toBe("2026-10-31");
+    expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
   });
 });
