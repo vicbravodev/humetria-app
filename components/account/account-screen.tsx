@@ -139,6 +139,18 @@ export default function AccountScreen() {
               router.push("/signatures");
             }}
           />
+          {data.sections.some((section) => section.key === "expenses") ? (
+            // The app's own label: the server's names the team's requests for a manager («Gastos de mi equipo»).
+            <ListRow
+              title="Mis gastos"
+              subtitle="Reembolsos y sus comprobantes"
+              leading={<Tile icon={ICONS.receipt} />}
+              trailing={<Icon name={ICONS.chevron} color={theme.ink3} size={16} />}
+              onPress={() => {
+                router.push("/expenses");
+              }}
+            />
+          ) : null}
           <AppearanceRow />
         </ListGroup>
         <ListGroup title="Este teléfono">

@@ -101,6 +101,30 @@ describe("Cuenta", () => {
     expect(screen.getByText("Actas, marcas y correcciones")).toBeTruthy();
   });
 
+  it("shows no Mis gastos where the company has no Gastos", async () => {
+    await renderAccount();
+
+    expect(await screen.findByRole("button", { name: "Mis avisos" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mis gastos" })).toBeNull();
+  });
+
+  it("opens Mis gastos where the company has Gastos, with the app's own label", async () => {
+    jest.mocked(apiFetch).mockResolvedValue({
+      now: "2026-12-07T15:00:00Z",
+      company: { slug: "acme", name: "Constructora Acme" },
+      person: { firstName: "María", fullName: "María López" },
+      day: null,
+      // The server names it for a manager by the team's requests: the app says what the page is.
+      sections: [{ key: "expenses", label: "Gastos de mi equipo", description: "Solicitudes de su equipo", pending: 2 }],
+    });
+    await renderAccount();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Mis gastos" }));
+    expect(router.push).toHaveBeenCalledWith("/expenses");
+    expect(screen.getByText("Reembolsos y sus comprobantes")).toBeTruthy();
+    expect(screen.queryByText("Gastos de mi equipo")).toBeNull();
+  });
+
   it("lets the person choose the appearance on iPhone in the system's menu", async () => {
     jest.replaceProperty(Platform, "OS", "ios");
     await renderAccount();
