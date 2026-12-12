@@ -146,6 +146,25 @@ describe("CaptureFlow", () => {
     expect(readInvoice).not.toHaveBeenCalled();
   });
 
+  it("takes «Hoy» from the phone's clock where the company is when the copy without signal was read days ago", async () => {
+    jest.useFakeTimers({ now: new Date("2026-11-06T05:00:00Z"), advanceTimers: true });
+    jest.mocked(keepExpense).mockResolvedValue(jest.requireActual<typeof import("../../../lib/expenses-offline/entry")>("../../../lib/expenses-offline/entry").newEntry({ id: "x", owner: "k", createdAt: 1, target: { kind: "pending" }, fields: { amount: "450.00", categoryId: "c-food", spentOn: "2026-11-05", description: "", overrunReason: "" }, files: { invoice: null, receipt: null } }));
+    try {
+      await open(null, { ...DATA, offline: true });
+      await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante después" }));
+      await fireEvent.press(screen.getByRole("radio", { name: "Alimentos" }));
+      await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "450");
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar sin comprobante" }));
+
+      await waitFor(() => {
+        expect(keepExpense).toHaveBeenCalled();
+      });
+      expect(jest.mocked(keepExpense).mock.calls[0]?.[1].fields.spentOn).toBe("2026-11-05");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("goes back to the camera from the sheet and keeps what was written", async () => {
     await open();
     await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante después" }));

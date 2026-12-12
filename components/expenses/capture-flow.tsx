@@ -14,7 +14,7 @@ import { Button } from "../../lib/components/Button";
 import { LoadState } from "../../lib/components/LoadState";
 import { Note } from "../../lib/components/Note";
 import { Sheet } from "../../lib/components/Sheet";
-import { stampParts } from "../../lib/day";
+import { offlineToday, stampParts } from "../../lib/day";
 import { replaceLineReceipt } from "../../lib/expense-advances";
 import { attachPendingReceipt, type ReceiptFiles } from "../../lib/expense-drafts";
 import { fileProblem } from "../../lib/expense-form";
@@ -173,7 +173,7 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
           <CaptureSheet
             session={session}
             company={company}
-            expenses={expenses}
+            expenses={expenses.offline ? { ...expenses, today: offlineToday(expenses.today, new Date(), timezone) } : expenses}
             receipt={files.receipt}
             invoice={files.invoice}
             receiptNote={files.note}
