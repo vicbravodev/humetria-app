@@ -1,6 +1,6 @@
 import type { Sent } from "../../../lib/api";
 import type { ExpenseDetail, Expenses } from "../../../lib/expenses";
-import type { Target } from "../../../lib/expenses-offline/entry";
+import { toPending, type Target } from "../../../lib/expenses-offline/entry";
 import { expenseStore, type CaptureInput } from "../../../lib/expenses-offline/store";
 import { runExpenseUpload, type Read, type UploadDeps } from "../../../lib/expenses-offline/upload";
 import { ADVANCE_DETAIL, DRAFTS, EXPENSES } from "../../support/expenses";
@@ -316,5 +316,115 @@ describe("when the server does not take it yet", () => {
 
     expect(calls).toEqual([]);
     expect((await store.entriesOf("key-1"))[0]).toMatchObject({ state: "queued", attempts: 0 });
+  });
+});
+
+describe("when the server refuses it", () => {
+  const refused = (fields: Record<string, string>, code = "expense_refused") => answer(422, { code, fields });
+
+  it("keeps one to «Por enviar» with the first reason, and goes on", async () => {
+    const { store, calls, answers, deps, keep } = setup();
+    await keep(FIRST);
+    await keep(SECOND, { kind: "pending" }, { now: NOW + 1 });
+    answers.push(refused({ invoice: "La factura no está a nombre de la empresa.", receipt: "Otro." }));
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls).toHaveLength(2);
+    expect(await store.entriesOf("key-1")).toEqual([
+      expect.objectContaining({ id: FIRST, state: "kept", reason: "La factura no está a nombre de la empresa.", note: null }),
+    ]);
+  });
+
+  it("drops one of an advance that the advance already has: the server checked it before its id (D3)", async () => {
+    const { store, answers, deps, keep } = setup();
+    await keep(FIRST, { kind: "advance", requestId: ADVANCE, paidWith: null });
+    answers.push(refused({ invoice: "Esta factura ya se presentó en otro gasto." }));
+    const line = ADVANCE_DETAIL.lines[0];
+    if (line === undefined) throw new Error("The fixture has a line.");
+    const reads = [ok({ ...ADVANCE_DETAIL, lines: [] }), ok({ ...ADVANCE_DETAIL, lines: [{ ...line, id: FIRST }] })];
+    deps.fetchRequest = jest.fn(() => Promise.resolve(reads.shift() ?? ok(ADVANCE_DETAIL)));
+
+    const result = await runExpenseUpload(store, deps);
+
+    expect(deps.fetchRequest).toHaveBeenCalledTimes(2);
+    expect(await store.entriesOf("key-1")).toEqual([]);
+    expect(result.uploaded).toEqual([FIRST]);
+  });
+
+  it("keeps one of an advance that no longer takes expenses, to send to «Por enviar» instead", async () => {
+    const { store, answers, deps, keep } = setup();
+    await keep(FIRST, { kind: "advance", requestId: ADVANCE, paidWith: null });
+    answers.push(refused({ request: "Este anticipo ya no admite gastos: ya se envió a revisión." }));
+
+    await runExpenseUpload(store, deps);
+
+    expect(await store.entriesOf("key-1")).toEqual([
+      expect.objectContaining({ state: "kept", reason: "Este anticipo ya no admite gastos: ya se envió a revisión.", note: "closed" }),
+    ]);
+  });
+
+  it("sends it to «Por enviar» once the person says so («Mandarlo a Por enviar»), with the same id", async () => {
+    const { store, answers, calls, deps, keep } = setup();
+    await keep(FIRST, { kind: "advance", requestId: ADVANCE, paidWith: null });
+    answers.push(refused({ request: "Este anticipo ya no admite gastos: ya se envió a revisión." }));
+    await runExpenseUpload(store, deps);
+    const [kept] = await store.entriesOf("key-1");
+    if (kept === undefined) throw new Error("It was kept.");
+
+    await store.put(toPending(kept));
+    await runExpenseUpload(store, deps);
+
+    expect(calls.map((call) => [call.path, call.form.get("id")])).toEqual([
+      [`/companies/acme/expenses/requests/${ADVANCE}/lines`, FIRST],
+      ["/companies/acme/expenses/pending", FIRST],
+    ]);
+    expect(await store.entriesOf("key-1")).toEqual([]);
+  });
+
+  it("keeps waiting what goes to «Por enviar» while Gastos is off in the center, and still sends what goes to an advance (C-19)", async () => {
+    const { store, calls, answers, deps, keep } = setup();
+    await keep(FIRST);
+    await keep(SECOND, { kind: "pending" }, { now: NOW + 1 });
+    await keep(ADVANCE, { kind: "advance", requestId: ADVANCE, paidWith: null }, { now: NOW + 2 });
+    answers.push(refused({ request: "Gastos está apagado en su centro." }, "center_disabled"));
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls.map((call) => call.form.get("id"))).toEqual([FIRST, ADVANCE]);
+    expect((await store.entriesOf("key-1")).map((entry) => [entry.id, entry.state, entry.note, entry.attempts])).toEqual([
+      [FIRST, "queued", "frozen", 0],
+      [SECOND, "queued", "frozen", 0],
+    ]);
+  });
+
+  it("does not send to «Por enviar» when GET / says the center is frozen, and takes the note away once it is not", async () => {
+    const { store, calls, state, deps, keep } = setup();
+    await keep(FIRST);
+    await keep(SECOND, { kind: "advance", requestId: ADVANCE, paidWith: null }, { now: NOW + 1 });
+    state.index = ok({ ...INDEX, frozen: true });
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls.map((call) => call.form.get("id"))).toEqual([SECOND]);
+    expect(await store.entriesOf("key-1")).toEqual([expect.objectContaining({ id: FIRST, state: "queued", note: "frozen" })]);
+
+    state.index = ok(INDEX);
+    await runExpenseUpload(store, deps);
+
+    expect(await store.entriesOf("key-1")).toEqual([]);
+  });
+
+  it.each([
+    ["a 409 that is not «already sent»", answer(409, { code: "conflict" })],
+    ["a 413", answer(413, null)],
+  ])("keeps it after %s", async (_case, sent) => {
+    const { store, answers, deps, keep } = setup();
+    await keep(FIRST);
+    answers.push(sent);
+
+    await runExpenseUpload(store, deps);
+
+    expect(await store.entriesOf("key-1")).toEqual([expect.objectContaining({ state: "kept", reason: "No se pudo subir este gasto." })]);
   });
 });

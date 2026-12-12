@@ -1,7 +1,8 @@
 import type { Sent } from "../api";
 import { plainAmount } from "../expense-form";
 import { append, expensesPath, type ExpenseDetail, type Expenses } from "../expenses";
-import { retriedLater, type QueuedExpense } from "./entry";
+import { isRecord } from "../guards";
+import { keptAs, noted, retriedLater, type QueuedExpense } from "./entry";
 import type { ExpenseStore } from "./store";
 
 /*
@@ -73,24 +74,16 @@ async function formOf(entry: QueuedExpense): Promise<FormData> {
 /** What one answer does: the next entry goes, or this upload ends (no signal, no session, wait). */
 type Step = "next" | "stop";
 
-async function settle(store: ExpenseStore, deps: UploadDeps, entry: QueuedExpense, sent: Sent, uploaded: string[]): Promise<Step> {
-  const { status } = sent;
-  if (status === 200 || status === 201 || status === 409) {
-    await store.remove(entry);
-    uploaded.push(entry.id);
-    return "next";
-  }
-  if (status === null) {
-    await store.put(retriedLater(entry, deps.now(), null));
-    return "stop";
-  }
-  if (status === 429) {
-    await store.put(retriedLater(entry, deps.now(), sent.retryAfter));
-    return "stop";
-  }
-  if (status === 401) return "stop";
-  if (status >= 500) await store.put(retriedLater(entry, deps.now(), null));
-  return "next";
+const NOT_TAKEN = "No se pudo subir este gasto.";
+
+/** The fields of a refusal, in the order the server gave them. */
+function fieldsOf(json: unknown): [string, string][] {
+  if (!isRecord(json) || !isRecord(json["fields"])) return [];
+  return Object.entries(json["fields"]).flatMap(([key, value]): [string, string][] => (typeof value === "string" ? [[key, value]] : []));
+}
+
+function codeOf(json: unknown): string | null {
+  return isRecord(json) && typeof json["code"] === "string" ? json["code"] : null;
 }
 
 async function nextAt(store: ExpenseStore, deps: UploadDeps): Promise<number | null> {
@@ -99,53 +92,117 @@ async function nextAt(store: ExpenseStore, deps: UploadDeps): Promise<number | n
 }
 
 async function upload(store: ExpenseStore, deps: UploadDeps): Promise<Uploaded> {
-  const uploaded: string[] = await send(store, deps);
+  const uploaded = await new Upload(store, deps).run();
   return { uploaded, nextAt: await nextAt(store, deps) };
 }
 
-async function send(store: ExpenseStore, deps: UploadDeps): Promise<string[]> {
-  const uploaded: string[] = [];
-  await store.dropOthers(deps.owner);
+class Upload {
+  private readonly uploaded: string[] = [];
+  private frozen = false;
 
-  const indexToken = deps.token();
-  if (indexToken === null) return uploaded;
-  const index = await deps.fetchIndex(indexToken);
-  if (index.kind !== "ok") return uploaded;
+  constructor(private readonly store: ExpenseStore, private readonly deps: UploadDeps) {}
 
-  const listed = new Set(index.value.pending.data.map((draft) => draft.id.toLowerCase()));
-  for (const entry of await store.entriesOf(deps.owner)) {
-    if (entry.target.kind === "pending" && listed.has(entry.id)) {
-      await store.remove(entry);
-      uploaded.push(entry.id);
+  async run(): Promise<string[]> {
+    const { store, deps } = this;
+    await store.dropOthers(deps.owner);
+
+    const indexToken = deps.token();
+    if (indexToken === null) return this.uploaded;
+    const index = await deps.fetchIndex(indexToken);
+    if (index.kind !== "ok") return this.uploaded;
+
+    const listed = new Set(index.value.pending.data.map((draft) => draft.id.toLowerCase()));
+    for (const entry of await this.entries()) {
+      if (entry.target.kind === "pending" && listed.has(entry.id)) await this.arrived(entry);
+    }
+    await this.freeze(index.value.frozen);
+
+    const advances = new Set((await this.entries()).flatMap((entry) => (entry.target.kind === "advance" && entry.state === "queued" ? [entry.target.requestId] : [])));
+    for (const requestId of advances) {
+      if ((await this.dropLines(requestId)) === "stop") return this.uploaded;
+    }
+
+    for (const entry of await this.entries()) {
+      if (entry.state !== "queued" || entry.nextAttemptAt > deps.now() || (this.frozen && entry.target.kind === "pending")) continue;
+      const token = deps.token();
+      if (token === null) break;
+
+      deps.sending?.(entry.id);
+      const sent = await deps.send(pathOf(deps.slug, entry), () => formOf(entry), token);
+      deps.sending?.(null);
+
+      if ((await this.settle(entry, sent)) === "stop") break;
+    }
+
+    return this.uploaded;
+  }
+
+  private entries(): Promise<QueuedExpense[]> {
+    return this.store.entriesOf(this.deps.owner);
+  }
+
+  private async arrived(entry: QueuedExpense): Promise<void> {
+    await this.store.remove(entry);
+    this.uploaded.push(entry.id);
+  }
+
+  /** Gastos off in the center (GET / `frozen`, or `center_disabled`): what goes to «Por enviar» waits, with the note. */
+  private async freeze(frozen: boolean): Promise<void> {
+    this.frozen = frozen;
+    const note = frozen ? "frozen" : null;
+    for (const entry of await this.entries()) {
+      if (entry.target.kind === "pending" && entry.state === "queued" && entry.note !== note) await this.store.put(noted(entry, note));
     }
   }
 
-  const advances = new Set((await store.entriesOf(deps.owner)).flatMap((entry) => (entry.target.kind === "advance" && entry.state === "queued" ? [entry.target.requestId] : [])));
-  for (const requestId of advances) {
-    const token = deps.token();
-    if (token === null) return uploaded;
-    const read = await deps.fetchRequest(token, requestId);
-    if (read.kind !== "ok") continue;
+  /** What the advance already has among its lines went up before (GET / does not list lines, D2). */
+  private async dropLines(requestId: string): Promise<Step> {
+    const token = this.deps.token();
+    if (token === null) return "stop";
+    const read = await this.deps.fetchRequest(token, requestId);
+    if (read.kind === "refused" && read.status === 401) return "stop";
+    if (read.kind !== "ok") return "next";
     const lines = new Set(read.value.lines.map((line) => line.id.toLowerCase()));
-    for (const entry of await store.entriesOf(deps.owner)) {
-      if (entry.target.kind === "advance" && entry.target.requestId === requestId && lines.has(entry.id)) {
-        await store.remove(entry);
-        uploaded.push(entry.id);
-      }
+    for (const entry of await this.entries()) {
+      if (entry.target.kind === "advance" && entry.target.requestId === requestId && lines.has(entry.id)) await this.arrived(entry);
     }
+    return "next";
   }
 
-  for (const entry of await store.entriesOf(deps.owner)) {
-    if (entry.state !== "queued" || entry.nextAttemptAt > deps.now()) continue;
-    const token = deps.token();
-    if (token === null) break;
-
-    deps.sending?.(entry.id);
-    const sent = await deps.send(pathOf(deps.slug, entry), () => formOf(entry), token);
-    deps.sending?.(null);
-
-    if ((await settle(store, deps, entry, sent, uploaded)) === "stop") break;
+  private async settle(entry: QueuedExpense, sent: Sent): Promise<Step> {
+    const { store, deps } = this;
+    const { status, json } = sent;
+    if (status === 200 || status === 201 || (status === 409 && codeOf(json) === "already_sent")) {
+      await this.arrived(entry);
+      return "next";
+    }
+    if (status === null || status === 429) {
+      await store.put(retriedLater(entry, deps.now(), status === 429 ? sent.retryAfter : null));
+      return "stop";
+    }
+    if (status === 401) return "stop";
+    if (status >= 500) {
+      await store.put(retriedLater(entry, deps.now(), null));
+      return "next";
+    }
+    if (status === 422) return this.refused(entry, json);
+    await store.put(keptAs(entry, NOT_TAKEN));
+    return "next";
   }
 
-  return uploaded;
+  private async refused(entry: QueuedExpense, json: unknown): Promise<Step> {
+    if (codeOf(json) === "center_disabled" && entry.target.kind === "pending") {
+      await this.freeze(true);
+      return "next";
+    }
+    if (entry.target.kind === "advance") {
+      // The server checks a line before its id (D3): a retry of one it already has can be refused for its own receipt.
+      await this.dropLines(entry.target.requestId);
+      if (!(await this.entries()).some((known) => known.id === entry.id)) return "next";
+    }
+    const [first] = fieldsOf(json);
+    const closed = entry.target.kind === "advance" && first?.[0] === "request" ? "closed" : null;
+    await this.store.put(keptAs(entry, first?.[1] ?? NOT_TAKEN, closed));
+    return "next";
+  }
 }

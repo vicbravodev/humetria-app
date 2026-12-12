@@ -51,8 +51,11 @@ export interface QueuedExpense {
   /** `queued` waits for signal; `kept` is one the server did not take, with its reason, until the person acts. */
   state: "queued" | "kept";
   reason: string | null;
-  /** Gastos off in the person's center while it waits. */
-  note: "frozen" | null;
+  /**
+   * `frozen`: Gastos is off in the person's center while it waits (one to «Por enviar» waits). `closed`: kept because its
+   * advance no longer takes expenses; the row also offers «Mandarlo a Por enviar» (`toPending`).
+   */
+  note: "frozen" | "closed" | null;
 }
 
 export function newEntry(entry: Pick<QueuedExpense, "id" | "owner" | "createdAt" | "target" | "fields" | "files">): QueuedExpense {
@@ -109,7 +112,7 @@ function isEntry(value: Record<string, unknown>): value is Record<string, unknow
   return typeof value["schema"] === "number" && typeof value["id"] === "string" && typeof value["owner"] === "string" && typeof value["createdAt"] === "number"
     && typeof value["attempts"] === "number" && typeof value["nextAttemptAt"] === "number" && isTarget(value["target"]) && isFields(value["fields"])
     && isFiles(value["files"]) && (value["state"] === "queued" || value["state"] === "kept") && (value["reason"] === null || typeof value["reason"] === "string")
-    && (value["note"] === null || value["note"] === "frozen");
+    && (value["note"] === null || value["note"] === "frozen" || value["note"] === "closed");
 }
 
 /**
@@ -131,8 +134,8 @@ export function retriedLater(entry: QueuedExpense, now: number, retryAfterSecond
 }
 
 /** The server did not take it: it stays on the phone with why, until the person corrects it or drops it. */
-export function keptAs(entry: QueuedExpense, reason: string): QueuedExpense {
-  return { ...entry, state: "kept", reason, note: null };
+export function keptAs(entry: QueuedExpense, reason: string, note: "closed" | null = null): QueuedExpense {
+  return { ...entry, state: "kept", reason, note };
 }
 
 export function noted(entry: QueuedExpense, note: QueuedExpense["note"]): QueuedExpense {
