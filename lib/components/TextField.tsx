@@ -15,7 +15,10 @@ interface TextFieldProps {
   maxLength?: number;
 }
 
-/** A labelled field, filled like the system's: what the server refused is said under it. */
+/**
+ * A labelled field, filled like the system's: what the server refused is said under it. The fill is the container shade on
+ * both platforms: on iPhone the card's color made it vanish on a Sheet or a card, in light and dark.
+ */
 export function TextField({ label, value, onChange, error, accessibilityLabel, capitals = false, numeric = false, multiline = false, maxLength }: TextFieldProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
@@ -35,7 +38,7 @@ export function TextField({ label, value, onChange, error, accessibilityLabel, c
         style={[
           styles.input,
           multiline ? styles.multiline : null,
-          { color: theme.foreground, backgroundColor: android ? theme.container : theme.card, borderRadius: android ? 16 : 14 },
+          { color: theme.foreground, backgroundColor: theme.container, borderRadius: android ? 16 : 14 },
           error === undefined ? null : { borderWidth: 1, borderColor: theme.danger },
         ]}
       />

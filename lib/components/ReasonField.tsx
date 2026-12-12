@@ -27,7 +27,7 @@ export function ReasonField({ value, onChange, placeholder, min, max }: ReasonFi
         placeholderTextColor={theme.mutedForeground}
         value={value}
         onChangeText={onChange}
-        style={[styles.input, { color: theme.foreground, backgroundColor: android ? theme.container : theme.card, borderRadius: android ? 16 : 26 }]}
+        style={[styles.input, { color: theme.foreground, backgroundColor: theme.container, borderRadius: android ? 16 : 26 }]}
       />
       {short ? <Text style={[styles.help, { color: theme.danger }]}>{`Escriba al menos ${String(min)} letras.`}</Text> : null}
     </View>

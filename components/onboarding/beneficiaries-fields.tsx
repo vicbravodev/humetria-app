@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "../../lib/components/Button";
 import { TextField } from "../../lib/components/TextField";
@@ -16,7 +16,7 @@ function Row({ row, index, errors, onChange, onRemove }: { row: BeneficiaryRow; 
   const key = `beneficiaries.${String(index)}`;
   const who = `de la persona ${String(index + 1)}`;
   return (
-    <View style={[styles.row, { backgroundColor: theme.card }]}>
+    <View testID={`beneficiary-${String(index + 1)}`} style={[styles.row, { backgroundColor: theme.card }, Platform.OS === "android" ? null : { borderWidth: 1, borderColor: theme.border }]}>
       <TextField label="Nombre" accessibilityLabel={`Nombre ${who}`} value={row.name} error={errors[`${key}.name`]} onChange={(name) => {
         onChange({ ...row, name });
       }} />
