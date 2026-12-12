@@ -1,13 +1,19 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { PendingRow, type RowNote } from "./pending-row";
+import { useSession } from "../../hooks/use-session";
+import { ApiError } from "../../lib/api";
 import { Button } from "../../lib/components/Button";
+import { Note } from "../../lib/components/Note";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { Sheet } from "../../lib/components/Sheet";
 import { TextField } from "../../lib/components/TextField";
-import { overrunBy, toCents } from "../../lib/expense-form";
+import { sendReimbursement } from "../../lib/expense-drafts";
+import { overrunBy, refusalsById, toCents } from "../../lib/expense-form";
+import { errorMessage } from "../../lib/error-messages";
 import { money, overrunLine, rowLine } from "../../lib/expense-words";
 import type { Draft, Expenses } from "../../lib/expenses";
 import { MIN_TOUCH_TARGET, spacing, useTheme } from "../../lib/tokens";
@@ -17,13 +23,22 @@ const REASON_MIN = 5;
 const REASON_MAX = 1000;
 const MISSING = "Falta comprobante. Sin él no entra en este reembolso.";
 
+/** A reimbursement the server took: what the stamp says. */
+export interface SentReimbursement {
+  id: string;
+  amount: string;
+  count: number;
+  at: Date;
+}
+
 interface SendFormProps {
   session: WorkerSession;
   expenses: Expenses & { offline: boolean };
-  /** On the stamp: «ALBA DEL BAJÍO · 11 DIC 2026». */
-  company: string | null;
-  timezone: string;
+  onSent: (sent: SentReimbursement) => void;
 }
+
+const MAYBE_SENT = "Puede que ya se haya enviado. Revise «Enviados» antes de pedirlo otra vez.";
+const GONE = "Uno de estos gastos ya no está en «Por enviar». Revise la lista y vuelva a pedirlo.";
 
 function cents(amount: string): number {
   return toCents(amount) ?? 0;
@@ -86,14 +101,20 @@ function IncludedRow({ draft, today, checked, disabled, excess, why, error, onTo
  * with its receipt goes checked (up to what a reimbursement takes); one without receipt cannot go until it has it; one that
  * passes the policy asks why right there.
  */
-export function SendForm({ expenses }: SendFormProps) {
+export function SendForm({ session, expenses, onSent }: SendFormProps) {
   const theme = useTheme();
+  const queryClient = useQueryClient();
+  const setSession = useSession((state) => state.setSession);
   const drafts = expenses.pending.data;
   const ready = drafts.filter((draft) => draft.receipt !== null);
   const [reason, setReason] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(ready.slice(0, expenses.limits.maxLines).map((draft) => draft.id)));
   const [whys, setWhys] = useState<Record<string, string>>(() => Object.fromEntries(drafts.map((draft) => [draft.id, draft.overrunReason ?? ""])));
   const [reasonError, setReasonError] = useState<string | undefined>(undefined);
+  const [byId, setById] = useState<Record<string, Record<string, string>>>({});
+  const [general, setGeneral] = useState<string[]>([]);
+  const [notice, setNotice] = useState<{ text: string; review: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const included = drafts.filter((draft) => chosen.has(draft.id));
   const total = included.reduce((sum, draft) => sum + cents(draft.amount), 0);
@@ -108,12 +129,40 @@ export function SendForm({ expenses }: SendFormProps) {
     });
   }
 
-  function send() {
+  async function send() {
     if (reason.trim().length < REASON_MIN) {
       setReasonError(`Escriba al menos ${String(REASON_MIN)} letras.`);
       return;
     }
     setReasonError(undefined);
+    setById({});
+    setGeneral([]);
+    setNotice(null);
+    setBusy(true);
+    const flagged = included.filter((draft) => draft.exceedsPolicy || excessOf(draft, expenses) !== null);
+    const overrunReasons = Object.fromEntries(flagged.map((draft) => [draft.id, whys[draft.id] ?? ""]));
+    try {
+      const result = await sendReimbursement(session, { pendingIds: included.map((draft) => draft.id), reason, overrunReasons }, setSession);
+      if (result.kind === "sent") {
+        onSent({ id: result.id, amount: pesos(total), count: included.length, at: new Date() });
+        return;
+      }
+      if (result.kind === "gone") {
+        setNotice({ text: GONE, review: false });
+        void queryClient.invalidateQueries({ queryKey: ["expenses"] });
+        return;
+      }
+      const refused = refusalsById(result.fields, "pending");
+      setById(refused.byId);
+      setReasonError(refused.general["reason"]);
+      setGeneral(Object.entries(refused.general).filter(([key]) => key !== "reason").map(([, message]) => message));
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "cancelled") return;
+      if (error instanceof ApiError && error.code === "network_error") setNotice({ text: MAYBE_SENT, review: true });
+      else setNotice({ text: errorMessage(error), review: false });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -143,7 +192,7 @@ export function SendForm({ expenses }: SendFormProps) {
                 disabled={draft.receipt === null || (!checked && full)}
                 excess={{ flagged: draft.exceedsPolicy || excess !== null, amount: excess }}
                 why={whys[draft.id] ?? ""}
-                error={null}
+                error={Object.values(byId[draft.id] ?? {}).join(" ") || null}
                 onToggle={() => {
                   toggle(draft.id);
                 }}
@@ -155,7 +204,19 @@ export function SendForm({ expenses }: SendFormProps) {
           })}
         </View>
       </View>
-      <Button title={`Pedir reembolso de ${money(pesos(total))}`} disabled={included.length === 0} onPress={send} />
+      {general.map((message) => <Note key={message} kind="warn">{message}</Note>)}
+      {notice === null ? null : (
+        <Note kind="warn">
+          <View style={styles.notice}>
+            <Text style={[styles.noticeText, { color: theme.warn }]}>{notice.text}</Text>
+            {notice.review ? <Button kind="plain" small title="Revisar" onPress={() => {
+              void queryClient.invalidateQueries({ queryKey: ["expenses"] });
+              router.back();
+            }} /> : null}
+          </View>
+        </Note>
+      )}
+      <Button title={`Pedir reembolso de ${money(pesos(total))}`} disabled={busy || included.length === 0} onPress={() => void send()} />
     </Sheet>
   );
 }
@@ -171,4 +232,6 @@ const styles = StyleSheet.create({
   box: { width: MIN_TOUCH_TARGET - 16, minHeight: MIN_TOUCH_TARGET, alignItems: "center", justifyContent: "center" },
   check: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   row: { flex: 1, minWidth: 0 },
+  notice: { gap: spacing.xs, alignItems: "flex-start" },
+  noticeText: { fontSize: 15, lineHeight: 20 },
 });

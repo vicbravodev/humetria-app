@@ -1,8 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 
 import { SendForm } from "../../../components/expenses/send-screen";
+import { useSession } from "../../../hooks/use-session";
+import { ApiError } from "../../../lib/api";
+import { sendReimbursement } from "../../../lib/expense-drafts";
 import type { Draft, Expenses } from "../../../lib/expenses";
 import { EXPENSES } from "../../support/expenses";
 
@@ -12,6 +15,10 @@ jest.mock("expo-secure-store", () => ({
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+jest.mock("../../../lib/expense-drafts", () => ({
+  ...jest.requireActual<typeof import("../../../lib/expense-drafts")>("../../../lib/expense-drafts"),
+  sendReimbursement: jest.fn(),
+}));
 
 const SESSION = { slug: "alba", name: "Ximena Chávez", token: "s-1" };
 const HOTEL: Draft = { id: "d-hotel", category: "Hospedaje", categoryId: "c-hotel", amount: "3000.00", spentOn: "2026-10-30", description: null, exceedsPolicy: true, overrunReason: "Fuimos cinco personas.", receipt: "xml", invoice: { issuer: "HOTEL", total: "3000.00" } };
@@ -19,13 +26,21 @@ const FOOD: Draft = { id: "d-food", category: "Alimentos", categoryId: "c-food",
 const TOLL: Draft = { id: "d-toll", category: "Casetas", categoryId: "c-toll", amount: "120.00", spentOn: "2026-11-01", description: null, exceedsPolicy: false, overrunReason: null, receipt: null, invoice: null };
 const DATA: Expenses & { offline: boolean } = { ...EXPENSES, noInvoice: null, offline: false, pending: { data: [HOTEL, FOOD, TOLL], total: "3470.00", missingReceipts: 1 } };
 
+const onSent = jest.fn();
+let client = new QueryClient();
+
 async function open(expenses = DATA) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await render(
     <QueryClientProvider client={client}>
-      <SendForm session={SESSION} expenses={expenses} company="Alba del Bajío" timezone="America/Mexico_City" />
+      <SendForm session={SESSION} expenses={expenses} onSent={onSent} />
     </QueryClientProvider>,
   );
+}
+
+async function ask(reason = "Instalación en Torreón") {
+  await fireEvent.changeText(screen.getByLabelText("¿Para qué fueron estos gastos?"), reason);
+  await fireEvent.press(screen.getByRole("button", { name: /^Pedir reembolso de/ }));
 }
 
 function box(name: string) {
@@ -34,6 +49,7 @@ function box(name: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useSession.setState({ session: SESSION });
 });
 
 describe("Pedir reembolso", () => {
@@ -110,5 +126,79 @@ describe("Pedir reembolso", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
 
     expect(router.back).toHaveBeenCalled();
+  });
+
+  describe("sending it", () => {
+    it("asks for the checked ones, with the reason and why each passed the policy", async () => {
+      jest.mocked(sendReimbursement).mockResolvedValue({ kind: "sent", id: "r-9" });
+      await open();
+      const [, food] = screen.getAllByLabelText("¿Por qué se pasó?");
+      if (food === undefined) throw new Error("no field");
+      await fireEvent.changeText(food, "Era de noche.");
+
+      await ask();
+
+      await waitFor(() => {
+        expect(onSent).toHaveBeenCalledWith(expect.objectContaining({ id: "r-9", amount: "3350.00", count: 2 }));
+      });
+      expect(sendReimbursement).toHaveBeenCalledWith(SESSION, {
+        pendingIds: ["d-hotel", "d-food"],
+        reason: "Instalación en Torreón",
+        overrunReasons: { "d-hotel": "Fuimos cinco personas.", "d-food": "Era de noche." },
+      }, expect.any(Function));
+    });
+
+    it("says what was refused of each expense on its row, all at once", async () => {
+      jest.mocked(sendReimbursement).mockResolvedValue({ kind: "refused", fields: {
+        "overrun_reasons.d-food": "Diga por qué se pasó de la política.",
+        "pending.d-hotel.receipt": "La factura ya se usó en otro gasto.",
+        reason: "El motivo es muy corto.",
+      } });
+      await open();
+
+      await ask();
+
+      expect(await screen.findByText("Diga por qué se pasó de la política.")).toBeTruthy();
+      expect(screen.getByText("La factura ya se usó en otro gasto.")).toBeTruthy();
+      expect(screen.getByText("El motivo es muy corto.")).toBeTruthy();
+      expect(onSent).not.toHaveBeenCalled();
+    });
+
+    it("reads the list again when an expense is no longer there", async () => {
+      jest.mocked(sendReimbursement).mockResolvedValue({ kind: "gone" });
+      await open();
+      const invalidate = jest.spyOn(client, "invalidateQueries");
+
+      await ask();
+
+      expect(await screen.findByText("Uno de estos gastos ya no está en «Por enviar». Revise la lista y vuelva a pedirlo.")).toBeTruthy();
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["expenses"] });
+    });
+
+    it("says it may have gone when the network failed, and «Revisar» goes back to the list", async () => {
+      jest.mocked(sendReimbursement).mockRejectedValue(new ApiError("network_error", 0));
+      await open();
+      const invalidate = jest.spyOn(client, "invalidateQueries");
+
+      await ask();
+
+      expect(await screen.findByText("Puede que ya se haya enviado. Revise «Enviados» antes de pedirlo otra vez.")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Revisar" }));
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["expenses"] });
+      expect(router.back).toHaveBeenCalled();
+    });
+
+    it("stays quiet when the face is cancelled", async () => {
+      jest.mocked(sendReimbursement).mockRejectedValue(new ApiError("cancelled", 0));
+      await open();
+
+      await ask();
+
+      await waitFor(() => {
+        expect(sendReimbursement).toHaveBeenCalled();
+      });
+      expect(screen.queryByText(/Puede que ya se haya enviado/)).toBeNull();
+      expect(screen.getByRole("button", { name: "Pedir reembolso de $3,350.00" }).props.accessibilityState).toMatchObject({ disabled: false });
+    });
   });
 });
