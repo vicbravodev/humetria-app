@@ -51,3 +51,11 @@ describe.each(["light", "dark"] as const)("the fields in %s mode", (scheme) => {
     }
   });
 });
+
+describe("an amount field", () => {
+  it("opens the keyboard with the decimal point, for pesos with cents", async () => {
+    await render(<TextField label="Monto" value="" onChange={jest.fn()} decimal />);
+
+    expect(screen.getByLabelText("Monto").props.keyboardType).toBe("decimal-pad");
+  });
+});

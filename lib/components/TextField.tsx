@@ -11,6 +11,8 @@ interface TextFieldProps {
   accessibilityLabel?: string;
   capitals?: boolean;
   numeric?: boolean;
+  /** An amount with cents: the keyboard with the decimal point. */
+  decimal?: boolean;
   multiline?: boolean;
   maxLength?: number;
 }
@@ -19,7 +21,7 @@ interface TextFieldProps {
  * A labelled field, filled like the system's: what the server refused is said under it. The fill is the container shade on
  * both platforms: on iPhone the card's color made it vanish on a Sheet or a card, in light and dark.
  */
-export function TextField({ label, value, onChange, error, accessibilityLabel, capitals = false, numeric = false, multiline = false, maxLength }: TextFieldProps) {
+export function TextField({ label, value, onChange, error, accessibilityLabel, capitals = false, numeric = false, decimal = false, multiline = false, maxLength }: TextFieldProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
 
@@ -29,8 +31,8 @@ export function TextField({ label, value, onChange, error, accessibilityLabel, c
       <TextInput
         accessibilityLabel={accessibilityLabel ?? label}
         autoCapitalize={capitals ? "characters" : "sentences"}
-        autoCorrect={!capitals && !numeric}
-        keyboardType={numeric ? "number-pad" : "default"}
+        autoCorrect={!capitals && !numeric && !decimal}
+        keyboardType={decimal ? "decimal-pad" : numeric ? "number-pad" : "default"}
         multiline={multiline}
         {...(maxLength === undefined ? {} : { maxLength })}
         value={value}
