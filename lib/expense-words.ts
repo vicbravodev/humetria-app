@@ -217,3 +217,19 @@ export function holderLine(request: Pick<ExpenseDetail["request"], "status" | "a
   if (days === null) return `Lo tiene ${request.approver}.`;
   return `Lo tiene ${request.approver}. Si no responde en ${days === 1 ? "1 día hábil" : `${String(days)} días hábiles`}, pasa a quien sigue.`;
 }
+
+const ASKED_LATER = "Puede guardarlo: al pedir el reembolso le pedimos el porqué.";
+
+/**
+ * While an expense is kept and its amount passes the policy (`excess`, from `overrunBy`): the cap it passed, its category's or
+ * that of a ticket without invoice, and that why is asked when the reimbursement is asked.
+ */
+export function policyNotice(facts: { amount: string; excess: string; categoryCap: string | null; category: string; perExpense: string | null }): string {
+  const amount = toCents(facts.amount);
+  const excess = toCents(facts.excess);
+  const passed = amount === null || excess === null ? null : amount - excess;
+  const same = (cap: string | null) => cap !== null && toCents(cap) === passed;
+  if (same(facts.categoryCap)) return `Su política acepta hasta ${money(facts.categoryCap ?? "")} por gasto de ${facts.category}. ${ASKED_LATER}`;
+  if (same(facts.perExpense)) return `Su política acepta hasta ${money(facts.perExpense ?? "")} por gasto sin factura. ${ASKED_LATER}`;
+  return `${overrunLine(facts.excess)}. ${ASKED_LATER}`;
+}

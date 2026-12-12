@@ -9,6 +9,7 @@ import {
   missingTask,
   money,
   overrunLine,
+  policyNotice,
   pendingFooter,
   QUEUE_WORDS,
   receiptBadge,
@@ -261,5 +262,22 @@ describe("who has a reimbursement", () => {
   it("says nothing once it left the manager, or without a name", () => {
     expect(holderLine({ ...request, status: "awaiting_accounting" })).toBeNull();
     expect(holderLine({ ...request, approver: null })).toBeNull();
+  });
+});
+
+describe("the policy, while an expense is kept", () => {
+  it("says the cap of its category and that why is asked when it is sent", () => {
+    expect(policyNotice({ amount: "1250.00", excess: "450.00", categoryCap: "800.00", category: "Comidas con cliente", perExpense: "500.00" }))
+      .toBe("Su política acepta hasta $800.00 por gasto de Comidas con cliente. Puede guardarlo: al pedir el reembolso le pedimos el porqué.");
+  });
+
+  it("says the cap of a ticket without invoice when that is the one it passes", () => {
+    expect(policyNotice({ amount: "700.00", excess: "200.00", categoryCap: null, category: "Casetas", perExpense: "500.00" }))
+      .toBe("Su política acepta hasta $500.00 por gasto sin factura. Puede guardarlo: al pedir el reembolso le pedimos el porqué.");
+  });
+
+  it("says how much it passes when the cap is none of those", () => {
+    expect(policyNotice({ amount: "700.00", excess: "300.00", categoryCap: null, category: "Casetas", perExpense: null }))
+      .toBe("Pasa de su política por $300.00. Puede guardarlo: al pedir el reembolso le pedimos el porqué.");
   });
 });
