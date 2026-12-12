@@ -79,3 +79,14 @@ export function addDays(date: string, count: number): string {
   const [year = 1970, month = 1, day = 1] = date.split("-").map(Number);
   return iso(new Date(Date.UTC(year, month - 1, day + count)));
 }
+
+/** «2026-10-27» at noon where the phone is: a date picker's day, never moved by the time zone. */
+export function dateOf(day: string): Date {
+  const [year = 1970, month = 1, date = 1] = day.split("-").map(Number);
+  return new Date(year, month - 1, date, 12);
+}
+
+/** The day a date picker gave, where the phone is: «2026-10-27». */
+export function dayOf(date: Date): string {
+  return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}

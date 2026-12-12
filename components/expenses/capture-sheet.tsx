@@ -11,7 +11,7 @@ import { Note } from "../../lib/components/Note";
 import { RadioPills } from "../../lib/components/RadioPills";
 import { Sheet } from "../../lib/components/Sheet";
 import { TextField } from "../../lib/components/TextField";
-import { addDays } from "../../lib/calendar";
+import { addDays, dateOf, dayOf } from "../../lib/calendar";
 import { readInvoice, type ReadInvoice } from "../../lib/expense-drafts";
 import { errorMessage } from "../../lib/error-messages";
 import { captureProblems, overrunBy, plainAmount, type CaptureErrors } from "../../lib/expense-form";
@@ -51,16 +51,6 @@ interface CaptureSheetProps {
 
 /** Where an expense goes: «Por enviar», or the id of an advance being proven. */
 const TO_PENDING = "pending";
-
-/** «2026-10-27» at noon where the phone is: the date picker's day, never moved by the time zone. */
-function dateOf(day: string): Date {
-  const [year = 1970, month = 1, date = 1] = day.split("-").map(Number);
-  return new Date(year, month - 1, date, 12);
-}
-
-function dayOf(date: Date): string {
-  return `${String(date.getFullYear())}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
 
 /** «¿Qué día?»: Hoy · Ayer · Otro día, and the phone's own date picker for the other day, never after today. */
 function DayQuestion({ today, choice, other, error, onChoice, onOther }: { today: string; choice: DayChoice; other: string; error: string | undefined; onChoice: (choice: DayChoice) => void; onOther: (day: string) => void }) {

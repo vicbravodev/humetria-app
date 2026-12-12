@@ -144,7 +144,7 @@ export function seemsSent(refused: Record<string, string>): boolean {
 
 /* Gastos v2: an expense kept to ask for later («Por enviar») and what it takes to ask for it. */
 
-function pesos(cents: number): string {
+export function pesos(cents: number): string {
   return `${String(Math.floor(cents / 100))}.${String(cents % 100).padStart(2, "0")}`;
 }
 
