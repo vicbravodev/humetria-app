@@ -237,6 +237,18 @@ describe("Enviar comprobación", () => {
     expect(screen.queryByRole("button", { name: "Agregar gasto" })).toBeNull();
   });
 
+  it("reads the advance and the lists again as soon as the server took it, before «Listo»", async () => {
+    await renderAdvance();
+    await screen.findByRole("button", { name: SEND });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+
+    await fireEvent.press(sendButton());
+
+    expect(await screen.findByText("Comprobación enviada")).toBeTruthy();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["expenses"] });
+    expect(screen.getByRole("button", { name: "Listo" })).toBeTruthy();
+  });
+
   it("counts on the stamp only what the server has, and says what is paid back when it went past", async () => {
     useExpenseQueue.setState({ entries: [{ ...QUEUED, target: { kind: "pending" } }] });
     jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...ADVANCE_DETAIL, lines: [...ADVANCE_DETAIL.lines, { ...FOOD, id: "l-9", amount: "2100.00" }] });

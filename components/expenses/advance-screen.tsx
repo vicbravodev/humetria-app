@@ -182,6 +182,8 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
       if (result.kind === "sent") {
         const total = lines.reduce((sum, line) => sum + (toCents(line.amount) ?? 0), 0);
         setSent({ amount: pesos(total), count: lines.length, released: balance.released, at: new Date() });
+        // Read again now: the stamp may be closed without «Listo».
+        void onChanged();
         return;
       }
       const refused = refusalsById(result.fields, "lines");

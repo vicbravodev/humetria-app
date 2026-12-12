@@ -151,6 +151,8 @@ export function SendForm({ session, expenses, onSent }: SendFormProps) {
     try {
       const result = await sendReimbursement(session, { pendingIds: included.map((draft) => draft.id), reason, overrunReasons }, setSession);
       if (result.kind === "sent") {
+        // The lists are read again now: the stamp may be closed without «Listo».
+        void queryClient.invalidateQueries({ queryKey: ["expenses"] });
         onSent({ id: result.id, amount: pesos(total), count: included.length, at: new Date() });
         return;
       }

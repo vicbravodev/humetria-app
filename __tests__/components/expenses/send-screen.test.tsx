@@ -148,6 +148,19 @@ describe("Pedir reembolso", () => {
       }, expect.any(Function));
     });
 
+    it("reads the lists again as soon as the server took it, before «Listo»", async () => {
+      jest.mocked(sendReimbursement).mockResolvedValue({ kind: "sent", id: "r-9" });
+      await open();
+      const invalidate = jest.spyOn(client, "invalidateQueries");
+
+      await ask();
+
+      await waitFor(() => {
+        expect(onSent).toHaveBeenCalled();
+      });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["expenses"] });
+    });
+
     it("says what was refused of each expense on its row, all at once", async () => {
       jest.mocked(sendReimbursement).mockResolvedValue({ kind: "refused", fields: {
         "overrun_reasons.d-food": "Diga por qué se pasó de la política.",
