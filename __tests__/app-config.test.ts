@@ -39,12 +39,12 @@ describe("the location", () => {
     );
   });
 
-  it("asks for no microphone: the camera only reads the center's code", () => {
+  it("asks for no microphone, and says every use of the camera (App Review 5.1.1(ii))", () => {
     expect(appConfig.expo.android.permissions).not.toContain("android.permission.RECORD_AUDIO");
     expect(appConfig.expo.plugins).toContainEqual([
       "expo-camera",
       {
-        cameraPermission: "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo.",
+        cameraPermission: "Humetría usa la cámara para leer el código QR de su invitación y el de su centro de trabajo al marcar, y para fotografiar los documentos de su expediente.",
         microphonePermission: false,
         recordAudioAndroid: false,
       },
@@ -56,7 +56,7 @@ describe("the location", () => {
     expect(picker).toEqual([
       "expo-image-picker",
       expect.objectContaining({
-        cameraPermission: "Permite que Humetría acceda a la cámara para leer el código QR del centro de trabajo.",
+        cameraPermission: "Humetría usa la cámara para leer el código QR de su invitación y el de su centro de trabajo al marcar, y para fotografiar los documentos de su expediente.",
       }),
     ]);
   });
@@ -197,10 +197,10 @@ describe("the version the app tells the server", () => {
 
 describe("the store release", () => {
   // Each store release moves these three together; the stores refuse a build number they already have.
-  it("is 1.2.0, iOS build 3 and Android versionCode 4", () => {
-    expect(appConfig.expo.version).toBe("1.2.0");
-    expect(appConfig.expo.ios.buildNumber).toBe("3");
-    expect(appConfig.expo.android.versionCode).toBe(4);
+  it("is 1.2.1, iOS build 4 and Android versionCode 5", () => {
+    expect(appConfig.expo.version).toBe("1.2.1");
+    expect(appConfig.expo.ios.buildNumber).toBe("4");
+    expect(appConfig.expo.android.versionCode).toBe(5);
   });
 });
 
