@@ -293,6 +293,23 @@ describe("Enviar comprobación", () => {
     expect(submitProof).toHaveBeenCalledWith(SESSION, ID, { "l-1": "Era temporada de feria" }, expect.any(Function));
   });
 
+  it("asks why under an expense the phone did not flag when the server refuses it for that, keeps asking while it is written, and sends it", async () => {
+    jest.mocked(submitProof)
+      .mockResolvedValueOnce({ kind: "refused", fields: { "lines.l-2.overrun_reason": "Diga por qué se pasó de la política." } })
+      .mockResolvedValueOnce({ kind: "sent", id: ID });
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: SEND }));
+    expect(await screen.findByText("Diga por qué se pasó de la política.")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("¿Por qué se pasó?"), "E");
+    expect(screen.queryByText("Diga por qué se pasó de la política.")).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("¿Por qué se pasó?"), "Era de noche.");
+    await fireEvent.press(sendButton());
+
+    expect(await screen.findByText("Comprobación enviada")).toBeTruthy();
+    expect(jest.mocked(submitProof).mock.calls[1]?.[2]).toEqual({ "l-2": "Era de noche." });
+  });
+
   it("says what the server refused under each expense, and the rest on the whole", async () => {
     jest.mocked(submitProof).mockResolvedValue({ kind: "refused", fields: { "lines.l-2.receipt": "El ticket no se lee.", request: "Este anticipo ya no se puede comprobar." } });
     await renderAdvance();

@@ -146,6 +146,8 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
   const [whys, setWhys] = useState<Record<string, string>>({});
   const [asked, setAsked] = useState(false);
   const [byId, setById] = useState<Record<string, Record<string, string>>>({});
+  // The expenses the server said pass the policy without a why, though it did not flag them: they ask why too.
+  const [askedWhy, setAskedWhy] = useState<ReadonlySet<string>>(() => new Set());
   const [general, setGeneral] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -158,7 +160,7 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
   const missing = missingProofLine(lines.filter((line) => lineReceipt(line.receipts) === null).map((line) => line.category));
   const adding = detail.canAddProof;
   // The reason of the cap is asked here, at «Enviar comprobación», for each expense past it that says nothing yet (P14).
-  const flagged = lines.filter((line) => line.exceedsPolicy && line.overrunReason === null);
+  const flagged = lines.filter((line) => (line.exceedsPolicy && line.overrunReason === null) || askedWhy.has(line.id));
   const sendable = detail.canSubmitProof && detail.missingReceipts === 0 && queued.length === 0 && !offline;
   async function send() {
     if (flagged.length > 0 && !asked) {
@@ -182,7 +184,12 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
         return;
       }
       const refused = refusalsById(result.fields, "lines");
+      const why = Object.keys(refused.byId).filter((id) => refused.byId[id]?.["overrun_reason"] !== undefined);
       setById(refused.byId);
+      if (why.length > 0) {
+        setAskedWhy((current) => new Set([...current, ...why]));
+        setAsked(true);
+      }
       setGeneral(Object.values(refused.general));
     } catch (error) {
       if (error instanceof ApiError && error.code === "cancelled") return;
