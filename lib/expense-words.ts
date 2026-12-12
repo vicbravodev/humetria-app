@@ -1,5 +1,5 @@
 import type { BadgeTone } from "./components/Badge";
-import type { ExpenseAttention, ExpenseRow } from "./expenses";
+import type { Draft, DraftReceipt, ExpenseAttention, ExpenseRow } from "./expenses";
 import { toCents } from "./expense-form";
 import { dateSpan } from "./vacation-words";
 
@@ -42,4 +42,114 @@ export function receiptsWords(receipts: readonly string[]): string {
   if (receipts.includes("pdf")) return "PDF";
   if (receipts.includes("photo")) return "Foto";
   return "Sin comprobante";
+}
+
+/* Gastos v2: the words of «Mis gastos», «Por enviar», «Por subir» and «Pendientes». */
+
+const SAID: Record<string, string> = {
+  awaiting_manager: "Con su jefe",
+  awaiting_accounting: "Con contabilidad",
+  released: "Entregado",
+  in_review: "En revisión",
+  rejected: "Rechazado",
+  cancelled: "Cancelado",
+};
+
+const SAID_OF: Record<string, Partial<Record<string, string>>> = {
+  reimbursement: { approved: "Por pagar", settled: "Pagado" },
+  advance: { approved: "Por devolver", settled: "Comprobado" },
+};
+
+/**
+ * A state as the design says it, in the masculine of «gasto» and «anticipo» (D15): by its code and the kind of request; the
+ * server's «Vencido» as it comes, and its words for a state the app does not know.
+ */
+export function statusWords(request: Pick<ExpenseRow, "status" | "kind" | "statusLabel">): string {
+  if (request.statusLabel === "Vencido") return request.statusLabel;
+  return SAID_OF[request.kind]?.[request.status] ?? SAID[request.status] ?? request.statusLabel;
+}
+
+const SHORT_MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+function parts(date: string): [number, number, number] {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return [year, month, day];
+}
+
+/** «30 oct»; «8 dic 2025» when it is not this year (`today`'s). */
+export function shortDay(date: string, today: string): string {
+  const [year, month, day] = parts(date);
+  const said = `${String(day)} ${SHORT_MONTHS[month - 1] ?? ""}`;
+  return year === parts(today)[0] ? said : `${said} ${String(year)}`;
+}
+
+/** «8 dic», «del 8 al 9 dic», «del 30 oct al 2 nov»: the month said once when both days share it (D13). */
+export function shortSpan(startsOn: string, endsOn: string, today: string): string {
+  if (startsOn === endsOn) return shortDay(startsOn, today);
+  const [startYear, startMonth, startDay] = parts(startsOn);
+  const [endYear, endMonth] = parts(endsOn);
+  const start = startYear === endYear && startMonth === endMonth ? String(startDay) : shortDay(startsOn, today);
+  return `del ${start} al ${shortDay(endsOn, today)}`;
+}
+
+/** An expense in «Por enviar»: «Hospedaje · 30 oct». */
+export function draftLine(draft: Pick<Draft, "category" | "spentOn">, today: string): string {
+  return `${draft.category} · ${shortDay(draft.spentOn, today)}`;
+}
+
+/** What proves an expense, in a badge (D16): none without receipt («Falta comprobante» is its own mark). */
+export function receiptBadge(receipt: DraftReceipt | null): string | null {
+  if (receipt === "xml") return "XML";
+  if (receipt === "pdf") return "PDF";
+  if (receipt === "photo") return "Foto";
+  return null;
+}
+
+/** Under «Por enviar»: «2 gastos · 1 sin comprobante». */
+export function pendingFooter(count: number, missing: number): string {
+  const expenses = `${String(count)} ${count === 1 ? "gasto" : "gastos"}`;
+  return missing === 0 ? expenses : `${expenses} · ${String(missing)} sin comprobante`;
+}
+
+/** «Pasa de su política por $500.00». */
+export function overrunLine(excess: string): string {
+  return `Pasa de su política por ${money(excess)}`;
+}
+
+/** Where an expense stands on the phone («Por subir»), and «Mis gastos» without signal. */
+export const QUEUE_WORDS = {
+  queued: "Por subir · Se sube solo al volver la señal",
+  uploading: "Subiendo…",
+  kept: "No se pudo subir",
+  frozen: "Gastos está apagado en su centro",
+  offline: "Sin señal: lo que agregue se sube al volver",
+  noCopy: "Abra Mis gastos una vez con señal para poder guardar gastos sin ella",
+};
+
+/** A request in «Enviados», under its reason: «$3,350.00 · del 28 al 29 oct». */
+export function sentLine(row: Pick<ExpenseRow, "amount" | "startsOn" | "endsOn">, today: string): string {
+  return `${money(row.amount)} · ${shortSpan(row.startsOn, row.endsOn, today)}`;
+}
+
+/** A card of «Pendientes»: what waits, a line with the facts, and where it goes. */
+export interface ExpenseTask {
+  title: string;
+  line: string;
+  action: string;
+}
+
+/** The expenses without receipt (the `detail` of the section `expenses` of the home, docs/api/gastos.md §1.1); null without any. */
+export function missingTask(detail: { missingReceipts: number; missingTotal: string; missingFirst: { category: string; amount: string } | null }): ExpenseTask | null {
+  const count = detail.missingReceipts;
+  if (count <= 0) return null;
+  if (count === 1) {
+    const first = detail.missingFirst;
+    return { title: "A 1 gasto le falta el comprobante", line: first === null ? money(detail.missingTotal) : `${first.category} · ${money(first.amount)}`, action: "Ver mis gastos" };
+  }
+  return { title: `A ${String(count)} gastos les falta el comprobante`, line: money(detail.missingTotal), action: "Ver mis gastos" };
+}
+
+/** An advance being proven, in «Pendientes». */
+export function advanceTask(advance: { reason: string; left: string }): ExpenseTask {
+  return { title: "Compruebe su anticipo", line: `${advance.reason} · faltan ${money(advance.left)} por comprobar`, action: "Comprobar anticipo" };
 }
