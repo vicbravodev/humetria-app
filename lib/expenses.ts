@@ -2,7 +2,7 @@ import type { WorkerSession } from "../types/worker";
 import { ApiError, apiFetch, apiUpload } from "./api";
 import { plainAmount, spanOf } from "./expense-form";
 import { isRecord } from "./guards";
-import { withProof } from "./proof";
+import { withFreshProof, withProof } from "./proof";
 
 /* «Mis gastos» (docs/api/gastos.md in the backend): the person's own requests, one of them, a reimbursement and a cancel. */
 
@@ -372,10 +372,15 @@ export async function submitReimbursement(session: WorkerSession, draft: Reimbur
 
 export type ExpenseCancelResult = { kind: "cancelled" } | { kind: "refused"; reason: string };
 
-/** Cancels one of the person's requests, with recent proof; the screen reads it again to show its new state. */
+/** Cancels one of the person's requests after the face or the finger; the screen reads it again to show its new state. */
 export async function cancelExpense(session: WorkerSession, id: string, onRenewed: Renewed): Promise<ExpenseCancelResult> {
   try {
-    await withProof(session, (token) => apiFetch(path(session.slug, `expenses/requests/${encodeURIComponent(id)}/cancel`), { method: "POST", sessionToken: token }), onRenewed);
+    await withFreshProof(
+      session,
+      (token) => apiFetch(path(session.slug, `expenses/requests/${encodeURIComponent(id)}/cancel`), { method: "POST", sessionToken: token }),
+      onRenewed,
+      "Confirme que es usted para cancelar",
+    );
     return { kind: "cancelled" };
   } catch (error) {
     const fields = refusedFields(error);

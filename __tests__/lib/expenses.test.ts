@@ -1,6 +1,6 @@
 import { ApiError, apiFetch, apiUpload } from "../../lib/api";
 import { cancelExpense, fetchExpenseRequest, fetchExpenses, reimbursementForm, submitReimbursement, type ReimbursementDraft } from "../../lib/expenses";
-import { withProof } from "../../lib/proof";
+import { withFreshProof, withProof } from "../../lib/proof";
 import { ADVANCE_DETAIL, DETAIL, EXPENSES } from "../support/expenses";
 
 jest.mock("../../lib/api", () => ({
@@ -8,7 +8,10 @@ jest.mock("../../lib/api", () => ({
   apiFetch: jest.fn(),
   apiUpload: jest.fn(),
 }));
-jest.mock("../../lib/proof", () => ({ withProof: jest.fn((session: { token: string }, run: (token: string) => Promise<unknown>) => run(session.token)) }));
+jest.mock("../../lib/proof", () => ({
+  withProof: jest.fn((session: { token: string }, run: (token: string) => Promise<unknown>) => run(session.token)),
+  withFreshProof: jest.fn((session: { token: string }, run: (token: string) => Promise<unknown>) => run(session.token)),
+}));
 
 const SESSION = { slug: "alba", name: "Ximena", token: "s-1" };
 const RENEWED = jest.fn(() => Promise.resolve());
@@ -185,11 +188,12 @@ describe("submitReimbursement", () => {
 });
 
 describe("cancelExpense", () => {
-  it("cancels with recent proof", async () => {
+  it("cancels after the face or the finger, always", async () => {
     jest.mocked(apiFetch).mockResolvedValue({ id: "r-1" });
 
     await expect(cancelExpense(SESSION, "r-1", RENEWED)).resolves.toEqual({ kind: "cancelled" });
-    expect(withProof).toHaveBeenCalledWith(SESSION, expect.any(Function), RENEWED);
+    expect(withFreshProof).toHaveBeenCalledWith(SESSION, expect.any(Function), RENEWED, "Confirme que es usted para cancelar");
+    expect(withProof).not.toHaveBeenCalled();
     expect(apiFetch).toHaveBeenCalledWith("/companies/alba/expenses/requests/r-1/cancel", { method: "POST", sessionToken: "s-1" });
   });
 
