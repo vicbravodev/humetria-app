@@ -196,6 +196,27 @@ function expensesCount(count: number): string {
   return `${String(count)} ${count === 1 ? "gasto" : "gastos"}`;
 }
 
+/** «del 8 y 9 dic», «del 8 al 10 dic», «del 30 nov y 2 dic»: the days of a reimbursement's expenses. */
+function expenseDays(days: readonly string[], today: string): string | null {
+  const unique = [...new Set(days)].sort();
+  const first = unique[0];
+  const last = unique.at(-1);
+  if (first === undefined || last === undefined) return null;
+  if (unique.length === 1) return `del ${shortDay(first, today)}`;
+  if (unique.length > 2) return shortSpan(first, last, today);
+  const [firstYear, firstMonth, firstDay] = parts(first);
+  const [lastYear, lastMonth] = parts(last);
+  const start = firstYear === lastYear && firstMonth === lastMonth ? String(firstDay) : shortDay(first, today);
+  return `del ${start} y ${shortDay(last, today)}`;
+}
+
+/** Under the amount of a reimbursement sent: «3 gastos del 8 y 9 dic · enviado el 10 dic». */
+export function sentSummary(sent: { days: readonly string[]; count?: number; askedOn: string }, today: string): string {
+  const days = expenseDays(sent.days, today);
+  const count = expensesCount(sent.count ?? sent.days.length);
+  return `${days === null ? count : `${count} ${days}`} · enviado el ${shortDay(sent.askedOn, today)}`;
+}
+
 /** The stamp of «Pedir reembolso» and the words under it: how much, who reviews it first (when it could be read). */
 export function sentStampWords(sent: { amount: string; count: number; approver: string | null }) {
   const manager = sent.approver === null ? "su jefe" : `su jefe, ${sent.approver}`;

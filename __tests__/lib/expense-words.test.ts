@@ -4,6 +4,7 @@ import {
   dayWords,
   draftLine,
   holderLine,
+  sentSummary,
   lineReceipt,
   EXPENSE_STATUS_TONE,
   missingTask,
@@ -279,5 +280,24 @@ describe("the policy, while an expense is kept", () => {
   it("says how much it passes when the cap is none of those", () => {
     expect(policyNotice({ amount: "700.00", excess: "300.00", categoryCap: null, category: "Casetas", perExpense: null }))
       .toBe("Pasa de su política por $300.00. Puede guardarlo: al pedir el reembolso le pedimos el porqué.");
+  });
+});
+
+describe("a reimbursement sent, under its amount", () => {
+  const today = "2026-12-12";
+
+  it("says how many expenses, of which days, and when it was sent", () => {
+    expect(sentSummary({ days: ["2026-12-08", "2026-12-09", "2026-12-08"], askedOn: "2026-12-10" }, today)).toBe("3 gastos del 8 y 9 dic · enviado el 10 dic");
+  });
+
+  it("says one day once, a stretch by its ends, and both months when they differ", () => {
+    expect(sentSummary({ days: ["2026-12-08"], askedOn: "2026-12-10" }, today)).toBe("1 gasto del 8 dic · enviado el 10 dic");
+    expect(sentSummary({ days: ["2026-12-08", "2026-12-09", "2026-12-10"], askedOn: "2026-12-10" }, today)).toBe("3 gastos del 8 al 10 dic · enviado el 10 dic");
+    expect(sentSummary({ days: ["2026-11-30", "2026-12-02"], askedOn: "2026-12-03" }, today)).toBe("2 gastos del 30 nov y 2 dic · enviado el 3 dic");
+  });
+
+  it("says only how many when no expense says its day", () => {
+    expect(sentSummary({ days: [], askedOn: "2026-12-10" }, today)).toBe("0 gastos · enviado el 10 dic");
+    expect(sentSummary({ days: [], count: 2, askedOn: "2026-12-10" }, today)).toBe("2 gastos · enviado el 10 dic");
   });
 });
