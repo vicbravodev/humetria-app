@@ -2,7 +2,7 @@ import type { Sent } from "../api";
 import { plainAmount } from "../expense-form";
 import { append, expensesPath, type ExpenseDetail, type Expenses } from "../expenses";
 import { isRecord } from "../guards";
-import { keptAs, noted, retriedLater, type QueuedExpense } from "./entry";
+import { isTooOld, keptAs, noted, retriedLater, type QueuedExpense } from "./entry";
 import type { ExpenseStore } from "./store";
 
 /*
@@ -75,6 +75,8 @@ async function formOf(entry: QueuedExpense): Promise<FormData> {
 type Step = "next" | "stop";
 
 const NOT_TAKEN = "No se pudo subir este gasto.";
+const FILE_GONE = "El archivo ya no está en el teléfono.";
+const TOO_OLD = "Lleva 30 días sin subirse.";
 
 /** The fields of a refusal, in the order the server gave them. */
 function fieldsOf(json: unknown): [string, string][] {
@@ -123,7 +125,16 @@ class Upload {
     }
 
     for (const entry of await this.entries()) {
-      if (entry.state !== "queued" || entry.nextAttemptAt > deps.now() || (this.frozen && entry.target.kind === "pending")) continue;
+      if (entry.state !== "queued") continue;
+      if (isTooOld(entry, deps.now())) {
+        await store.put(keptAs(entry, TOO_OLD));
+        continue;
+      }
+      if (entry.nextAttemptAt > deps.now() || (this.frozen && entry.target.kind === "pending")) continue;
+      if (!(await this.hasFiles(entry))) {
+        await store.put(keptAs(entry, FILE_GONE));
+        continue;
+      }
       const token = deps.token();
       if (token === null) break;
 
@@ -135,6 +146,13 @@ class Upload {
     }
 
     return this.uploaded;
+  }
+
+  private async hasFiles(entry: QueuedExpense): Promise<boolean> {
+    for (const file of [entry.files.invoice, entry.files.receipt]) {
+      if (file !== null && !(await this.store.exists(file.path))) return false;
+    }
+    return true;
   }
 
   private entries(): Promise<QueuedExpense[]> {
@@ -186,7 +204,21 @@ class Upload {
       return "next";
     }
     if (status === 422) return this.refused(entry, json);
+    if (status === 404) return this.notFound(entry);
     await store.put(keptAs(entry, NOT_TAKEN));
+    return "next";
+  }
+
+  /**
+   * The same 404 (`not_found`) says «this id is someone else's» and «Gastos is off in the company» (D4): GET / tells them
+   * apart. Off, everything waits; on, this one is kept.
+   */
+  private async notFound(entry: QueuedExpense): Promise<Step> {
+    const token = this.deps.token();
+    if (token === null) return "stop";
+    const index = await this.deps.fetchIndex(token);
+    if (index.kind !== "ok") return "stop";
+    await this.store.put(keptAs(entry, NOT_TAKEN));
     return "next";
   }
 

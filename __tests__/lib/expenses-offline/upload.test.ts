@@ -428,3 +428,51 @@ describe("when the server refuses it", () => {
     expect(await store.entriesOf("key-1")).toEqual([expect.objectContaining({ state: "kept", reason: "No se pudo subir este gasto." })]);
   });
 });
+
+describe("what cannot go up", () => {
+  it("keeps it after a 404 when GET / still answers: the id is someone else's", async () => {
+    const { store, answers, deps, keep } = setup();
+    await keep(FIRST);
+    answers.push(answer(404, { code: "not_found" }));
+
+    await runExpenseUpload(store, deps);
+
+    expect(deps.fetchIndex).toHaveBeenCalledTimes(2);
+    expect(await store.entriesOf("key-1")).toEqual([expect.objectContaining({ state: "kept", reason: "No se pudo subir este gasto." })]);
+  });
+
+  it("stops with it waiting after a 404 when GET / is 404 too: Gastos was turned off (D4)", async () => {
+    const { store, calls, answers, state, deps, keep } = setup();
+    await keep(FIRST);
+    await keep(SECOND, { kind: "pending" }, { now: NOW + 1 });
+    answers.push(answer(404, { code: "not_found" }));
+    deps.fetchIndex = jest.fn().mockResolvedValueOnce(state.index).mockResolvedValue({ kind: "refused", status: 404 });
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls).toHaveLength(1);
+    expect((await store.entriesOf("key-1")).map((entry) => [entry.state, entry.attempts])).toEqual([["queued", 0], ["queued", 0]]);
+  });
+
+  it("keeps one whose file is no longer on the phone, without sending it", async () => {
+    const { store, files, calls, deps, keep } = setup();
+    const kept = await keep(FIRST);
+    files.lose(kept.files.receipt?.path ?? "");
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls).toEqual([]);
+    expect(await store.entriesOf("key-1")).toEqual([expect.objectContaining({ state: "kept", reason: "El archivo ya no está en el teléfono." })]);
+  });
+
+  it("keeps one that has waited 30 days, without sending it", async () => {
+    const { store, calls, state, deps, keep } = setup();
+    await keep(FIRST);
+    state.now = NOW + 30 * 86_400_000 + 1;
+
+    await runExpenseUpload(store, deps);
+
+    expect(calls).toEqual([]);
+    expect(await store.entriesOf("key-1")).toEqual([expect.objectContaining({ state: "kept", reason: "Lleva 30 días sin subirse." })]);
+  });
+});
