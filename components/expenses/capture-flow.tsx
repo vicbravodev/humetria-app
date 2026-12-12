@@ -15,6 +15,7 @@ import { LoadState } from "../../lib/components/LoadState";
 import { Note } from "../../lib/components/Note";
 import { Sheet } from "../../lib/components/Sheet";
 import { stampParts } from "../../lib/day";
+import { replaceLineReceipt } from "../../lib/expense-advances";
 import { attachPendingReceipt, type ReceiptFiles } from "../../lib/expense-drafts";
 import { fileProblem } from "../../lib/expense-form";
 import type { Expenses, PickedReceipt } from "../../lib/expenses";
@@ -30,6 +31,8 @@ interface CaptureFlowProps {
   expenses: Expenses & { offline: boolean };
   /** The id of an expense kept without its receipt: the flow only adds the receipt to it. */
   attach: string | null;
+  /** The advance `attach` is an expense of: the receipt goes to it through the advance. */
+  request?: string | null;
   /** «Elegir de Fotos» or «Subir factura XML» from the list's menu: that picker opens first; closed, nothing opens. */
   start?: "photos" | "xml" | null;
   /** «Agregar gasto» of an advance: the new expense goes to it, without asking. */
@@ -57,9 +60,10 @@ function filesOf(file: PickedReceipt, note: string | null): Files {
 /**
  * «Agregar gasto»: the camera first (or Fotos, or the invoice's XML, or the receipt later), then the sheet. The sheet stays
  * mounted while the camera opens again, so what was written stays. With `attach`, the receipt goes to an expense already
- * kept, which needs signal; the face is asked by the call itself.
+ * kept (or to an expense of an advance, with `request`), which needs signal; the face is asked by the call itself.
  */
-export function CaptureFlow({ session, company, timezone, expenses, attach, start = null, advance = null, onDone, onAttached }: CaptureFlowProps) {
+export function CaptureFlow({ session, company, timezone, expenses, attach, request = null, start = null, advance = null, onDone, onAttached }: CaptureFlowProps) {
+  const setSession = useSession((state) => state.setSession);
   const [camera, setCamera] = useState(true);
   const [files, setFiles] = useState<Files | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -71,7 +75,7 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, star
     setBusy(true);
     setProblem(null);
     try {
-      const result = await attachPendingReceipt(session, attach, chosen);
+      const result = request === null ? await attachPendingReceipt(session, attach, chosen) : await replaceLineReceipt(session, request, attach, chosen, setSession);
       if (result.kind === "saved") {
         onAttached();
         return;
@@ -205,10 +209,10 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, star
 
 /**
  * `expenses/capture`: a new expense (`?from=photos|xml` opens that picker first; `?advance={id}` keeps it in that advance), or
- * `?attach={id}` to add the receipt to one kept without it.
+ * `?attach={id}` to add the receipt to one kept without it (`&request={id}` when it is an expense of that advance).
  */
 export default function CaptureScreen() {
-  const { attach, from, advance } = useLocalSearchParams();
+  const { attach, request, from, advance } = useLocalSearchParams();
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useExpenses(session, 1);
   const home = useHome(session);
@@ -227,6 +231,7 @@ export default function CaptureScreen() {
       timezone={home.data?.day?.timezone ?? "America/Mexico_City"}
       expenses={data}
       attach={typeof attach === "string" && attach !== "" ? attach : null}
+      request={typeof request === "string" && request !== "" ? request : null}
       start={from === "photos" || from === "xml" ? from : null}
       advance={typeof advance === "string" && advance !== "" ? advance : null}
       onDone={back}

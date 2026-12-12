@@ -6,9 +6,10 @@ import type { ReactNode } from "react";
 import CaptureScreen from "../../../components/expenses/capture-flow";
 import { pickFromPhotos } from "../../../components/expenses/receipt-picker";
 import { useSession } from "../../../hooks/use-session";
+import { replaceLineReceipt } from "../../../lib/expense-advances";
 import { attachPendingReceipt } from "../../../lib/expense-drafts";
 import type { PickedReceipt } from "../../../lib/expenses";
-import { DRAFTS, EXPENSES, OPEN_ADVANCE } from "../../support/expenses";
+import { ADVANCE_DETAIL, DRAFTS, EXPENSES, OPEN_ADVANCE } from "../../support/expenses";
 
 jest.mock("expo-secure-store", () => ({
   getItemAsync: jest.fn(() => Promise.resolve(null)),
@@ -24,6 +25,7 @@ jest.mock("../../../lib/expense-drafts", () => ({
   ...jest.requireActual<typeof import("../../../lib/expense-drafts")>("../../../lib/expense-drafts"),
   attachPendingReceipt: jest.fn(),
 }));
+jest.mock("../../../lib/expense-advances", () => ({ replaceLineReceipt: jest.fn() }));
 jest.mock("../../../components/expenses/receipt-picker", () => ({
   ...jest.requireActual<typeof import("../../../components/expenses/receipt-picker")>("../../../components/expenses/receipt-picker"),
   pickFromPhotos: jest.fn(),
@@ -97,5 +99,36 @@ describe("expenses/capture", () => {
 
     expect(screen.queryByText("¿Es del anticipo o para reembolso?")).toBeNull();
     expect(screen.getByRole("button", { name: "Guardar en el anticipo" })).toBeTruthy();
+  });
+
+  it("adds the receipt to an expense of an advance through the advance, and goes back with the list read again", async () => {
+    const line = ADVANCE_DETAIL.lines[1];
+    if (line === undefined) throw new Error("no line");
+    jest.mocked(useLocalSearchParams).mockReturnValue({ attach: "l-2", request: OPEN_ADVANCE.id });
+    jest.mocked(pickFromPhotos).mockResolvedValue(PHOTO);
+    jest.mocked(replaceLineReceipt).mockResolvedValue({ kind: "saved", line });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await renderScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+    expect(replaceLineReceipt).toHaveBeenCalledWith(expect.objectContaining({ slug: "alba" }), OPEN_ADVANCE.id, "l-2", { invoice: null, receipt: PHOTO }, expect.any(Function));
+    expect(attachPendingReceipt).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["expenses"] });
+  });
+
+  it("says what the server refused of the receipt of an advance's expense, and stays", async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ attach: "l-2", request: OPEN_ADVANCE.id });
+    jest.mocked(pickFromPhotos).mockResolvedValue(PHOTO);
+    jest.mocked(replaceLineReceipt).mockResolvedValue({ kind: "refused", fields: { receipt: "La foto no se lee. Tómela otra vez." } });
+    await renderScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+
+    expect(await screen.findByText("La foto no se lee. Tómela otra vez.")).toBeTruthy();
+    expect(router.back).not.toHaveBeenCalled();
   });
 });
