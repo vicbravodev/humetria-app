@@ -1,0 +1,82 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import type { ReactNode } from "react";
+
+import CaptureScreen from "../../../components/expenses/capture-flow";
+import { pickFromPhotos } from "../../../components/expenses/receipt-picker";
+import { useSession } from "../../../hooks/use-session";
+import { attachPendingReceipt } from "../../../lib/expense-drafts";
+import type { PickedReceipt } from "../../../lib/expenses";
+import { DRAFTS, EXPENSES } from "../../support/expenses";
+
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: jest.fn(() => Promise.resolve(null)),
+  setItemAsync: jest.fn(() => Promise.resolve()),
+  deleteItemAsync: jest.fn(() => Promise.resolve()),
+}));
+jest.mock("expo-crypto", () => ({ randomUUID: () => "9F1C2B3A-0000-4000-8000-00000000AAAA" }));
+jest.mock("expo-router", () => ({ router: { back: jest.fn() }, useLocalSearchParams: jest.fn() }));
+const mockState: { expenses: unknown } = { expenses: undefined };
+jest.mock("../../../hooks/use-expenses", () => ({ useExpenses: () => ({ data: mockState.expenses, error: null, refetch: () => undefined }) }));
+jest.mock("../../../hooks/use-home", () => ({ useHome: () => ({ data: undefined }) }));
+jest.mock("../../../lib/expense-drafts", () => ({
+  ...jest.requireActual<typeof import("../../../lib/expense-drafts")>("../../../lib/expense-drafts"),
+  attachPendingReceipt: jest.fn(),
+}));
+jest.mock("../../../components/expenses/receipt-picker", () => ({
+  ...jest.requireActual<typeof import("../../../components/expenses/receipt-picker")>("../../../components/expenses/receipt-picker"),
+  pickFromPhotos: jest.fn(),
+}));
+jest.mock("../../../components/camera/document-camera", () => {
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  return { DocumentCamera: ({ extras }: { extras?: ReactNode }) => <View>{extras}</View> };
+});
+jest.mock("@expo/ui/swift-ui", () => ({ Host: () => null, DatePicker: () => null }));
+jest.mock("@expo/ui/swift-ui/modifiers", () => ({ datePickerStyle: jest.fn(), labelsHidden: jest.fn(), environment: jest.fn() }));
+jest.mock("@expo/ui/jetpack-compose", () => ({ Host: () => null, DatePickerDialog: () => null }));
+
+const PHOTO: PickedReceipt = { uri: "file:///cache/fotos.jpg", name: "comprobante.jpg", kind: "photo", size: 1000, pixels: 1000, mimeType: "image/jpeg" };
+const [KEPT] = DRAFTS;
+if (KEPT === undefined) throw new Error("no draft");
+
+const client = new QueryClient();
+
+async function renderScreen() {
+  await render(
+    <QueryClientProvider client={client}>
+      <CaptureScreen />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
+  mockState.expenses = { ...EXPENSES, offline: false };
+});
+
+describe("expenses/capture", () => {
+  it("opens the camera for a new expense", async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({});
+    await renderScreen();
+
+    expect(screen.getByRole("button", { name: "Agregar comprobante después" })).toBeTruthy();
+  });
+
+  it("adds the receipt to the expense it names, reads the list again and goes back", async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ attach: "d-1" });
+    jest.mocked(pickFromPhotos).mockResolvedValue(PHOTO);
+    jest.mocked(attachPendingReceipt).mockResolvedValue({ kind: "saved", pending: { ...KEPT, id: "d-1" } });
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await renderScreen();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+    expect(attachPendingReceipt).toHaveBeenCalledWith(expect.objectContaining({ slug: "alba" }), "d-1", { invoice: null, receipt: PHOTO });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["expenses"] });
+  });
+});

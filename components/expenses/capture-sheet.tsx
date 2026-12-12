@@ -40,6 +40,8 @@ interface CaptureSheetProps {
   onAddReceipt: () => void;
   /** «PDF de la factura · Agregar»: the invoice's PDF, if there is one, beside its XML. */
   onAddPdf: () => void;
+  /** Why the file just picked for the sheet cannot go: it was not kept. */
+  fileNote?: string | null;
   onClose: () => void;
   /** Kept on the phone («Por subir»): the sheet closes. */
   onSaved: () => void;
@@ -190,7 +192,7 @@ function ReceiptHead({ receipt, note, onAdd }: { receipt: PickedReceipt | null; 
  * signal, the server reads it first: the amount comes filled (it may go down, never up), the category suggested and the
  * day is the invoice's. Without signal it asks the amount and the day, and the server reads it when it goes up.
  */
-export function CaptureSheet({ session, company, expenses, receipt, invoice, receiptNote, onAddReceipt, onAddPdf, onClose, onSaved }: CaptureSheetProps) {
+export function CaptureSheet({ session, company, expenses, receipt, invoice, receiptNote, onAddReceipt, onAddPdf, fileNote = null, onClose, onSaved }: CaptureSheetProps) {
   const theme = useTheme();
   const entries = useExpenseQueue((state) => state.entries);
   const [id] = useState(() => randomUUID().toLowerCase());
@@ -307,6 +309,7 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
             }} />
           )}
           {invoice === null ? null : <PdfRow pdf={pdf} onAdd={onAddPdf} />}
+          {fileNote === null ? null : <Text style={[styles.error, { color: theme.danger }]}>{fileNote}</Text>}
           {policy === null ? null : <Note kind="warn">{policy}</Note>}
         </>
       )}
