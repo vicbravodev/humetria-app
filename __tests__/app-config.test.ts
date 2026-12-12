@@ -44,7 +44,7 @@ describe("the location", () => {
     expect(appConfig.expo.plugins).toContainEqual([
       "expo-camera",
       {
-        cameraPermission: "Humetría usa la cámara para leer el código QR de su invitación y el de su centro de trabajo al marcar, y para fotografiar los documentos de su expediente.",
+        cameraPermission: "Humetría usa la cámara para leer el código QR de su invitación y el de su centro de trabajo al marcar, y para fotografiar los documentos de su expediente y los comprobantes de sus gastos.",
         microphonePermission: false,
         recordAudioAndroid: false,
       },
@@ -56,7 +56,8 @@ describe("the location", () => {
     expect(picker).toEqual([
       "expo-image-picker",
       expect.objectContaining({
-        cameraPermission: "Humetría usa la cámara para leer el código QR de su invitación y el de su centro de trabajo al marcar, y para fotografiar los documentos de su expediente.",
+        cameraPermission: "Humetría usa la cámara para leer el código QR de su invitación y el de su centro de trabajo al marcar, y para fotografiar los documentos de su expediente y los comprobantes de sus gastos.",
+        photosPermission: "Permite que Humetría use la foto que usted elija para entregar un documento de su expediente o el comprobante de un gasto.",
       }),
     ]);
   });
