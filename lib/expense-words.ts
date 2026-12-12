@@ -12,6 +12,12 @@ export function money(amount: string): string {
   return `$${whole}.${String(cents % 100).padStart(2, "0")}`;
 }
 
+/** An amount in a box (GV2Anticipo «El resultado»): «$5,000» in whole pesos, «$4,350.50» with its cents. */
+export function wholeMoney(amount: string): string {
+  const said = money(amount);
+  return said.endsWith(".00") ? said.slice(0, -3) : said;
+}
+
 /** «Reembolso · $3,350.00 · 28 al 29 de octubre de 2026». */
 export function rowSubtitle(row: ExpenseRow): string {
   return `${row.kindLabel} · ${money(row.amount)} · ${dateSpan(row.startsOn, row.endsOn)}`;
@@ -239,18 +245,70 @@ export function holderLine(request: Pick<ExpenseDetail["request"], "status" | "a
   return `Lo tiene ${request.approver}. Si no responde en ${days === 1 ? "1 día hábil" : `${String(days)} días hábiles`}, pasa a quien sigue.`;
 }
 
-const ASKED_LATER = "Puede guardarlo: al pedir el reembolso le pedimos el porqué.";
+const ASKED_LATER = {
+  reimbursement: "Puede guardarlo: al pedir el reembolso le pedimos el porqué.",
+  proof: "Puede guardarlo: al enviar la comprobación le pedimos el porqué.",
+};
 
 /**
  * While an expense is kept and its amount passes the policy (`excess`, from `overrunBy`): the cap it passed, its category's or
- * that of a ticket without invoice, and that why is asked when the reimbursement is asked.
+ * that of a ticket without invoice, and that why is asked when the reimbursement is asked, or when the proof of the advance is
+ * sent (P14).
  */
-export function policyNotice(facts: { amount: string; excess: string; categoryCap: string | null; category: string; perExpense: string | null }): string {
+export function policyNotice(facts: { amount: string; excess: string; categoryCap: string | null; category: string; perExpense: string | null }, when: "reimbursement" | "proof" = "reimbursement"): string {
+  const later = ASKED_LATER[when];
   const amount = toCents(facts.amount);
   const excess = toCents(facts.excess);
   const passed = amount === null || excess === null ? null : amount - excess;
   const same = (cap: string | null) => cap !== null && toCents(cap) === passed;
-  if (same(facts.categoryCap)) return `Su política acepta hasta ${money(facts.categoryCap ?? "")} por gasto de ${facts.category}. ${ASKED_LATER}`;
-  if (same(facts.perExpense)) return `Su política acepta hasta ${money(facts.perExpense ?? "")} por gasto sin factura. ${ASKED_LATER}`;
-  return `${overrunLine(facts.excess)}. ${ASKED_LATER}`;
+  if (same(facts.categoryCap)) return `Su política acepta hasta ${money(facts.categoryCap ?? "")} por gasto de ${facts.category}. ${later}`;
+  if (same(facts.perExpense)) return `Su política acepta hasta ${money(facts.perExpense ?? "")} por gasto sin factura. ${later}`;
+  return `${overrunLine(facts.excess)}. ${later}`;
+}
+
+/* Advances (GV2Anticipo). */
+
+function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Under an advance asked: «Del 14 al 16 dic · pedido hoy». */
+export function advanceAskedLine(request: { startsOn: string; endsOn: string; askedOn: string }, today: string): string {
+  const asked = request.askedOn === today ? "hoy" : request.askedOn === addDays(today, -1) ? "ayer" : `el ${shortDay(request.askedOn, today)}`;
+  return `${capitalized(shortSpan(request.startsOn, request.endsOn, today))} · pedido ${asked}`;
+}
+
+/** «Compruébelo antes del 30 dic.» */
+export function proofDueLine(proofDueOn: string, today: string): string {
+  return `Compruébelo antes del ${shortDay(proofDueOn, today)}.`;
+}
+
+/** «Falta el comprobante de Casetas.», each category once; null when none is missing. */
+export function missingProofLine(categories: readonly string[]): string | null {
+  const names = [...new Set(categories)];
+  const last = names.pop();
+  if (last === undefined) return null;
+  return `Falta el comprobante de ${names.length === 0 ? last : `${names.join(", ")} y ${last}`}.`;
+}
+
+/**
+ * The stamp of «Enviar comprobación» and the words under it: how much in how many expenses, of how much was given; when it
+ * went past what was given, what is paid back if everything is accepted.
+ */
+export function proofStampWords(sent: { amount: string; count: number; released: string }) {
+  const spent = toCents(sent.amount) ?? 0;
+  const given = toCents(sent.released) ?? 0;
+  const missing = spent - given;
+  return {
+    top: "COMPROBACIÓN · ENVIADA",
+    title: "Comprobación enviada",
+    body: `${money(sent.amount)} en ${expensesCount(sent.count)}, de un anticipo de ${money(sent.released)}. Contabilidad revisa cada comprobante.`,
+    after: missing > 0 ? `Si acepta todo, le pagamos los ${money(`${String(Math.floor(missing / 100))}.${String(missing % 100).padStart(2, "0")}`)} que faltaron.` : null,
+  };
+}
+
+/** The team's requests that wait for the person as a manager, in «Pendientes»: answered on the web portal. */
+export function teamTask(count: number): ExpenseTask {
+  const title = count === 1 ? "1 solicitud de su equipo espera su respuesta" : `${String(count)} solicitudes de su equipo esperan su respuesta`;
+  return { title, line: count === 1 ? "Respóndala en el portal web de Humetría." : "Respóndalas en el portal web de Humetría.", action: "Abrir" };
 }

@@ -1,5 +1,11 @@
 import {
+  advanceAskedLine,
   advanceTask,
+  missingProofLine,
+  proofDueLine,
+  proofStampWords,
+  teamTask,
+  wholeMoney,
   attentionLine,
   dayWords,
   draftLine,
@@ -299,5 +305,64 @@ describe("a reimbursement sent, under its amount", () => {
   it("says only how many when no expense says its day", () => {
     expect(sentSummary({ days: [], askedOn: "2026-12-10" }, today)).toBe("0 gastos · enviado el 10 dic");
     expect(sentSummary({ days: [], count: 2, askedOn: "2026-12-10" }, today)).toBe("2 gastos · enviado el 10 dic");
+  });
+});
+
+describe("an amount in a box", () => {
+  it("says whole pesos without cents, and the cents when there are", () => {
+    expect(wholeMoney("5000.00")).toBe("$5,000");
+    expect(wholeMoney("4350.50")).toBe("$4,350.50");
+  });
+});
+
+describe("the policy, while an expense of an advance is kept", () => {
+  it("says that why is asked when the proof is sent", () => {
+    expect(policyNotice({ amount: "1250.00", excess: "450.00", categoryCap: "800.00", category: "Comidas con cliente", perExpense: null }, "proof"))
+      .toBe("Su política acepta hasta $800.00 por gasto de Comidas con cliente. Puede guardarlo: al enviar la comprobación le pedimos el porqué.");
+  });
+});
+
+describe("an advance", () => {
+  const today = "2026-12-14";
+
+  it("says its days and when it was asked", () => {
+    expect(advanceAskedLine({ startsOn: "2026-12-14", endsOn: "2026-12-16", askedOn: "2026-12-14" }, today)).toBe("Del 14 al 16 dic · pedido hoy");
+    expect(advanceAskedLine({ startsOn: "2026-12-14", endsOn: "2026-12-14", askedOn: "2026-12-13" }, today)).toBe("14 dic · pedido ayer");
+    expect(advanceAskedLine({ startsOn: "2026-12-14", endsOn: "2026-12-16", askedOn: "2026-12-10" }, today)).toBe("Del 14 al 16 dic · pedido el 10 dic");
+  });
+
+  it("says until when to prove it", () => {
+    expect(proofDueLine("2026-12-30", today)).toBe("Compruébelo antes del 30 dic.");
+  });
+
+  it("names the expenses still without receipt", () => {
+    expect(missingProofLine(["Casetas"])).toBe("Falta el comprobante de Casetas.");
+    expect(missingProofLine(["Casetas", "Gasolina", "Casetas"])).toBe("Falta el comprobante de Casetas y Gasolina.");
+    expect(missingProofLine(["Casetas", "Gasolina", "Hospedaje"])).toBe("Falta el comprobante de Casetas, Gasolina y Hospedaje.");
+    expect(missingProofLine([])).toBeNull();
+  });
+
+  it("stamps the proof sent with how much, in how many expenses, of how much was given", () => {
+    expect(proofStampWords({ amount: "5450.00", count: 4, released: "5000.00" })).toEqual({
+      top: "COMPROBACIÓN · ENVIADA",
+      title: "Comprobación enviada",
+      body: "$5,450.00 en 4 gastos, de un anticipo de $5,000.00. Contabilidad revisa cada comprobante.",
+      after: "Si acepta todo, le pagamos los $450.00 que faltaron.",
+    });
+  });
+
+  it("says nothing after when nothing was missing", () => {
+    expect(proofStampWords({ amount: "4350.00", count: 1, released: "5000.00" })).toMatchObject({
+      body: "$4,350.00 en 1 gasto, de un anticipo de $5,000.00. Contabilidad revisa cada comprobante.",
+      after: null,
+    });
+    expect(proofStampWords({ amount: "5000.00", count: 2, released: "5000.00" }).after).toBeNull();
+  });
+});
+
+describe("the team's requests in «Pendientes»", () => {
+  it("says how many wait for the person, answered on the web portal", () => {
+    expect(teamTask(1)).toEqual({ title: "1 solicitud de su equipo espera su respuesta", line: "Respóndala en el portal web de Humetría.", action: "Abrir" });
+    expect(teamTask(3)).toMatchObject({ title: "3 solicitudes de su equipo esperan su respuesta", line: "Respóndalas en el portal web de Humetría." });
   });
 });
