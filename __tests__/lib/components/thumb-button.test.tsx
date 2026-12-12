@@ -27,4 +27,11 @@ describe("ThumbButton", () => {
 
     expect(screen.queryByLabelText("Más marcas")).toBeNull();
   });
+
+  it("names its «…» for what it holds", async () => {
+    await render(<ThumbButton label="Agregar gasto" moreLabel="Más formas de agregar" onPress={jest.fn()} menu={[{ label: "Elegir de Fotos", icon: ICONS.camera, onPress: jest.fn() }]} />);
+
+    expect(screen.getByLabelText("Más formas de agregar")).toBeTruthy();
+    expect(screen.queryByLabelText("Más marcas")).toBeNull();
+  });
 });
