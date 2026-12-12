@@ -39,4 +39,11 @@ describe("asyncStore", () => {
 
     expect(await asyncStore("alba").get("context")).toBeUndefined();
   });
+
+  it("keeps another root apart: «Por subir» of Gastos lives beside the marks", async () => {
+    await asyncStore("alba", "humetria-expenses").transact([["entry/1", { id: 1 }]], []);
+
+    expect(await asyncStore("alba").entries("entry/")).toEqual([]);
+    expect(await AsyncStorage.getItem("humetria-expenses/alba/entry/1")).toBe('{"id":1}');
+  });
 });

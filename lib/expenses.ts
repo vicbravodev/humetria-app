@@ -270,7 +270,7 @@ function isNoInvoice(value: unknown): value is NoInvoice | null {
   return value === null || (isRecord(value) && isText(value["perExpense"]) && isText(value["perRequest"]) && isText(value["left"]));
 }
 
-function isExpenses(value: unknown): value is Expenses {
+export function isExpenses(value: unknown): value is Expenses {
   if (!isRecord(value)) return false;
   const { requests, openAdvances } = value;
   return typeof value["today"] === "string" && typeof value["canAsk"] === "boolean" && typeof value["frozen"] === "boolean" && typeof value["canAskAdvance"] === "boolean"
