@@ -4,6 +4,7 @@ import {
   ApiError,
   apiFetch,
   apiFetchText,
+  apiUpload,
   apiUrl,
   onSessionRejected,
   DEFAULT_API_BASE_URL,
@@ -160,6 +161,46 @@ describe("apiFetchText", () => {
   });
 });
 
+describe("apiUpload", () => {
+  let fetchSpy: jest.SpiedFunction<typeof fetch>;
+
+  beforeEach(() => {
+    fetchSpy = jest.spyOn(globalThis, "fetch");
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  function form(): Promise<FormData> {
+    const built = new FormData();
+    built.append("file", new Blob(["jpg"], { type: "image/jpeg" }), "foto.jpg");
+    return Promise.resolve(built);
+  }
+
+  it("posts the form as multipart, with the session, and returns the body", async () => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ id: "r-1" }), { status: 201 }));
+
+    await expect(apiUpload("/companies/acme/expenses/requests", form, "s-1")).resolves.toEqual({ id: "r-1" });
+    const [url, init] = fetchSpy.mock.calls.at(-1) ?? ["", undefined];
+    expect(url).toBe(`${API_BASE}/companies/acme/expenses/requests`);
+    expect(init).toMatchObject({ method: "POST", credentials: "omit", headers: { Accept: "application/json", "X-App-Version": APP_VERSION, Authorization: "Bearer s-1" } });
+    // The boundary is the form's own: a Content-Type set by hand would lose it.
+    expect(init?.headers).not.toHaveProperty("Content-Type");
+    expect(init?.body instanceof FormData ? init.body.get("file") : null).toBeInstanceOf(Blob);
+  });
+
+  it("throws the contract's error with its body, or network_error when the form or the request never arrive", async () => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code: "expense_refused", fields: { reason: "Corto" } }), { status: 422 }));
+    await expect(apiUpload("/x", form, "s-1")).rejects.toMatchObject({ code: "expense_refused", status: 422, body: { fields: { reason: "Corto" } } });
+
+    fetchSpy.mockRejectedValue(new TypeError("offline"));
+    await expect(apiUpload("/x", form, "s-1")).rejects.toMatchObject({ code: "network_error", status: 0 });
+
+    await expect(apiUpload("/x", () => Promise.reject(new Error("unreadable")), "s-1")).rejects.toMatchObject({ code: "network_error", status: 0 });
+  });
+});
+
 describe("onSessionRejected", () => {
   let fetchSpy: jest.SpiedFunction<typeof fetch>;
   const heard = jest.fn();
@@ -190,6 +231,14 @@ describe("onSessionRejected", () => {
     await expect(apiFetchText("/actas/1/print", "tok-2")).rejects.toMatchObject({ status: 401 });
 
     expect(heard).toHaveBeenCalledWith("tok-2");
+  });
+
+  it("hears it from an upload too, like any other call", async () => {
+    fetchSpy.mockResolvedValue(new Response(JSON.stringify({ code: "session_expired" }), { status: 401 }));
+
+    await expect(apiUpload("/x", () => Promise.resolve(new FormData()), "tok-3")).rejects.toMatchObject({ status: 401 });
+
+    expect(heard).toHaveBeenCalledWith("tok-3");
   });
 
   it.each([

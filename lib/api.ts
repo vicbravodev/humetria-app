@@ -144,3 +144,26 @@ export async function apiFetchText(path: string, sessionToken: string): Promise<
   }
   throw failed(errorCode(payload), response.status, payload, sessionToken);
 }
+
+/**
+ * A form with files (multipart), with the session. The form is built here, inside the call, so a retry after proof reads the
+ * files again (a FormData already sent cannot be sent twice) and a file that cannot be read fails as the request would.
+ */
+export async function apiUpload(path: string, build: () => Promise<FormData>, sessionToken: string): Promise<unknown> {
+  let response: Response;
+  try {
+    const body = await build();
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { Accept: "application/json", "X-App-Version": APP_VERSION, Authorization: `Bearer ${sessionToken}` },
+      credentials: "omit",
+      body,
+    });
+  } catch {
+    throw new ApiError("network_error", 0);
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw failed(errorCode(payload), response.status, payload, sessionToken);
+  return payload;
+}
