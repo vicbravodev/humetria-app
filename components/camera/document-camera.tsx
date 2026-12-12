@@ -12,7 +12,8 @@ interface DocumentCameraProps {
   reason: string;
   /** How to frame the photo, over the camera. */
   aim: string;
-  onTaken: (uri: string) => void;
+  /** The photo on disk, with its size: a receipt checks its pixels against the server's limit. */
+  onTaken: (uri: string, size: { width: number; height: number }) => void;
   onCancel: () => void;
 }
 
@@ -38,7 +39,7 @@ export function DocumentCamera({ reason, aim, onTaken, onCancel }: DocumentCamer
     setBusy(true);
     try {
       const photo = await camera.current?.takePictureAsync({ quality: 0.7 });
-      if (photo !== undefined) onTaken(photo.uri);
+      if (photo !== undefined) onTaken(photo.uri, { width: photo.width, height: photo.height });
     } finally {
       setBusy(false);
     }

@@ -8,9 +8,13 @@ const mockRequest = jest.fn();
 
 jest.mock("expo-camera", () => {
   const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { useImperativeHandle } = jest.requireActual<typeof import("react")>("react");
   return {
     useCameraPermissions: () => [mockPermission, mockRequest],
-    CameraView: () => <Text>Cámara</Text>,
+    CameraView: ({ ref }: { ref?: React.Ref<{ takePictureAsync: () => Promise<{ uri: string; width: number; height: number }> }> }) => {
+      useImperativeHandle(ref, () => ({ takePictureAsync: () => Promise.resolve({ uri: "file:///cache/photo.jpg", width: 3024, height: 4032 }) }));
+      return <Text>Cámara</Text>;
+    },
   };
 });
 
@@ -29,6 +33,15 @@ describe("DocumentCamera", () => {
     await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} />);
 
     expect(screen.getByText(REASON)).toBeTruthy();
+  });
+
+  it("hands the photo with its size, so a screen can check its pixels", async () => {
+    mockPermission = { granted: true, canAskAgain: true };
+    await render(<DocumentCamera reason={REASON} aim={AIM} onTaken={onTaken} onCancel={onCancel} />);
+
+    await fireEvent.press(screen.getByRole("button", { name: "Tomar foto" }));
+
+    expect(onTaken).toHaveBeenCalledWith("file:///cache/photo.jpg", { width: 3024, height: 4032 });
   });
 
   it("frames the photo with the words of the screen that opened it", async () => {
