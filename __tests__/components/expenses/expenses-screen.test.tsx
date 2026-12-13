@@ -99,6 +99,14 @@ describe("Mis gastos", () => {
       expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { attach: "1c7a0d3f-8e2b-4d4c-af90-2b3c4d5e6f70" } });
     });
 
+    it("opens one of the server's to correct it", async () => {
+      await renderExpenses();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Corregir Hospedaje" }));
+
+      expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/pending", params: { id: "0b6f9c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f" } });
+    });
+
     it("asks for the reimbursement", async () => {
       await renderExpenses();
 

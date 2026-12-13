@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { RadioPills } from "../../lib/components/RadioPills";
-import { dateOf, dayOf, utcDayOf } from "../../lib/calendar";
+import { addDays, dateOf, dayOf, utcDayOf } from "../../lib/calendar";
 import { shortDay } from "../../lib/expense-words";
 import type { Named } from "../../lib/expenses";
 import { spacing, useTheme } from "../../lib/tokens";
@@ -13,6 +13,16 @@ import { spacing, useTheme } from "../../lib/tokens";
 /* The questions of an expense, shared by «Nuevo gasto» and the sheets that correct one. */
 
 export type DayChoice = "today" | "yesterday" | "other";
+
+/** The day an answer of «¿Qué día?» names. */
+export function chosenDay(choice: DayChoice, other: string, today: string): string {
+  return choice === "today" ? today : choice === "yesterday" ? addDays(today, -1) : other;
+}
+
+/** «¿Qué día?» answered as a day already kept was: «Hoy», «Ayer» or another day. */
+export function dayChoiceOf(spentOn: string, today: string): DayChoice {
+  return spentOn === today ? "today" : spentOn === addDays(today, -1) ? "yesterday" : "other";
+}
 
 /** «¿Qué día?»: Hoy · Ayer · Otro día, and the phone's own date picker for the other day, never after today. */
 export function DayQuestion({ today, choice, other, error, onChoice, onOther }: { today: string; choice: DayChoice; other: string; error: string | undefined; onChoice: (choice: DayChoice) => void; onOther: (day: string) => void }) {

@@ -98,6 +98,9 @@ function ToSend({ expenses }: { expenses: Expenses & { offline: boolean } }) {
             onAdd={adding ? () => {
               router.push({ pathname: "/expenses/capture", params: { attach: draft.id } });
             } : null}
+            onCorrect={() => {
+              router.push({ pathname: "/expenses/pending", params: { id: draft.id } });
+            }}
           />
         </Animated.View>
       ))}

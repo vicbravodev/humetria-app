@@ -1,0 +1,196 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { authenticateAsync } from "expo-local-authentication";
+import { router } from "expo-router";
+import type { ReactNode } from "react";
+
+import PendingScreen, { PendingSheet } from "../../../components/expenses/pending-sheet";
+import { useSession } from "../../../hooks/use-session";
+import { ApiError } from "../../../lib/api";
+import { updatePending } from "../../../lib/expense-drafts";
+import type { Draft } from "../../../lib/expenses";
+import { DRAFTS, EXPENSES } from "../../support/expenses";
+
+jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: jest.fn(() => Promise.resolve(null)),
+  setItemAsync: jest.fn(() => Promise.resolve()),
+  deleteItemAsync: jest.fn(() => Promise.resolve()),
+}));
+const mockRoute: { params: Record<string, string>; expenses: unknown } = { params: {}, expenses: undefined };
+jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() }, useLocalSearchParams: () => mockRoute.params }));
+jest.mock("../../../hooks/use-expenses", () => ({ useExpenses: () => ({ data: mockRoute.expenses, error: null, refetch: () => undefined }) }));
+jest.mock("../../../lib/expense-drafts", () => ({
+  ...jest.requireActual<typeof import("../../../lib/expense-drafts")>("../../../lib/expense-drafts"),
+  updatePending: jest.fn(),
+}));
+jest.mock("@expo/ui/swift-ui", () => ({ Host: ({ children }: { children: ReactNode }) => children, DatePicker: () => null }));
+jest.mock("@expo/ui/swift-ui/modifiers", () => ({ datePickerStyle: jest.fn(), labelsHidden: jest.fn(), environment: jest.fn() }));
+jest.mock("@expo/ui/jetpack-compose", () => ({ Host: () => null, DatePickerDialog: () => null }));
+
+const SESSION = { slug: "alba", name: "Ximena Chávez", token: "s-1" };
+const DATA = { ...EXPENSES, offline: false };
+const [FIRST] = DRAFTS;
+if (FIRST === undefined) throw new Error("no draft");
+const HOTEL: Draft = FIRST;
+const onClose = jest.fn();
+const onSaved = jest.fn();
+
+async function open(data = DATA, draft = HOTEL) {
+  await render(<PendingSheet session={SESSION} expenses={data} draft={draft} onClose={onClose} onSaved={onSaved} />);
+}
+
+function save() {
+  return fireEvent.press(screen.getByRole("button", { name: "Guardar cambios" }));
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(authenticateAsync).mockResolvedValue({ success: true });
+  jest.mocked(updatePending).mockResolvedValue({ kind: "saved", pending: HOTEL });
+});
+
+describe("Un gasto de «Por enviar»", () => {
+  it("asks the same three questions as a new one, with what it has", async () => {
+    await open();
+
+    expect(screen.getByText("Un gasto")).toBeTruthy();
+    expect(screen.getByLabelText("¿Cuánto pagó?").props.value).toBe("3000.00");
+    expect(screen.getByRole("radio", { name: "Hospedaje" }).props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByRole("radio", { name: "Otro día" }).props.accessibilityState).toMatchObject({ checked: true });
+  });
+
+  it("checks «Hoy» or «Ayer» when it was spent then", async () => {
+    await open(DATA, { ...HOTEL, spentOn: "2026-11-01" });
+
+    expect(screen.getByRole("radio", { name: "Ayer" }).props.accessibilityState).toMatchObject({ checked: true });
+  });
+
+  it("sends only what changed, after the face on the phone, and closes", async () => {
+    await open();
+    await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "2800");
+    await fireEvent.press(screen.getByRole("radio", { name: "Ayer" }));
+
+    await save();
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(authenticateAsync).toHaveBeenCalledWith({ promptMessage: "Confirme que es usted para corregir el gasto" });
+    expect(updatePending).toHaveBeenCalledWith(SESSION, HOTEL.id, { amount: "2800", spentOn: "2026-11-01" });
+  });
+
+  it("sends the category when it changed", async () => {
+    await open();
+    await fireEvent.press(screen.getByRole("radio", { name: "Alimentos" }));
+
+    await save();
+
+    await waitFor(() => {
+      expect(updatePending).toHaveBeenCalledWith(SESSION, HOTEL.id, { categoryId: "c-food" });
+    });
+  });
+
+  it("closes without the face when nothing changed, the same amount written another way included", async () => {
+    await open();
+    await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "3,000");
+
+    await save();
+
+    expect(onClose).toHaveBeenCalled();
+    expect(authenticateAsync).not.toHaveBeenCalled();
+    expect(updatePending).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when the face is cancelled, and the sheet stays", async () => {
+    jest.mocked(authenticateAsync).mockResolvedValue({ success: false, error: "user_cancel" });
+    await open();
+    await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "2800");
+
+    await save();
+
+    await waitFor(() => {
+      expect(authenticateAsync).toHaveBeenCalled();
+    });
+    expect(updatePending).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("says what the server refused under its field, and the rest under the questions", async () => {
+    jest.mocked(updatePending).mockResolvedValue({ kind: "refused", fields: {
+      amount: "El monto de este gasto pasa del total de la factura.",
+      category_id: "Esa categoría ya no está disponible. Elija otra.",
+      spent_on: "El día del gasto no puede ser después de hoy.",
+      request: "No fue posible guardar su gasto. Avise a Recursos Humanos.",
+    } });
+    await open();
+    await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "3200");
+
+    await save();
+
+    expect(await screen.findByText("El monto de este gasto pasa del total de la factura.")).toBeTruthy();
+    expect(screen.getByText("Esa categoría ya no está disponible. Elija otra.")).toBeTruthy();
+    expect(screen.getByText("El día del gasto no puede ser después de hoy.")).toBeTruthy();
+    expect(screen.getByText("No fue posible guardar su gasto. Avise a Recursos Humanos.")).toBeTruthy();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("says when the connection failed", async () => {
+    jest.mocked(updatePending).mockRejectedValue(new ApiError("network_error", 0));
+    await open();
+    await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "2800");
+
+    await save();
+
+    expect(await screen.findByText(/conexión|señal/)).toBeTruthy();
+  });
+
+  it("changes nothing with Gastos off in the center", async () => {
+    await open({ ...DATA, frozen: true, canAsk: false });
+
+    expect(screen.getByText("Gastos está apagado en su centro: este gasto queda como está hasta que lo vuelvan a prender.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Guardar cambios" }).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it("changes nothing without signal", async () => {
+    await open({ ...DATA, offline: true });
+
+    expect(screen.getByText("Para corregir este gasto hace falta señal. Inténtelo cuando vuelva.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Guardar cambios" }).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe("expenses/pending", () => {
+  const client = new QueryClient();
+
+  async function openRoute(id: string) {
+    mockRoute.params = { id };
+    mockRoute.expenses = DATA;
+    useSession.setState({ session: SESSION });
+    await render(
+      <QueryClientProvider client={client}>
+        <PendingScreen />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("opens the expense of the address, and reads the list again once it is saved", async () => {
+    const invalidate = jest.spyOn(client, "invalidateQueries");
+    await openRoute(HOTEL.id);
+    expect(screen.getByLabelText("¿Cuánto pagó?").props.value).toBe("3000.00");
+    await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "2800");
+
+    await save();
+
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalled();
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["expenses"] });
+  });
+
+  it("says when the expense is no longer in «Por enviar»", async () => {
+    await openRoute("gone");
+
+    expect(screen.getByText("Este gasto ya no está en «Por enviar».")).toBeTruthy();
+  });
+});

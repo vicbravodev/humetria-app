@@ -2,14 +2,13 @@ import { randomUUID } from "expo-crypto";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { CategoryQuestion, DayQuestion, type DayChoice } from "./expense-questions";
+import { CategoryQuestion, chosenDay, DayQuestion, type DayChoice } from "./expense-questions";
 import { keepExpense, useExpenseQueue } from "../../hooks/use-expense-queue";
 import { Button } from "../../lib/components/Button";
 import { Note } from "../../lib/components/Note";
 import { RadioPills } from "../../lib/components/RadioPills";
 import { Sheet } from "../../lib/components/Sheet";
 import { TextField } from "../../lib/components/TextField";
-import { addDays } from "../../lib/calendar";
 import { readInvoice, type ReadInvoice } from "../../lib/expense-drafts";
 import { errorMessage } from "../../lib/error-messages";
 import { captureProblems, overrunBy, plainAmount, type CaptureErrors } from "../../lib/expense-form";
@@ -179,7 +178,7 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
   const settled = read === null || read === "reading" ? null : read;
   const known = settled?.kind === "read" ? settled.invoice : null;
   const pdf = invoice !== null && receipt?.kind === "pdf" ? receipt : null;
-  const spentOn = known !== null ? known.issuedOn : day === "today" ? expenses.today : day === "yesterday" ? addDays(expenses.today, -1) : other;
+  const spentOn = known !== null ? known.issuedOn : chosenDay(day, other, expenses.today);
   const category = expenses.categories.find((known) => known.id === categoryId);
   // An advance is held to its category and to one ticket without invoice: what is left without invoice is the reimbursement's.
   const noInvoice = toAdvance && expenses.noInvoice !== null ? { ...expenses.noInvoice, left: null } : expenses.noInvoice;
