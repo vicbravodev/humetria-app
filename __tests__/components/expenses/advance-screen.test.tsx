@@ -9,7 +9,7 @@ import { discardExpense, useExpenseQueue } from "../../../hooks/use-expense-queu
 import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
 import { removeLine, submitProof } from "../../../lib/expense-advances";
-import { cancelExpense, fetchExpenseRequest } from "../../../lib/expenses";
+import { cancelExpense, fetchExpenseRequest, type ExpenseDetail } from "../../../lib/expenses";
 import { keptAs, newEntry } from "../../../lib/expenses-offline/entry";
 import { ADVANCE_ASKED, ADVANCE_DETAIL, DETAIL } from "../../support/expenses";
 
@@ -250,6 +250,27 @@ describe("Un anticipo entregado", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Quitar Hospedaje" }));
     await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
     expect(await screen.findByText("Esta solicitud ya no admite cambios.")).toBeTruthy();
+  });
+
+  describe("in review, with a receipt accounting rejected", () => {
+    const IN_REVIEW: ExpenseDetail = {
+      ...ADVANCE_DETAIL,
+      canAddProof: false,
+      canSubmitProof: false,
+      request: { ...ADVANCE_DETAIL.request, status: "in_review", statusLabel: "En revisión" },
+      lines: ADVANCE_DETAIL.lines.map((line) => (line.id === "l-2" ? { ...line, status: "rejected", rejectionReason: "El ticket no se lee." } : line)),
+    };
+
+    it("says why it was rejected, and offers another receipt or to take it off, only on that one", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(IN_REVIEW);
+      await renderAdvance();
+
+      expect(await screen.findByText("El ticket no se lee.")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Cambiar el comprobante de Alimentos" }));
+      expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { attach: "l-2", request: ID } });
+      expect(screen.getByRole("button", { name: "Quitar Alimentos" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /Hospedaje/ })).toBeNull();
+    });
   });
 
   it("does not take off its only expense", async () => {

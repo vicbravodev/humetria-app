@@ -284,7 +284,11 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
               const receipt = lineReceipt(line.receipts);
               const refused = byId[line.id] ?? {};
               const why = refused["overrun_reason"];
-              const others = Object.entries(refused).filter(([field]) => field !== "overrun_reason").map(([, message]) => message);
+              // Why accounting rejected it first, then what the server just refused.
+              const others = [
+                ...(line.status === "rejected" ? [line.rejectionReason ?? "Se rechazó este comprobante."] : []),
+                ...Object.entries(refused).filter(([field]) => field !== "overrun_reason").map(([, message]) => message),
+              ];
               const asking = (asked && flagged.includes(line)) || why !== undefined;
               // A line already sent changes its receipt or goes; its amount, category or day are not corrected here.
               const actions = lineActions(detail, line);
