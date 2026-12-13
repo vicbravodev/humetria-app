@@ -169,7 +169,7 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
 
   if (edit !== null && editing === null) {
     return (
-      <Sheet title="Un gasto" onClose={onDone}>
+      <Sheet fullScreen title="Un gasto" onClose={onDone}>
         <Note kind="info">Este gasto ya no está en el teléfono.</Note>
       </Sheet>
     );
@@ -177,7 +177,7 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
 
   if (asked !== null) {
     return (
-      <Sheet title="Cambiar comprobante" onClose={onDone}>
+      <Sheet fullScreen title="Cambiar comprobante" onClose={onDone}>
         <Note kind="warn">{asked.message}</Note>
         <ReasonField label="¿Por qué se pasó?" value={why} onChange={setWhy} min={1} max={WHY_MAX} placeholder="Por ejemplo: fuimos cinco personas a la comida." />
         {problem === null ? null : <Note kind="warn">{problem}</Note>}
@@ -188,7 +188,7 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
 
   if (attach !== null && expenses.offline) {
     return (
-      <Sheet title="Agregar comprobante" onClose={onDone}>
+      <Sheet fullScreen title="Agregar comprobante" onClose={onDone}>
         <Note kind="warn">Para agregar el comprobante hace falta señal. Inténtelo cuando vuelva.</Note>
       </Sheet>
     );

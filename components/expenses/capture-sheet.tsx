@@ -252,7 +252,7 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
   const bare = receipt === null && invoice === null;
   const label = editing !== null ? "Guardar cambios" : toAdvance ? "Guardar en el anticipo" : bare ? "Guardar sin comprobante" : "Guardar gasto";
   return (
-    <Sheet title={editing === null ? "Nuevo gasto" : "Un gasto"} onClose={onClose}>
+    <Sheet fullScreen title={editing === null ? "Nuevo gasto" : "Un gasto"} onClose={onClose}>
       {editing === null ? null : <Note kind="warn" lead={`${QUEUE_WORDS.kept}.`}>{editing.reason ?? "Corríjalo y guárdelo de nuevo."}</Note>}
       {invoice === null ? <ReceiptHead receipt={receipt} note={receiptNote} advance={toAdvance} onAdd={onAddReceipt} /> : null}
       {known !== null ? <InvoiceCard invoice={known} company={company} today={expenses.today} /> : null}
