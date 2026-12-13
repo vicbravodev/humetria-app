@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { authenticateAsync } from "expo-local-authentication";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 
@@ -8,6 +9,7 @@ import { useExpenseQueue } from "../../../hooks/use-expense-queue";
 import { keepExpensesCopy } from "../../../hooks/use-expenses";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
+import { deletePending } from "../../../lib/expense-drafts";
 import { fetchExpenses, type Expenses } from "../../../lib/expenses";
 import { newEntry } from "../../../lib/expenses-offline/entry";
 import { DRAFTS, EXPENSES, OPEN_ADVANCE } from "../../support/expenses";
@@ -17,13 +19,23 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
-jest.mock("expo-haptics", () => ({ impactAsync: jest.fn(() => Promise.resolve()), ImpactFeedbackStyle: { Light: "light" } }));
+jest.mock("expo-haptics", () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: "light" },
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  NotificationFeedbackType: { Warning: "warning" },
+}));
 // The phone's key: the copy of «Mis gastos» is kept for the person on this phone.
 jest.mock("../../../lib/auth", () => ({
   ...jest.requireActual<typeof import("../../../lib/auth")>("../../../lib/auth"),
   readDevice: () => Promise.resolve({ deviceKeyId: "k" }),
 }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
+jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
+jest.mock("../../../lib/expense-drafts", () => ({
+  ...jest.requireActual<typeof import("../../../lib/expense-drafts")>("../../../lib/expense-drafts"),
+  deletePending: jest.fn(),
+}));
 jest.mock("../../../lib/expenses", () => ({
   ...jest.requireActual<typeof import("../../../lib/expenses")>("../../../lib/expenses"),
   fetchExpenses: jest.fn(),
@@ -105,6 +117,63 @@ describe("Mis gastos", () => {
       await fireEvent.press(screen.getByRole("button", { name: "Corregir Hospedaje" }));
 
       expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/pending", params: { id: "0b6f9c2e-7d1a-4c3b-9e8f-1a2b3c4d5e6f" } });
+    });
+
+    it("takes one of the server's off after a red question, without the face, and reads the list again", async () => {
+      jest.mocked(deletePending).mockResolvedValue({ kind: "deleted" });
+      await renderExpenses();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Quitar Alimentos" }));
+      expect(screen.getByText("¿Quitar Alimentos de $350.00?")).toBeTruthy();
+      expect(screen.getByText("Se borra de «Por enviar» con su comprobante. No se puede deshacer.")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
+
+      await waitFor(() => {
+        expect(fetchExpenses).toHaveBeenCalledTimes(2);
+      });
+      expect(deletePending).toHaveBeenCalledWith({ slug: "alba", name: "Ximena Chávez", token: "s-1" }, "1c7a0d3f-8e2b-4d4c-af90-2b3c4d5e6f70");
+      expect(authenticateAsync).not.toHaveBeenCalled();
+    });
+
+    it("keeps it when the person says no", async () => {
+      await renderExpenses();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Quitar Alimentos" }));
+      await fireEvent.press(screen.getByRole("button", { name: "No" }));
+
+      expect(screen.queryByText("¿Quitar Alimentos de $350.00?")).toBeNull();
+      expect(deletePending).not.toHaveBeenCalled();
+    });
+
+    it("says why the server did not take it off", async () => {
+      jest.mocked(deletePending).mockResolvedValue({ kind: "refused", fields: { request: "Gastos está apagado en su centro. Sus gastos se guardan sin cambios hasta que lo vuelvan a prender." } });
+      await renderExpenses();
+
+      await fireEvent.press(screen.getByRole("button", { name: "Quitar Alimentos" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
+
+      expect(await screen.findByText("Gastos está apagado en su centro. Sus gastos se guardan sin cambios hasta que lo vuelvan a prender.")).toBeTruthy();
+    });
+
+    it("offers to take none off with Gastos off in the center", async () => {
+      await renderExpenses({ ...EXPENSES, frozen: true });
+
+      expect(screen.getByRole("button", { name: "Corregir Alimentos" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Quitar Alimentos" })).toBeNull();
+    });
+
+    it("offers to take none off without signal", async () => {
+      await keepExpensesCopy("alba", EXPENSES);
+      jest.mocked(fetchExpenses).mockRejectedValue(new ApiError("network_error", 0));
+      const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, retry: false } } });
+      await render(
+        <QueryClientProvider client={client}>
+          <ExpensesScreen />
+        </QueryClientProvider>,
+      );
+
+      expect(await screen.findByRole("button", { name: "Corregir Alimentos" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Quitar Alimentos" })).toBeNull();
     });
 
     it("asks for the reimbursement", async () => {

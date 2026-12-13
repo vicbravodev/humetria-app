@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
@@ -5,6 +6,7 @@ import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PendingRow, queuedRow } from "./pending-row";
+import { RemoveDialog, REMOVE_WORDS } from "./remove-dialog";
 import { useExpenseQueue } from "../../hooks/use-expense-queue";
 import { useExpenses } from "../../hooks/use-expenses";
 import { useSession } from "../../hooks/use-session";
@@ -16,10 +18,13 @@ import { LoadState } from "../../lib/components/LoadState";
 import { Note } from "../../lib/components/Note";
 import { Screen } from "../../lib/components/Screen";
 import { ThumbButton } from "../../lib/components/ThumbButton";
+import { errorMessage } from "../../lib/error-messages";
+import { deletePending } from "../../lib/expense-drafts";
 import { EXPENSE_STATUS_TONE, money, pendingFooter, proofDueLine, QUEUE_WORDS, rowLine, rowSubtitle, sentLine, statusWords } from "../../lib/expense-words";
-import type { ExpenseRow, Expenses, OpenAdvance } from "../../lib/expenses";
+import type { Draft, ExpenseRow, Expenses, OpenAdvance } from "../../lib/expenses";
 import { enterFade, enterRow, REDUCED_FADE } from "../../lib/motion";
 import { fonts, MIN_TOUCH_TARGET, radius, spacing, useTheme } from "../../lib/tokens";
+import type { WorkerSession } from "../../types/worker";
 
 /** A rejected receipt is said on the row of its reimbursement; tapping it opens the request. */
 const FIX_LINE = "Le rechazaron un comprobante. Tóquelo para cambiarlo.";
@@ -66,9 +71,12 @@ function AdvanceCard({ advance, today }: { advance: OpenAdvance; today: string }
  * «Por enviar · También en el portal web» (GV2Lista): what waits on the phone first, then what the server keeps; under it how
  * many, how many without receipt, the server's total (never with the phone's) and «Pedir reembolso».
  */
-function ToSend({ expenses }: { expenses: Expenses & { offline: boolean } }) {
+function ToSend({ session, expenses }: { session: WorkerSession; expenses: Expenses & { offline: boolean } }) {
   const theme = useTheme();
   const entering = useEntering();
+  const client = useQueryClient();
+  const [removing, setRemoving] = useState<Draft | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const entries = useExpenseQueue((state) => state.entries);
   const uploading = useExpenseQueue((state) => state.uploading);
   const queued = entries.filter((entry) => entry.target.kind === "pending").map((entry) => queuedRow(entry, expenses.categories, uploading, expenses.today));
@@ -76,6 +84,24 @@ function ToSend({ expenses }: { expenses: Expenses & { offline: boolean } }) {
   if (queued.length === 0 && saved.length === 0) return null;
   const sendable = saved.some((draft) => draft.receipt !== null) && !expenses.frozen && !expenses.offline;
   const adding = !expenses.frozen;
+  // Taking one off goes with the session alone: no face (§3.6). Gastos off in the center refuses it, and it needs signal.
+  const removable = !expenses.frozen && !expenses.offline;
+
+  async function remove(draft: Draft) {
+    setRemoving(null);
+    setNotice(null);
+    try {
+      const result = await deletePending(session, draft.id);
+      if (result.kind === "refused") {
+        setNotice(result.fields["request"] ?? Object.values(result.fields)[0] ?? "No se pudo quitar este gasto.");
+        return;
+      }
+      await client.invalidateQueries({ queryKey: ["expenses"] });
+    } catch (error) {
+      setNotice(errorMessage(error));
+    }
+  }
+
   return (
     <View testID="to-send" style={[styles.card, { backgroundColor: Platform.OS === "android" ? theme.container : theme.card, borderRadius: radius.card }]}>
       <View style={styles.cardHead}>
@@ -101,9 +127,13 @@ function ToSend({ expenses }: { expenses: Expenses & { offline: boolean } }) {
             onCorrect={() => {
               router.push({ pathname: "/expenses/pending", params: { id: draft.id } });
             }}
+            onRemove={removable ? () => {
+              setRemoving(draft);
+            } : null}
           />
         </Animated.View>
       ))}
+      {notice === null ? null : <Note kind="warn">{notice}</Note>}
       <View style={[styles.cardFoot, { borderTopColor: theme.separator }]}>
         <View style={styles.sum}>
           <Text style={[styles.count, { color: theme.ink2 }]}>{pendingFooter(saved.length, expenses.pending.missingReceipts)}</Text>
@@ -113,6 +143,11 @@ function ToSend({ expenses }: { expenses: Expenses & { offline: boolean } }) {
           router.push("/expenses/send");
         }} />
       </View>
+      {removing === null ? null : (
+        <RemoveDialog category={removing.category} amount={removing.amount} body={REMOVE_WORDS.pending} onRemove={() => void remove(removing)} onKeep={() => {
+          setRemoving(null);
+        }} />
+      )}
     </View>
   );
 }
@@ -212,7 +247,7 @@ export default function ExpensesScreen() {
         {data.frozen ? <Note kind="info">{`${QUEUE_WORDS.frozen}. Aquí sigue viendo lo que ya pidió.`}</Note> : null}
         {data.canAsk ? null : <Note kind="info">Pedir un reembolso nuevo no está disponible en su centro de trabajo. Aquí sigue viendo lo que ya pidió.</Note>}
         {data.openAdvances.map((advance) => <AdvanceCard key={advance.id} advance={advance} today={data.today} />)}
-        <ToSend expenses={data} />
+        <ToSend session={session} expenses={data} />
         <Sent expenses={data} onPage={setPage} />
         {data.canAskAdvance && !data.offline ? (
           <ListGroup>
