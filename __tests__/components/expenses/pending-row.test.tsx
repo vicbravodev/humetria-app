@@ -78,6 +78,16 @@ describe("PendingRow", () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 
+  it("changes the receipt of one that has it", async () => {
+    const onReplace = jest.fn();
+    await render(<PendingRow category="Hospedaje" line="30 oct · Factura XML" amount="3000.00" receipt="xml" onReplace={onReplace} />);
+
+    expect(screen.getByText("Cambiar comprobante")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cambiar el comprobante de Hospedaje" }));
+
+    expect(onReplace).toHaveBeenCalledTimes(1);
+  });
+
   it("offers only what it is given", async () => {
     await render(<PendingRow category="Hospedaje" line="30 oct · Factura XML" amount="3000.00" receipt="xml" onRemove={jest.fn()} />);
 

@@ -4,9 +4,10 @@ import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PendingRow, queuedRow } from "./pending-row";
+import { RemoveDialog, REMOVE_WORDS } from "./remove-dialog";
 import { SentStamp } from "./sent-stamp";
 import { StepsCard } from "./steps-card";
-import { useExpenseQueue } from "../../hooks/use-expense-queue";
+import { discardExpense, useExpenseQueue } from "../../hooks/use-expense-queue";
 import { useExpenseRequest } from "../../hooks/use-expenses";
 import { useHome } from "../../hooks/use-home";
 import { useSession } from "../../hooks/use-session";
@@ -21,13 +22,21 @@ import { TextField } from "../../lib/components/TextField";
 import { ThumbButton } from "../../lib/components/ThumbButton";
 import { ApiError } from "../../lib/api";
 import { errorMessage } from "../../lib/error-messages";
-import { submitProof } from "../../lib/expense-advances";
+import { removeLine, submitProof } from "../../lib/expense-advances";
 import { pesos, refusalsById, toCents } from "../../lib/expense-form";
 import { advanceResult, advanceSteps } from "../../lib/expense-steps";
 import { advanceAskedLine, advanceHolderLine, dayWords, lineReceipt, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine } from "../../lib/expense-words";
-import { cancelExpense, type Balance, type ExpenseDetail } from "../../lib/expenses";
+import { cancelExpense, lineActions, type Balance, type ExpenseDetail } from "../../lib/expenses";
 import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
+
+/** The expense «Quitar» asks about: a line the server has, or one on the phone it did not take. */
+interface Removing {
+  on: "server" | "phone";
+  id: string;
+  category: string;
+  amount: string;
+}
 
 /** It can be cancelled only while no one handed the money. */
 const CANCELLABLE = ["awaiting_manager", "awaiting_accounting"];
@@ -134,7 +143,8 @@ function ClosedAdvance({ session, detail, balance }: { session: WorkerSession; d
 
 /**
  * An advance handed (GV2Anticipo «Entregado»): how much, what is proven and what is left, until when; its expenses, the ones
- * still on the phone first, each without receipt with «Agregar»; and «Agregar gasto», which keeps the new one in it.
+ * still on the phone first, each without receipt with «Agregar», another receipt («Cambiar comprobante») and «Quitar» while
+ * it takes expenses, «Corregir» and «Quitar» on one the server did not take; and «Agregar gasto», which keeps the new one in it.
  */
 function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { session: WorkerSession; detail: ExpenseDetail; balance: Balance; offline: boolean; onChanged: () => Promise<unknown> }) {
   const theme = useTheme();
@@ -152,10 +162,11 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<ProofSent | null>(null);
+  const [removing, setRemoving] = useState<Removing | null>(null);
   const { request } = detail;
   const lines = detail.lines.filter((line) => line.phase === "actual");
   const mine = entries.filter((entry) => entry.target.kind === "advance" && entry.target.requestId === request.id);
-  const queued = mine.map((entry) => queuedRow(entry, detail.categories, uploading, detail.today));
+  const queued = mine.map((entry) => ({ ...queuedRow(entry, detail.categories, uploading, detail.today), kept: entry.state === "kept" }));
   // One the server did not take (`kept`) waits on the person, not on signal: it shows, but it does not hold the proof back.
   const waiting = mine.some((entry) => entry.state === "queued");
   const missing = missingProofLine(lines.filter((line) => lineReceipt(line.receipts) === null).map((line) => line.category));
@@ -202,6 +213,29 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
     }
   }
 
+  /**
+   * «Quitar»: one on the phone goes from the phone alone, without the face; a line the server has takes a recent proof there,
+   * so `removeLine` asks for the face every time (`withFreshProof`).
+   */
+  async function remove(chosen: Removing) {
+    setRemoving(null);
+    setNotice(null);
+    try {
+      if (chosen.on === "phone") {
+        await discardExpense(session.slug, chosen.id);
+        return;
+      }
+      const result = await removeLine(session, request.id, chosen.id, setSession);
+      if (result.kind === "refused") {
+        setNotice(result.fields["request"] ?? Object.values(result.fields)[0] ?? "No se pudo quitar este gasto.");
+        return;
+      }
+      await onChanged();
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "cancelled")) setNotice(errorMessage(error));
+    }
+  }
+
   if (sent !== null) {
     return <ProofStamp session={session} sent={sent} onDone={() => {
       void onChanged();
@@ -230,7 +264,21 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
         <ListGroup title={`Gastos del anticipo · ${String(queued.length + lines.length)}`}>
           <View testID="advance-lines" style={styles.lines}>
             {queued.map((row, index) => (
-              <PendingRow key={row.key} first={index === 0} category={row.category} line={row.line} amount={row.amount} receipt={row.receipt} phase={row.phase} />
+              <PendingRow
+                key={row.key}
+                first={index === 0}
+                category={row.category}
+                line={row.line}
+                amount={row.amount}
+                receipt={row.receipt}
+                phase={row.phase}
+                onCorrect={row.kept ? () => {
+                  router.push({ pathname: "/expenses/capture", params: { edit: row.key } });
+                } : null}
+                onRemove={row.kept ? () => {
+                  setRemoving({ on: "phone", id: row.key, category: row.category, amount: row.amount });
+                } : null}
+              />
             ))}
             {lines.map((line, index) => {
               const receipt = lineReceipt(line.receipts);
@@ -238,6 +286,11 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
               const why = refused["overrun_reason"];
               const others = Object.entries(refused).filter(([field]) => field !== "overrun_reason").map(([, message]) => message);
               const asking = (asked && flagged.includes(line)) || why !== undefined;
+              // A line already sent changes its receipt or goes; its amount, category or day are not corrected here.
+              const actions = lineActions(detail, line);
+              const attach = () => {
+                router.push({ pathname: "/expenses/capture", params: { attach: line.id, request: request.id } });
+              };
               return (
                 <View key={line.id}>
                   <PendingRow
@@ -247,8 +300,10 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
                     amount={line.amount}
                     receipt={receipt}
                     note={others.length === 0 ? null : { text: others.join(" "), tone: "danger" }}
-                    onAdd={adding ? () => {
-                      router.push({ pathname: "/expenses/capture", params: { attach: line.id, request: request.id } });
+                    onAdd={actions.replace && receipt === null ? attach : null}
+                    onReplace={actions.replace && receipt !== null ? attach : null}
+                    onRemove={actions.remove && !offline ? () => {
+                      setRemoving({ on: "server", id: line.id, category: line.category, amount: line.amount });
                     } : null}
                   />
                   {asking ? (
@@ -293,6 +348,11 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
           />
         </View>
       ) : null}
+      {removing === null ? null : (
+        <RemoveDialog category={removing.category} amount={removing.amount} body={removing.on === "phone" ? REMOVE_WORDS.phone : REMOVE_WORDS.line} onRemove={() => void remove(removing)} onKeep={() => {
+          setRemoving(null);
+        }} />
+      )}
     </View>
   );
 }

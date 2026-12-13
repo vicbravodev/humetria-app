@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import { authenticateAsync } from "expo-local-authentication";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 
 import DetailScreen from "../../../components/expenses/detail-screen";
-import { useExpenseQueue } from "../../../hooks/use-expense-queue";
+import { discardExpense, useExpenseQueue } from "../../../hooks/use-expense-queue";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
-import { submitProof } from "../../../lib/expense-advances";
+import { removeLine, submitProof } from "../../../lib/expense-advances";
 import { cancelExpense, fetchExpenseRequest } from "../../../lib/expenses";
 import { keptAs, newEntry } from "../../../lib/expenses-offline/entry";
 import { ADVANCE_ASKED, ADVANCE_DETAIL, DETAIL } from "../../support/expenses";
@@ -27,6 +28,12 @@ jest.mock("../../../lib/expenses", () => ({
 jest.mock("../../../lib/expense-advances", () => ({
   ...jest.requireActual<typeof import("../../../lib/expense-advances")>("../../../lib/expense-advances"),
   submitProof: jest.fn(),
+  removeLine: jest.fn(),
+}));
+jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
+jest.mock("../../../hooks/use-expense-queue", () => ({
+  ...jest.requireActual<typeof import("../../../hooks/use-expense-queue")>("../../../hooks/use-expense-queue"),
+  discardExpense: jest.fn(),
 }));
 jest.mock("../../../hooks/use-home", () => ({ useHome: () => ({ data: { company: { name: "Alba del Bajío" }, day: { timezone: "America/Mexico_City" } } }) }));
 // The native menu of «…», as plain buttons: its items are what is tested here.
@@ -204,6 +211,73 @@ describe("Un anticipo entregado", () => {
     expect(screen.queryByRole("button", { name: "Agregar gasto" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Agregar comprobante a Casetas" })).toBeNull();
   });
+
+  it("changes the receipt of an expense that has it, through the camera, and never corrects its amount here", async () => {
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Cambiar el comprobante de Hospedaje" }));
+
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { attach: "l-1", request: ID } });
+    expect(screen.queryByRole("button", { name: "Corregir Hospedaje" })).toBeNull();
+  });
+
+  it("takes an expense off after a red question and the face, and reads the advance again", async () => {
+    jest.mocked(removeLine).mockResolvedValue({ kind: "removed" });
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Quitar Hospedaje" }));
+    expect(screen.getByText("¿Quitar Hospedaje de $3,000.00?")).toBeTruthy();
+    expect(screen.getByText("Sale de esta solicitud con su comprobante. No se puede deshacer.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
+
+    await waitFor(() => {
+      expect(fetchExpenseRequest).toHaveBeenCalledTimes(2);
+    });
+    expect(removeLine).toHaveBeenCalledWith(SESSION, ID, "l-1", expect.any(Function));
+  });
+
+  it("says why the server did not take it off, and nothing when the face is cancelled", async () => {
+    jest.mocked(removeLine).mockRejectedValueOnce(new ApiError("cancelled", 0)).mockResolvedValueOnce({ kind: "refused", fields: { request: "Esta solicitud ya no admite cambios." } });
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Quitar Hospedaje" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
+    await waitFor(() => {
+      expect(removeLine).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByText(/salió mal/)).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar Hospedaje" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
+    expect(await screen.findByText("Esta solicitud ya no admite cambios.")).toBeTruthy();
+  });
+
+  it("does not take off its only expense", async () => {
+    jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...ADVANCE_DETAIL, lines: [FOOD] });
+    await renderAdvance();
+
+    expect(await screen.findByRole("button", { name: "Cambiar el comprobante de Alimentos" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Quitar Alimentos" })).toBeNull();
+  });
+
+  it("corrects an expense of it on the phone the server did not take, and takes it off without the face", async () => {
+    jest.mocked(discardExpense).mockResolvedValue();
+    useExpenseQueue.setState({ entries: [keptAs({ ...QUEUED, fields: { ...QUEUED.fields, categoryId: "c-food", amount: "250.00" } }, "No se pudo subir este gasto.")] });
+    jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...ADVANCE_DETAIL, lines: ADVANCE_DETAIL.lines.filter((line) => line.id !== "l-2") });
+    await renderAdvance();
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Corregir Alimentos" }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { edit: "q-1" } });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar Alimentos" }));
+    expect(screen.getByText("Se borra de este teléfono con su comprobante. No se puede deshacer.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
+
+    await waitFor(() => {
+      expect(discardExpense).toHaveBeenCalledWith("alba", "q-1");
+    });
+    expect(authenticateAsync).not.toHaveBeenCalled();
+  });
 });
 
 /** Its first expense went past the policy and says nothing of why yet. */
@@ -274,7 +348,7 @@ describe("Enviar comprobación", () => {
     expect((await screen.findByRole("button", { name: SEND })).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it("can go while an expense of it the server did not take stays on the phone, which shows it read-only", async () => {
+  it("can go while an expense of it the server did not take stays on the phone, which says why", async () => {
     useExpenseQueue.setState({ entries: [keptAs(QUEUED, "La categoría ya no existe.")] });
     await renderAdvance();
 

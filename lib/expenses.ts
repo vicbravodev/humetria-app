@@ -315,12 +315,13 @@ export function refusedFields(error: unknown): Record<string, string> | null {
 }
 
 /**
- * What can be done to a line already sent (§4): change its receipt and take it off, of an advance being proven, or of a
+ * What can be done to a line already sent (§4): change its receipt and take it off, of an advance being proven (while it takes
+ * expenses), or of a
  * rejected line while the request is in review. The only expense is never taken off: the server says to cancel instead.
  */
 export function lineActions(detail: ExpenseDetail, line: ExpenseLine): { replace: boolean; remove: boolean } {
   const { kind, status } = detail.request;
-  const open = line.phase === "actual" && ((kind === "advance" && status === "released") || (status === "in_review" && line.status === "rejected"));
+  const open = line.phase === "actual" && ((kind === "advance" && status === "released" && detail.canAddProof) || (status === "in_review" && line.status === "rejected"));
   const actual = detail.lines.filter((each) => each.phase === "actual").length;
   return { replace: open, remove: open && actual > 1 };
 }

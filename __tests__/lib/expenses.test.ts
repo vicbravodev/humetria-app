@@ -150,6 +150,10 @@ describe("lineActions", () => {
     expect(lineActions({ ...IN_REVIEW, lines: [rejected] }, rejected)).toEqual({ replace: true, remove: false });
   });
 
+  it("offers nothing on an advance that no longer takes expenses", () => {
+    expect(lineActions({ ...ADVANCE_DETAIL, canAddProof: false }, HOTEL)).toEqual({ replace: false, remove: false });
+  });
+
   it("takes «released» as an advance's alone", () => {
     expect(lineActions({ ...DETAIL, request: { ...DETAIL.request, status: "released" } }, HOTEL)).toEqual({ replace: false, remove: false });
   });
