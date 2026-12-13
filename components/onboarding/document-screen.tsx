@@ -18,6 +18,9 @@ import type { WorkerSession } from "../../types/worker";
 import { DocumentCamera } from "../camera/document-camera";
 import { pickFile } from "../expenses/receipt-picker";
 
+/** The file module keeps a PDF or a JPG or PNG photo; an invoice XML or anything else is told so. */
+const NOT_A_DOCUMENT = "Elija un PDF o una foto JPG o PNG.";
+
 /** What the person will send: a photo shows itself, a PDF from Files shows its name. */
 interface Chosen {
   uri: string;
@@ -84,7 +87,11 @@ function DocumentForm({ session, document }: { session: WorkerSession; document:
 
   async function chooseFile() {
     const picked = await pickFile();
-    if (picked === null || picked === "unknown" || picked.kind === "xml") return;
+    if (picked === null) return;
+    if (picked === "unknown" || picked.kind === "xml") {
+      setNotice(NOT_A_DOCUMENT);
+      return;
+    }
     setChosen({ uri: picked.uri, kind: picked.kind, name: picked.name });
     setNotice(null);
   }
@@ -122,6 +129,7 @@ function DocumentForm({ session, document }: { session: WorkerSession; document:
           }} />
           <Button title="Elegir de Fotos" kind="secondary" onPress={() => void choose()} />
           <Button title="Elegir archivo (PDF)" kind="secondary" onPress={() => void chooseFile()} />
+          {notice !== null ? <Text accessibilityRole="alert" style={[styles.box, { color: theme.warningForeground, backgroundColor: theme.warning }]}>{notice}</Text> : null}
         </>
       ) : (
         <>

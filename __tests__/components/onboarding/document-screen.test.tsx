@@ -170,4 +170,31 @@ describe("Entregar un documento", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
     expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), "d-2", { uri: "file:///cache/otro.pdf", name: "comprobante-de-domicilio.pdf" }, expect.any(Function));
   });
+
+  it("says which files it takes when the person picks the XML of an invoice", async () => {
+    jest.mocked(getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: "file:///cache/factura.xml", name: "factura.xml", size: 4_000, mimeType: "text/xml", lastModified: 0 }] });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir archivo (PDF)" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Elija un PDF o una foto JPG o PNG.");
+    expect(screen.getByRole("button", { name: "Tomar foto" })).toBeTruthy();
+  });
+
+  it("says which files it takes when the person picks a file of another kind", async () => {
+    jest.mocked(getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: "file:///cache/acta.docx", name: "acta.docx", size: 4_000, mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", lastModified: 0 }] });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir archivo (PDF)" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Elija un PDF o una foto JPG o PNG.");
+  });
+
+  it("stays as it was when the person closes Files without choosing", async () => {
+    jest.mocked(getDocumentAsync).mockResolvedValue({ canceled: true, assets: null });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir archivo (PDF)" }));
+
+    expect(screen.queryByLabelText("El PDF que eligió")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Tomar foto" })).toBeTruthy();
+  });
 });
