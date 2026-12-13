@@ -77,6 +77,40 @@ describe("Un reembolso enviado", () => {
     expect(screen.getByText("29 oct · Foto del ticket")).toBeTruthy();
   });
 
+  // Staging test of Dec 13: accounting accepted less than asked and the app still showed what was asked.
+  describe("when accounting accepted less than asked", () => {
+    const PARTIAL: ExpenseDetail = withLines(([first, second]) => [
+      ...(first === undefined ? [] : [{ ...first, status: "accepted", accepted: "2500.00" }]),
+      ...(second === undefined ? [] : [{ ...second, status: "accepted", accepted: "300.00" }]),
+    ]);
+
+    it("shows what was accepted, says the rest is the person's, and keeps why it passed the policy after it", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(PARTIAL);
+      await renderDetail();
+
+      expect(await screen.findByText("$2,500.00")).toBeTruthy();
+      expect(screen.queryByText("$3,000.00")).toBeNull();
+      expect(screen.getByText("Se aceptaron $2,500.00 de $3,000.00. La diferencia la cubre usted.\nPasa de su política: No había otro hotel cerca")).toBeTruthy();
+      expect(screen.getByText("$300.00")).toBeTruthy();
+      expect(screen.getByText("Se aceptaron $300.00 de $350.00. La diferencia la cubre usted.")).toBeTruthy();
+    });
+
+    it("says nothing more when all of it was accepted", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(withLines((lines) => lines.map((line) => ({ ...line, status: "accepted", accepted: line.amount }))));
+      await renderDetail();
+
+      expect(await screen.findByText("$3,000.00")).toBeTruthy();
+      expect(screen.queryByText(/Se aceptaron/)).toBeNull();
+    });
+
+    it("shows what was asked while it is in review", async () => {
+      await renderDetail();
+
+      expect(await screen.findByText("$3,000.00")).toBeTruthy();
+      expect(screen.queryByText(/Se aceptaron/)).toBeNull();
+    });
+  });
+
   it("says why an expense was rejected, and offers nothing to change it here", async () => {
     jest.mocked(fetchExpenseRequest).mockResolvedValue(withLines(([first, second]) => [
       ...(first === undefined ? [] : [first]),

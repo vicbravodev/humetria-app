@@ -19,16 +19,27 @@ import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
 import { removeLine } from "../../lib/expense-advances";
 import { reimbursementSteps } from "../../lib/expense-steps";
-import { holderLine, lineReceipt, money, receiptsWords, rowLine, sentSummary } from "../../lib/expense-words";
+import { acceptedNote, holderLine, lineReceipt, money, receiptsWords, rowLine, sentSummary } from "../../lib/expense-words";
 import { cancelExpense, lineActions, type ExpenseDetail, type ExpenseLine } from "../../lib/expenses";
 import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 
-/** What a line of a reimbursement says under it: why it was rejected (red), or why it passed the policy (amber). */
+/**
+ * What a line of a reimbursement says under it: why it was rejected (red); or, in amber, how much accounting accepted when it
+ * was less than asked, then why it passed the policy.
+ */
 function lineNote(line: ExpenseLine): RowNote | null {
   if (line.status === "rejected") return { text: line.rejectionReason ?? "Se rechazó este comprobante.", tone: "danger" };
-  if (line.exceedsPolicy && line.overrunReason !== null) return { text: `Pasa de su política: ${line.overrunReason}`, tone: "warn" };
-  return null;
+  const said = [
+    acceptedNote(line.amount, line.accepted),
+    line.exceedsPolicy && line.overrunReason !== null ? `Pasa de su política: ${line.overrunReason}` : null,
+  ].filter((text) => text !== null);
+  return said.length === 0 ? null : { text: said.join("\n"), tone: "warn" };
+}
+
+/** The amount a line shows: what accounting accepted, once it decided less than asked; otherwise what was asked. */
+function lineAmount(line: ExpenseLine): string {
+  return acceptedNote(line.amount, line.accepted) === null || line.accepted === null ? line.amount : line.accepted;
 }
 
 /**
@@ -107,7 +118,7 @@ function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSe
                   first={index === 0}
                   category={line.category}
                   line={line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, receipt, detail.today, "list")}
-                  amount={line.amount}
+                  amount={lineAmount(line)}
                   receipt={receipt}
                   note={lineNote(line)}
                   onAdd={actions.replace && receipt === null ? attach : null}
