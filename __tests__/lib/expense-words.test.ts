@@ -1,4 +1,5 @@
 import {
+  acceptedNote,
   advanceAskedLine,
   advanceHolderLine,
   advanceTask,
@@ -376,5 +377,19 @@ describe("advanceHolderLine", () => {
   it("says nothing once the manager answered, or with no one named", () => {
     expect(advanceHolderLine({ status: "awaiting_accounting", approver: "Jorge Treviño" })).toBeNull();
     expect(advanceHolderLine({ status: "awaiting_manager", approver: null })).toBeNull();
+  });
+});
+
+// Staging test of Dec 13: accounting accepted $1,500 of $1,600 «hasta el tope» and the app still said $1,600, «Aceptado».
+describe("acceptedNote", () => {
+  it("says how much was accepted and that the rest is the person's, when it is less than asked", () => {
+    expect(acceptedNote("1600.00", "1500.00")).toBe("Se aceptaron $1,500.00 de $1,600.00. La diferencia la cubre usted.");
+    expect(acceptedNote("4557.20", "2500.00")).toBe("Se aceptaron $2,500.00 de $4,557.20. La diferencia la cubre usted.");
+  });
+
+  it("says nothing while it is not accepted, or when all of it was", () => {
+    expect(acceptedNote("1600.00", null)).toBeNull();
+    expect(acceptedNote("1600.00", "1600.00")).toBeNull();
+    expect(acceptedNote("1600.00", "1600")).toBeNull();
   });
 });

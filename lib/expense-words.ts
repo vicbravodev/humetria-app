@@ -18,6 +18,18 @@ export function wholeMoney(amount: string): string {
   return said.endsWith(".00") ? said.slice(0, -3) : said;
 }
 
+/**
+ * What accounting accepted of an expense, when it was less than asked («Aceptado hasta el tope»): said in words so the person
+ * does not do the sum. Nothing while it is not accepted, or when all of it was.
+ */
+export function acceptedNote(amount: string, accepted: string | null): string | null {
+  if (accepted === null) return null;
+  const asked = toCents(amount);
+  const given = toCents(accepted);
+  if (asked === null || given === null || given >= asked) return null;
+  return `Se aceptaron ${money(accepted)} de ${money(amount)}. La diferencia la cubre usted.`;
+}
+
 /** «Reembolso · $3,350.00 · 28 al 29 de octubre de 2026». */
 export function rowSubtitle(row: ExpenseRow): string {
   return `${row.kindLabel} · ${money(row.amount)} · ${dateSpan(row.startsOn, row.endsOn)}`;
