@@ -169,6 +169,13 @@ describe("Un anticipo entregado", () => {
     expect(screen.queryByRole("button", { name: "Cancelar este anticipo" })).toBeNull();
   });
 
+  it("keeps «Entregado» on the card of an advance past its day (the server's «Vencido» is said by the date line)", async () => {
+    jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...ADVANCE_DETAIL, request: { ...ADVANCE_DETAIL.request, statusLabel: "Vencido", overdue: true } });
+    await renderAdvance();
+
+    expect(await screen.findByText("Entregado · Visita a la planta de Monterrey")).toBeTruthy();
+  });
+
   it("lists its expenses with their receipts, the ones still on the phone first", async () => {
     useExpenseQueue.setState({ entries: [QUEUED, { ...QUEUED, id: "q-2", target: { kind: "pending" } }] });
     await renderAdvance();
@@ -261,6 +268,14 @@ describe("Un anticipo entregado", () => {
       request: { ...ADVANCE_DETAIL.request, status: "in_review", statusLabel: "En revisión" },
       lines: ADVANCE_DETAIL.lines.map((line) => (line.id === "l-2" ? { ...line, status: "rejected", rejectionReason: "El ticket no se lee." } : line)),
     };
+
+    it("names the state on its card, not «Entregado», while accounting reviews it", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(IN_REVIEW);
+      await renderAdvance();
+
+      expect(await screen.findByText("En revisión · Visita a la planta de Monterrey")).toBeTruthy();
+      expect(screen.queryByText(/^Entregado ·/)).toBeNull();
+    });
 
     it("says why it was rejected, and offers another receipt or to take it off, only on that one", async () => {
       jest.mocked(fetchExpenseRequest).mockResolvedValue(IN_REVIEW);

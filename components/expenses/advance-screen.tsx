@@ -26,7 +26,7 @@ import { errorMessage } from "../../lib/error-messages";
 import { removeLine, submitProof } from "../../lib/expense-advances";
 import { pesos, refusalsById, toCents } from "../../lib/expense-form";
 import { advanceResult, advanceSteps } from "../../lib/expense-steps";
-import { advanceAskedLine, advanceHolderLine, dayWords, lineReceipt, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine } from "../../lib/expense-words";
+import { advanceAskedLine, advanceHolderLine, dayWords, lineReceipt, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine, statusWords } from "../../lib/expense-words";
 import { cancelExpense, lineActions, type Balance, type ExpenseDetail } from "../../lib/expenses";
 import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
@@ -254,7 +254,7 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
         router.back();
       }}>
         <View style={[styles.card, { backgroundColor: Platform.OS === "android" ? theme.container : theme.card, borderRadius: radius.card }]}>
-          <Text style={[styles.kicker, { color: theme.ink2 }]}>{`Entregado · ${request.reason}`}</Text>
+          <Text style={[styles.kicker, { color: theme.ink2 }]}>{`${request.status === "released" ? "Entregado" : statusWords(request)} · ${request.reason}`}</Text>
           <Text style={[styles.amount, { color: theme.ink }]}>{money(balance.released)}</Text>
           <View style={[styles.amounts, { borderTopColor: theme.separator }]}>
             <AmountRow label="Comprobado" amount={balance.proven} />
