@@ -2,8 +2,8 @@ import { randomUUID } from "expo-crypto";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { CategoryQuestion, chosenDay, DayQuestion, type DayChoice } from "./expense-questions";
-import { keepExpense, useExpenseQueue } from "../../hooks/use-expense-queue";
+import { CategoryQuestion, chosenDay, DayQuestion, dayChoiceOf, type DayChoice } from "./expense-questions";
+import { keepExpense, sendToPending, useExpenseQueue } from "../../hooks/use-expense-queue";
 import { Button } from "../../lib/components/Button";
 import { Note } from "../../lib/components/Note";
 import { RadioPills } from "../../lib/components/RadioPills";
@@ -12,8 +12,9 @@ import { TextField } from "../../lib/components/TextField";
 import { readInvoice, type ReadInvoice } from "../../lib/expense-drafts";
 import { errorMessage } from "../../lib/error-messages";
 import { captureProblems, overrunBy, plainAmount, type CaptureErrors } from "../../lib/expense-form";
-import { money, policyNotice, shortDay } from "../../lib/expense-words";
+import { money, policyNotice, QUEUE_WORDS, shortDay } from "../../lib/expense-words";
 import type { Expenses, PickedReceipt } from "../../lib/expenses";
+import type { QueuedExpense } from "../../lib/expenses-offline/entry";
 import { pendingLimit } from "../../lib/expenses-offline/store";
 import { confirmLocally } from "../../lib/proof";
 import { spacing, useTheme } from "../../lib/tokens";
@@ -42,6 +43,11 @@ interface CaptureSheetProps {
   onSaved: () => void;
   /** The advance it was opened from («Agregar gasto» of an advance): it goes there, without asking. */
   advance?: string | null;
+  /**
+   * One on the phone the server did not take («Corregir»): its id, fields, files and place, with why it was not taken. It is
+   * kept again under the same id, where it was going.
+   */
+  editing?: QueuedExpense | null;
 }
 
 /** Where an expense goes: «Por enviar», or the id of an advance being proven. */
@@ -127,23 +133,25 @@ function ReceiptHead({ receipt, note, advance, onAdd }: { receipt: PickedReceipt
  * passes it, and why is asked later, when the reimbursement is asked. «Guardar gasto» asks for the face on the phone and keeps
  * it there («Por subir») under the id the sheet gave it when it opened; it goes up by itself. With the invoice's XML and
  * signal, the server reads it first: the amount comes filled (it may go down, never up), the category suggested and the
- * day is the invoice's. Without signal it asks the amount and the day, and the server reads it when it goes up.
+ * day is the invoice's. Without signal it asks the amount and the day, and the server reads it when it goes up. With `editing`
+ * it is «Un gasto» on the phone the server did not take: what it has, why it was not taken, «Guardar cambios» (the face, then
+ * the same id again) and, when its advance no longer takes expenses, «Mandarlo a Por enviar».
  */
-export function CaptureSheet({ session, company, expenses, receipt, invoice, receiptNote, onAddReceipt, onAddPdf, fileNote = null, onClose, onSaved, advance = null }: CaptureSheetProps) {
+export function CaptureSheet({ session, company, expenses, receipt, invoice, receiptNote, onAddReceipt, onAddPdf, fileNote = null, onClose, onSaved, advance = null, editing = null }: CaptureSheetProps) {
   const theme = useTheme();
   const entries = useExpenseQueue((state) => state.entries);
-  const [id] = useState(() => randomUUID().toLowerCase());
-  const [amount, setAmount] = useState("");
-  const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [day, setDay] = useState<DayChoice>("today");
-  const [other, setOther] = useState(expenses.today);
+  const [id] = useState(() => editing?.id ?? randomUUID().toLowerCase());
+  const [amount, setAmount] = useState(editing?.fields.amount ?? "");
+  const [categoryId, setCategoryId] = useState<string | null>(editing?.fields.categoryId ?? null);
+  const [day, setDay] = useState<DayChoice>(() => (editing === null ? "today" : dayChoiceOf(editing.fields.spentOn, expenses.today)));
+  const [other, setOther] = useState(() => (editing !== null && dayChoiceOf(editing.fields.spentOn, expenses.today) === "other" ? editing.fields.spentOn : expenses.today));
   const [shown, setShown] = useState<CaptureErrors>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<{ uri: string; read: Read } | null>(null);
   const offline = expenses.offline;
   const advances = expenses.openAdvances;
-  const [where, setWhere] = useState(() => advance ?? advances[0]?.id ?? TO_PENDING);
+  const [where, setWhere] = useState(() => (editing === null ? (advance ?? advances[0]?.id ?? TO_PENDING) : editing.target.kind === "advance" ? editing.target.requestId : TO_PENDING));
   const toAdvance = where !== TO_PENDING;
   const chosenAdvance = advances.find((open) => open.id === where) ?? null;
   // One advance is «Del anticipo»; two or more go by their reason. With Gastos off in the center only an advance takes it.
@@ -151,7 +159,9 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
     ...advances.map((open) => ({ value: open.id, label: advances.length === 1 ? "Del anticipo" : open.reason })),
     ...(expenses.frozen ? [] : [{ value: TO_PENDING, label: "Para reembolso" }]),
   ];
-  const asking = advance === null && places.length > 1;
+  const asking = advance === null && editing === null && places.length > 1;
+  // The invoice it was kept with: what it says does not write over what the person had.
+  const ownInvoice = editing?.files.invoice?.path ?? null;
 
   useEffect(() => {
     if (invoice === null || offline) return;
@@ -163,8 +173,10 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
         setAnswer({ uri, read: { kind: "refused", message: result.fields["invoice"] ?? Object.values(result.fields)[0] ?? "No se pudo leer la factura." } });
         return;
       }
-      setAmount(result.invoice.total);
-      if (result.invoice.categoryId !== null) setCategoryId(result.invoice.categoryId);
+      if (uri !== ownInvoice) {
+        setAmount(result.invoice.total);
+        if (result.invoice.categoryId !== null) setCategoryId(result.invoice.categoryId);
+      }
       setAnswer({ uri, read: { kind: "read", invoice: result.invoice } });
     }, () => {
       if (current) setAnswer({ uri, read: { kind: "unread" } });
@@ -172,7 +184,7 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
     return () => {
       current = false;
     };
-  }, [invoice, offline, session]);
+  }, [invoice, offline, session, ownInvoice]);
 
   const read: Read | "reading" | null = invoice === null ? null : offline ? { kind: "unread" } : answer?.uri === invoice.uri ? answer.read : "reading";
   const settled = read === null || read === "reading" ? null : read;
@@ -199,7 +211,8 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
       setShown(problems);
       return;
     }
-    const full = toAdvance ? null : pendingLimit(expenses.pending.data.length, entries, expenses.limits.maxPending);
+    // One being corrected is counted already.
+    const full = toAdvance || editing !== null ? null : pendingLimit(expenses.pending.data.length, entries, expenses.limits.maxPending);
     if (full !== null) {
       setNotice(full);
       return;
@@ -207,11 +220,11 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
     setBusy(true);
     setNotice(null);
     try {
-      if (!(await confirmLocally("Confirme que es usted para guardar el gasto"))) return;
+      if (!(await confirmLocally(editing === null ? "Confirme que es usted para guardar el gasto" : "Confirme que es usted para corregir el gasto"))) return;
       await keepExpense(session, {
         id,
-        target: toAdvance ? { kind: "advance", requestId: where, paidWith: null } : { kind: "pending" },
-        fields: { amount: plainAmount(amount) ?? amount, categoryId, spentOn, description: "", overrunReason: "" },
+        target: editing?.target ?? (toAdvance ? { kind: "advance", requestId: where, paidWith: null } : { kind: "pending" }),
+        fields: { amount: plainAmount(amount) ?? amount, categoryId, spentOn, description: editing?.fields.description ?? "", overrunReason: editing?.fields.overrunReason ?? "" },
         invoice: invoice === null ? null : { uri: invoice.uri, name: invoice.name },
         receipt: receipt === null || receipt.kind === "xml" ? null : { uri: receipt.uri, name: receipt.name, kind: receipt.kind },
       });
@@ -223,9 +236,24 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
     }
   }
 
+  async function toPending() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      await sendToPending(session, id);
+      onSaved();
+    } catch (error) {
+      setNotice(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const bare = receipt === null && invoice === null;
+  const label = editing !== null ? "Guardar cambios" : toAdvance ? "Guardar en el anticipo" : bare ? "Guardar sin comprobante" : "Guardar gasto";
   return (
-    <Sheet title="Nuevo gasto" onClose={onClose}>
+    <Sheet title={editing === null ? "Nuevo gasto" : "Un gasto"} onClose={onClose}>
+      {editing === null ? null : <Note kind="warn" lead={`${QUEUE_WORDS.kept}.`}>{editing.reason ?? "Corríjalo y guárdelo de nuevo."}</Note>}
       {invoice === null ? <ReceiptHead receipt={receipt} note={receiptNote} advance={toAdvance} onAdd={onAddReceipt} /> : null}
       {known !== null ? <InvoiceCard invoice={known} company={company} today={expenses.today} /> : null}
       {read === "reading" ? <InvoiceHead line="Leyendo su factura…" refused={false} onChange={onAddReceipt} /> : null}
@@ -273,7 +301,8 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
         </Note>
       ) : null}
       {notice === null ? null : <Note kind="warn">{notice}</Note>}
-      <Button title={toAdvance ? "Guardar en el anticipo" : bare ? "Guardar sin comprobante" : "Guardar gasto"} disabled={busy || read === "reading" || settled?.kind === "refused"} onPress={() => void save()} />
+      <Button title={label} disabled={busy || read === "reading" || settled?.kind === "refused"} onPress={() => void save()} />
+      {editing?.note === "closed" ? <Button kind="secondary" title="Mandarlo a Por enviar" disabled={busy} onPress={() => void toPending()} /> : null}
     </Sheet>
   );
 }

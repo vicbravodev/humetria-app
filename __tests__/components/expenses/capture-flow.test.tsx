@@ -7,6 +7,7 @@ import { keepExpense, useExpenseQueue } from "../../../hooks/use-expense-queue";
 import { ApiError } from "../../../lib/api";
 import { attachPendingReceipt, readInvoice } from "../../../lib/expense-drafts";
 import type { PickedReceipt } from "../../../lib/expenses";
+import { keptAs, newEntry } from "../../../lib/expenses-offline/entry";
 import { confirmLocally } from "../../../lib/proof";
 import { DRAFTS, EXPENSES } from "../../support/expenses";
 
@@ -214,6 +215,42 @@ describe("CaptureFlow", () => {
 
     expect(await screen.findByText("Factura XML")).toBeTruthy();
     expect(pickFile).toHaveBeenCalledTimes(1);
+  });
+
+  describe("correcting one on the phone the server did not take", () => {
+    const KEPT_ENTRY = keptAs(newEntry({
+      id: "e-1", owner: "k", createdAt: 1, target: { kind: "pending" },
+      fields: { amount: "120.00", categoryId: "c-food", spentOn: "2026-11-02", description: "", overrunReason: "" },
+      files: { invoice: null, receipt: { path: "file:///docs/e-1/receipt-comprobante.jpg", name: "comprobante.jpg", kind: "photo" } },
+    }), "Esa categoría ya no está disponible. Elija otra.");
+
+    async function edit(id: string) {
+      useExpenseQueue.setState({ entries: [KEPT_ENTRY] });
+      await render(<CaptureFlow session={SESSION} company="Alba del Bajío" timezone="America/Mexico_City" expenses={DATA} attach={null} edit={id} onDone={onDone} onAttached={onAttached} />);
+    }
+
+    it("opens its sheet with what it has, without the camera", async () => {
+      await edit("e-1");
+
+      expect(screen.getByText("Un gasto")).toBeTruthy();
+      expect(screen.getByLabelText("¿Cuánto pagó?").props.value).toBe("120.00");
+      expect(screen.getByText("Foto del ticket")).toBeTruthy();
+      expect(screen.queryByText("Comprobante del gasto. Que se lean el total y la fecha.")).toBeNull();
+    });
+
+    it("goes back to the camera to change its receipt", async () => {
+      await edit("e-1");
+
+      await fireEvent.press(screen.getByRole("button", { name: "Cambiar el comprobante" }));
+
+      expect(screen.getByText("Comprobante del gasto. Que se lean el total y la fecha.")).toBeTruthy();
+    });
+
+    it("says when it is no longer on the phone", async () => {
+      await edit("gone");
+
+      expect(screen.getByText("Este gasto ya no está en el teléfono.")).toBeTruthy();
+    });
   });
 
   describe("adding the receipt to an expense kept", () => {

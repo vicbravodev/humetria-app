@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PendingRow, queuedRow } from "./pending-row";
 import { RemoveDialog, REMOVE_WORDS } from "./remove-dialog";
-import { useExpenseQueue } from "../../hooks/use-expense-queue";
+import { discardExpense, useExpenseQueue } from "../../hooks/use-expense-queue";
 import { useExpenses } from "../../hooks/use-expenses";
 import { useSession } from "../../hooks/use-session";
 import { Badge } from "../../lib/components/Badge";
@@ -21,7 +21,7 @@ import { ThumbButton } from "../../lib/components/ThumbButton";
 import { errorMessage } from "../../lib/error-messages";
 import { deletePending } from "../../lib/expense-drafts";
 import { EXPENSE_STATUS_TONE, money, pendingFooter, proofDueLine, QUEUE_WORDS, rowLine, rowSubtitle, sentLine, statusWords } from "../../lib/expense-words";
-import type { Draft, ExpenseRow, Expenses, OpenAdvance } from "../../lib/expenses";
+import type { ExpenseRow, Expenses, OpenAdvance } from "../../lib/expenses";
 import { enterFade, enterRow, REDUCED_FADE } from "../../lib/motion";
 import { fonts, MIN_TOUCH_TARGET, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
@@ -67,6 +67,14 @@ function AdvanceCard({ advance, today }: { advance: OpenAdvance; today: string }
   );
 }
 
+/** The expense «Quitar» asks about: on the server («Por enviar») or on the phone (not taken). */
+interface Removing {
+  on: "server" | "phone";
+  id: string;
+  category: string;
+  amount: string;
+}
+
 /**
  * «Por enviar · También en el portal web» (GV2Lista): what waits on the phone first, then what the server keeps; under it how
  * many, how many without receipt, the server's total (never with the phone's) and «Pedir reembolso».
@@ -75,11 +83,12 @@ function ToSend({ session, expenses }: { session: WorkerSession; expenses: Expen
   const theme = useTheme();
   const entering = useEntering();
   const client = useQueryClient();
-  const [removing, setRemoving] = useState<Draft | null>(null);
+  const [removing, setRemoving] = useState<Removing | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const entries = useExpenseQueue((state) => state.entries);
   const uploading = useExpenseQueue((state) => state.uploading);
-  const queued = entries.filter((entry) => entry.target.kind === "pending").map((entry) => queuedRow(entry, expenses.categories, uploading, expenses.today));
+  const mine = entries.filter((entry) => entry.target.kind === "pending");
+  const queued = mine.map((entry) => ({ ...queuedRow(entry, expenses.categories, uploading, expenses.today), kept: entry.state === "kept" }));
   const saved = expenses.pending.data;
   if (queued.length === 0 && saved.length === 0) return null;
   const sendable = saved.some((draft) => draft.receipt !== null) && !expenses.frozen && !expenses.offline;
@@ -87,11 +96,16 @@ function ToSend({ session, expenses }: { session: WorkerSession; expenses: Expen
   // Taking one off goes with the session alone: no face (§3.6). Gastos off in the center refuses it, and it needs signal.
   const removable = !expenses.frozen && !expenses.offline;
 
-  async function remove(draft: Draft) {
+  async function remove(chosen: Removing) {
     setRemoving(null);
     setNotice(null);
     try {
-      const result = await deletePending(session, draft.id);
+      // One on the phone goes from the phone alone.
+      if (chosen.on === "phone") {
+        await discardExpense(session.slug, chosen.id);
+        return;
+      }
+      const result = await deletePending(session, chosen.id);
       if (result.kind === "refused") {
         setNotice(result.fields["request"] ?? Object.values(result.fields)[0] ?? "No se pudo quitar este gasto.");
         return;
@@ -110,7 +124,20 @@ function ToSend({ session, expenses }: { session: WorkerSession; expenses: Expen
       </View>
       {queued.map((row, index) => (
         <Animated.View key={row.key} entering={entering.row(index)}>
-          <PendingRow category={row.category} line={row.line} amount={row.amount} receipt={row.receipt} phase={row.phase} first={index === 0} />
+          <PendingRow
+            category={row.category}
+            line={row.line}
+            amount={row.amount}
+            receipt={row.receipt}
+            phase={row.phase}
+            first={index === 0}
+            onCorrect={row.kept ? () => {
+              router.push({ pathname: "/expenses/capture", params: { edit: row.key } });
+            } : null}
+            onRemove={row.kept ? () => {
+              setRemoving({ on: "phone", id: row.key, category: row.category, amount: row.amount });
+            } : null}
+          />
         </Animated.View>
       ))}
       {saved.map((draft, index) => (
@@ -128,7 +155,7 @@ function ToSend({ session, expenses }: { session: WorkerSession; expenses: Expen
               router.push({ pathname: "/expenses/pending", params: { id: draft.id } });
             }}
             onRemove={removable ? () => {
-              setRemoving(draft);
+              setRemoving({ on: "server", id: draft.id, category: draft.category, amount: draft.amount });
             } : null}
           />
         </Animated.View>
@@ -144,7 +171,7 @@ function ToSend({ session, expenses }: { session: WorkerSession; expenses: Expen
         }} />
       </View>
       {removing === null ? null : (
-        <RemoveDialog category={removing.category} amount={removing.amount} body={REMOVE_WORDS.pending} onRemove={() => void remove(removing)} onKeep={() => {
+        <RemoveDialog category={removing.category} amount={removing.amount} body={removing.on === "phone" ? REMOVE_WORDS.phone : REMOVE_WORDS.pending} onRemove={() => void remove(removing)} onKeep={() => {
           setRemoving(null);
         }} />
       )}

@@ -5,13 +5,13 @@ import { router } from "expo-router";
 import type { ReactNode } from "react";
 
 import ExpensesScreen from "../../../components/expenses/expenses-screen";
-import { useExpenseQueue } from "../../../hooks/use-expense-queue";
+import { discardExpense, useExpenseQueue } from "../../../hooks/use-expense-queue";
 import { keepExpensesCopy } from "../../../hooks/use-expenses";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
 import { deletePending } from "../../../lib/expense-drafts";
 import { fetchExpenses, type Expenses } from "../../../lib/expenses";
-import { newEntry } from "../../../lib/expenses-offline/entry";
+import { keptAs, newEntry } from "../../../lib/expenses-offline/entry";
 import { DRAFTS, EXPENSES, OPEN_ADVANCE } from "../../support/expenses";
 
 jest.mock("expo-secure-store", () => ({
@@ -32,6 +32,10 @@ jest.mock("../../../lib/auth", () => ({
 }));
 jest.mock("expo-router", () => ({ router: { push: jest.fn(), back: jest.fn() } }));
 jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
+jest.mock("../../../hooks/use-expense-queue", () => ({
+  ...jest.requireActual<typeof import("../../../hooks/use-expense-queue")>("../../../hooks/use-expense-queue"),
+  discardExpense: jest.fn(),
+}));
 jest.mock("../../../lib/expense-drafts", () => ({
   ...jest.requireActual<typeof import("../../../lib/expense-drafts")>("../../../lib/expense-drafts"),
   deletePending: jest.fn(),
@@ -173,6 +177,39 @@ describe("Mis gastos", () => {
       );
 
       expect(await screen.findByRole("button", { name: "Corregir Alimentos" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Quitar Alimentos" })).toBeNull();
+    });
+
+    it("corrects one on the phone the server did not take, through the camera's sheet", async () => {
+      useExpenseQueue.setState({ entries: [keptAs(QUEUED, "Esa categoría ya no está disponible. Elija otra.")] });
+      await renderExpenses({ ...EXPENSES, pending: { data: [], total: "0.00", missingReceipts: 0 } });
+
+      await fireEvent.press(screen.getByRole("button", { name: "Corregir Alimentos" }));
+
+      expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { edit: "q-1" } });
+    });
+
+    it("takes one on the phone off after a red question, without the face", async () => {
+      jest.mocked(discardExpense).mockResolvedValue();
+      useExpenseQueue.setState({ entries: [keptAs(QUEUED, "Esa categoría ya no está disponible. Elija otra.")] });
+      await renderExpenses({ ...EXPENSES, pending: { data: [], total: "0.00", missingReceipts: 0 } });
+
+      await fireEvent.press(screen.getByRole("button", { name: "Quitar Alimentos" }));
+      expect(screen.getByText("¿Quitar Alimentos de $120.00?")).toBeTruthy();
+      expect(screen.getByText("Se borra de este teléfono con su comprobante. No se puede deshacer.")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
+
+      await waitFor(() => {
+        expect(discardExpense).toHaveBeenCalledWith("alba", "q-1");
+      });
+      expect(authenticateAsync).not.toHaveBeenCalled();
+    });
+
+    it("offers nothing on one on the phone that waits for signal", async () => {
+      useExpenseQueue.setState({ entries: [QUEUED] });
+      await renderExpenses({ ...EXPENSES, pending: { data: [], total: "0.00", missingReceipts: 0 } });
+
+      expect(screen.queryByRole("button", { name: "Corregir Alimentos" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Quitar Alimentos" })).toBeNull();
     });
 

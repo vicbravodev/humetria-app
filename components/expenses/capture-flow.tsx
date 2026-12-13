@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { DocumentCamera } from "../camera/document-camera";
 import { CaptureSheet } from "./capture-sheet";
+import { useExpenseQueue } from "../../hooks/use-expense-queue";
 import { useExpenses } from "../../hooks/use-expenses";
 import { useHome } from "../../hooks/use-home";
 import { useSession } from "../../hooks/use-session";
@@ -19,6 +20,7 @@ import { replaceLineReceipt } from "../../lib/expense-advances";
 import { attachPendingReceipt, type ReceiptFiles } from "../../lib/expense-drafts";
 import { fileProblem } from "../../lib/expense-form";
 import type { Expenses, PickedReceipt } from "../../lib/expenses";
+import type { QueuedExpense } from "../../lib/expenses-offline/entry";
 import { errorMessage } from "../../lib/error-messages";
 import type { WorkerSession } from "../../types/worker";
 
@@ -37,6 +39,8 @@ interface CaptureFlowProps {
   start?: "photos" | "xml" | null;
   /** «Agregar gasto» of an advance: the new expense goes to it, without asking. */
   advance?: string | null;
+  /** «Corregir» one on the phone the server did not take: its sheet opens with what it has, without the camera. */
+  edit?: string | null;
   onDone: () => void;
   /** The receipt went up with the expense kept (attach): the list reads again. */
   onAttached: () => void;
@@ -52,6 +56,16 @@ const AIM = "Comprobante del gasto. Que se lean el total y la fecha.";
 const REASON = "Para fotografiar el comprobante de su gasto. Solo usa la cámara mientras toma la foto.";
 const NOT_A_PDF = "Elija el PDF de su factura.";
 
+/** The files of one on the phone, as the sheet holds them: from the app's storage, where they were copied. */
+function filesOfEntry(entry: QueuedExpense): Files {
+  const { invoice, receipt } = entry.files;
+  return {
+    invoice: invoice === null ? null : { uri: invoice.path, name: invoice.name, kind: "xml", size: null, pixels: null, mimeType: null },
+    receipt: receipt === null ? null : { uri: receipt.path, name: receipt.name, kind: receipt.kind, size: null, pixels: null, mimeType: null },
+    note: null,
+  };
+}
+
 /** What a picked file becomes: the XML is the invoice; a photo or a PDF is the receipt. */
 function filesOf(file: PickedReceipt, note: string | null): Files {
   return file.kind === "xml" ? { receipt: null, invoice: file, note: null } : { receipt: file, invoice: null, note };
@@ -62,10 +76,12 @@ function filesOf(file: PickedReceipt, note: string | null): Files {
  * mounted while the camera opens again, so what was written stays. With `attach`, the receipt goes to an expense already
  * kept (or to an expense of an advance, with `request`), which needs signal; the face is asked by the call itself.
  */
-export function CaptureFlow({ session, company, timezone, expenses, attach, request = null, start = null, advance = null, onDone, onAttached }: CaptureFlowProps) {
+export function CaptureFlow({ session, company, timezone, expenses, attach, request = null, start = null, advance = null, edit = null, onDone, onAttached }: CaptureFlowProps) {
   const setSession = useSession((state) => state.setSession);
-  const [camera, setCamera] = useState(true);
-  const [files, setFiles] = useState<Files | null>(null);
+  const entries = useExpenseQueue((state) => state.entries);
+  const [editing] = useState(() => (edit === null ? null : (entries.find((entry) => entry.id === edit.toLowerCase() && entry.state === "kept") ?? null)));
+  const [camera, setCamera] = useState(editing === null);
+  const [files, setFiles] = useState<Files | null>(() => (editing === null ? null : filesOfEntry(editing)));
   const [problem, setProblem] = useState<string | null>(null);
   const [pdfNote, setPdfNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -138,6 +154,14 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
     if (refused === null) setFiles((current) => ({ receipt: picked, invoice: current?.invoice ?? null, note: picked.name }));
   }
 
+  if (edit !== null && editing === null) {
+    return (
+      <Sheet title="Un gasto" onClose={onDone}>
+        <Note kind="info">Este gasto ya no está en el teléfono.</Note>
+      </Sheet>
+    );
+  }
+
   if (attach !== null && expenses.offline) {
     return (
       <Sheet title="Agregar comprobante" onClose={onDone}>
@@ -179,6 +203,7 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
             receiptNote={files.note}
             fileNote={pdfNote}
             advance={advance}
+            editing={editing}
             onAddReceipt={() => {
               setProblem(null);
               setCamera(true);
@@ -209,10 +234,11 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
 
 /**
  * `expenses/capture`: a new expense (`?from=photos|xml` opens that picker first; `?advance={id}` keeps it in that advance), or
- * `?attach={id}` to add the receipt to one kept without it (`&request={id}` when it is an expense of that advance).
+ * `?attach={id}` to add the receipt to one kept without it (`&request={id}` when it is an expense of that advance), or
+ * `?edit={id}` to correct one on the phone the server did not take.
  */
 export default function CaptureScreen() {
-  const { attach, request, from, advance } = useLocalSearchParams();
+  const { attach, request, from, advance, edit } = useLocalSearchParams();
   const session = useSession((state) => state.session);
   const { data, error, refetch } = useExpenses(session, 1);
   const home = useHome(session);
@@ -234,6 +260,7 @@ export default function CaptureScreen() {
       request={typeof request === "string" && request !== "" ? request : null}
       start={from === "photos" || from === "xml" ? from : null}
       advance={typeof advance === "string" && advance !== "" ? advance : null}
+      edit={typeof edit === "string" && edit !== "" ? edit : null}
       onDone={back}
       onAttached={() => {
         void client.invalidateQueries({ queryKey: ["expenses"] });
