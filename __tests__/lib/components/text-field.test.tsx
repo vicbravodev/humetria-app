@@ -52,6 +52,53 @@ describe.each(["light", "dark"] as const)("the fields in %s mode", (scheme) => {
   });
 });
 
+function edgeOf(label: string): { width: unknown; color: unknown } {
+  const flat: unknown = StyleSheet.flatten(screen.getByLabelText(label).props.style);
+  if (typeof flat !== "object" || flat === null) return { width: undefined, color: undefined };
+  return {
+    width: "borderWidth" in flat ? flat.borderWidth : undefined,
+    color: "borderColor" in flat ? flat.borderColor : undefined,
+  };
+}
+
+// Staging test of Dec 13: «¿Por qué se pasó?» sits inside «Gastos que incluye», a group painted with the same fill as the
+// field, so nothing showed where to write. Every field carries an edge in the outline gray; an error only turns it red.
+describe.each(["light", "dark"] as const)("the edge of a field in %s mode", (scheme) => {
+  it.each(["ios", "android"] as const)("on %s is the outline gray, one point wide", async (os) => {
+    jest.replaceProperty(ReactNative.Platform, "OS", os);
+    jest.spyOn(ReactNative, "useColorScheme").mockReturnValue(scheme);
+    await render(
+      <>
+        <Palette />
+        <TextField label="CURP" value="" onChange={jest.fn()} />
+        <ReasonField value="" onChange={jest.fn()} placeholder="Explique" min={10} max={500} />
+      </>,
+    );
+    if (theme === undefined) throw new Error("no palette");
+
+    for (const label of ["CURP", "Motivo"]) {
+      expect(edgeOf(label)).toEqual({ width: 1, color: theme.outline });
+    }
+  });
+
+  it.each(["ios", "android"] as const)("on %s turns red with an error, at the same width", async (os) => {
+    jest.replaceProperty(ReactNative.Platform, "OS", os);
+    jest.spyOn(ReactNative, "useColorScheme").mockReturnValue(scheme);
+    await render(
+      <>
+        <Palette />
+        <TextField label="CURP" value="" onChange={jest.fn()} error="La CURP no es válida." />
+        <ReasonField value="Corto" onChange={jest.fn()} placeholder="Explique" min={10} max={500} />
+      </>,
+    );
+    if (theme === undefined) throw new Error("no palette");
+
+    for (const label of ["CURP", "Motivo"]) {
+      expect(edgeOf(label)).toEqual({ width: 1, color: theme.danger });
+    }
+  });
+});
+
 describe("an amount field", () => {
   it("opens the keyboard with the decimal point, for pesos with cents", async () => {
     await render(<TextField label="Monto" value="" onChange={jest.fn()} decimal />);

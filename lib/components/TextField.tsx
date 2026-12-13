@@ -19,7 +19,8 @@ interface TextFieldProps {
 
 /**
  * A labelled field, filled like the system's: what the server refused is said under it. The fill is the container shade on
- * both platforms: on iPhone the card's color made it vanish on a Sheet or a card, in light and dark.
+ * both platforms: on iPhone the card's color made it vanish on a Sheet or a card, in light and dark. Its edge is the outline
+ * gray, so it still shows inside a group painted with the same fill («Gastos que incluye»); an error only turns it red.
  */
 export function TextField({ label, value, onChange, error, accessibilityLabel, capitals = false, numeric = false, decimal = false, multiline = false, maxLength }: TextFieldProps) {
   const theme = useTheme();
@@ -41,7 +42,7 @@ export function TextField({ label, value, onChange, error, accessibilityLabel, c
           styles.input,
           multiline ? styles.multiline : null,
           { color: theme.foreground, backgroundColor: theme.container, borderRadius: android ? 16 : 14 },
-          error === undefined ? null : { borderWidth: 1, borderColor: theme.danger },
+          { borderWidth: 1, borderColor: error === undefined ? theme.outline : theme.danger },
         ]}
       />
       {error === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{error}</Text>}
