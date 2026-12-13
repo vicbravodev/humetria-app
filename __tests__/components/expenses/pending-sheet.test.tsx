@@ -7,9 +7,9 @@ import type { ReactNode } from "react";
 import PendingScreen, { PendingSheet } from "../../../components/expenses/pending-sheet";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
-import { updatePending } from "../../../lib/expense-drafts";
+import { movePending, updatePending } from "../../../lib/expense-drafts";
 import type { Draft } from "../../../lib/expenses";
-import { DRAFTS, EXPENSES } from "../../support/expenses";
+import { ADVANCE_DETAIL, DRAFTS, EXPENSES, OPEN_ADVANCE } from "../../support/expenses";
 
 jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
 jest.mock("expo-secure-store", () => ({
@@ -23,6 +23,7 @@ jest.mock("../../../hooks/use-expenses", () => ({ useExpenses: () => ({ data: mo
 jest.mock("../../../lib/expense-drafts", () => ({
   ...jest.requireActual<typeof import("../../../lib/expense-drafts")>("../../../lib/expense-drafts"),
   updatePending: jest.fn(),
+  movePending: jest.fn(),
 }));
 jest.mock("@expo/ui/swift-ui", () => ({ Host: ({ children }: { children: ReactNode }) => children, DatePicker: () => null }));
 jest.mock("@expo/ui/swift-ui/modifiers", () => ({ datePickerStyle: jest.fn(), labelsHidden: jest.fn(), environment: jest.fn() }));
@@ -33,6 +34,8 @@ const DATA = { ...EXPENSES, offline: false };
 const [FIRST] = DRAFTS;
 if (FIRST === undefined) throw new Error("no draft");
 const HOTEL: Draft = FIRST;
+const [ADVANCE_LINE] = ADVANCE_DETAIL.lines;
+if (ADVANCE_LINE === undefined) throw new Error("no line");
 const onClose = jest.fn();
 const onSaved = jest.fn();
 
@@ -179,6 +182,78 @@ describe("Un gasto de «Por enviar»", () => {
     expect(screen.getByText("Para corregir este gasto hace falta señal. Inténtelo cuando vuelva.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Guardar cambios" }).props.accessibilityState).toMatchObject({ disabled: true });
     expect(screen.getByRole("button", { name: "Cambiar comprobante" }).props.accessibilityState).toMatchObject({ disabled: true });
+  });
+});
+
+describe("Pasar al anticipo", () => {
+  const LINE = { ...ADVANCE_LINE, id: HOTEL.id };
+  const SECOND = { ...OPEN_ADVANCE, id: "a-2", reason: "Feria en León", left: "800.00" };
+
+  beforeEach(() => {
+    jest.mocked(movePending).mockResolvedValue({ kind: "moved", line: LINE });
+  });
+
+  it("is not offered without an advance being proven", async () => {
+    await open();
+
+    expect(screen.queryByRole("button", { name: "Pasar al anticipo" })).toBeNull();
+  });
+
+  it("moves it to the only advance after the face, and closes", async () => {
+    await open({ ...DATA, openAdvances: [OPEN_ADVANCE] });
+
+    expect(screen.getByText("Anticipo «Visita a la planta de Monterrey» · le quedan $3,500.00")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Pasar al anticipo" }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(movePending).toHaveBeenCalledWith(SESSION, HOTEL.id, { requestId: OPEN_ADVANCE.id }, expect.any(Function));
+  });
+
+  it("asks which advance when there are several, the first chosen", async () => {
+    await open({ ...DATA, openAdvances: [OPEN_ADVANCE, SECOND] });
+
+    expect(screen.getByText("¿A qué anticipo?")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Visita a la planta de Monterrey" }).props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByRole("radio", { name: "Feria en León" }));
+    expect(screen.getByText("Anticipo «Feria en León» · le quedan $800.00")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Pasar al anticipo" }));
+
+    await waitFor(() => {
+      expect(movePending).toHaveBeenCalledWith(SESSION, HOTEL.id, { requestId: "a-2" }, expect.any(Function));
+    });
+  });
+
+  it("says why the advance did not take it", async () => {
+    jest.mocked(movePending).mockResolvedValue({ kind: "refused", fields: { request_id: "Este anticipo ya no admite gastos: ya se envió a revisión." } });
+    await open({ ...DATA, openAdvances: [OPEN_ADVANCE] });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Pasar al anticipo" }));
+
+    expect(await screen.findByText("Este anticipo ya no admite gastos: ya se envió a revisión.")).toBeTruthy();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("says nothing when the face is cancelled", async () => {
+    jest.mocked(movePending).mockRejectedValue(new ApiError("cancelled", 0));
+    await open({ ...DATA, openAdvances: [OPEN_ADVANCE] });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Pasar al anticipo" }));
+
+    await waitFor(() => {
+      expect(movePending).toHaveBeenCalled();
+    });
+    expect(screen.queryByText(/salió mal|conexión|señal/)).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it("is off with Gastos off in the center, and without signal", async () => {
+    await open({ ...DATA, frozen: true, openAdvances: [OPEN_ADVANCE] });
+    expect(screen.getByRole("button", { name: "Pasar al anticipo" }).props.accessibilityState).toMatchObject({ disabled: true });
+
+    await open({ ...DATA, offline: true, openAdvances: [OPEN_ADVANCE] });
+    expect(screen.getByRole("button", { name: "Pasar al anticipo" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 });
 

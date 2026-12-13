@@ -6,16 +6,18 @@ import { StyleSheet, Text, View } from "react-native";
 import { CategoryQuestion, chosenDay, DayQuestion, dayChoiceOf, type DayChoice } from "./expense-questions";
 import { useExpenses } from "../../hooks/use-expenses";
 import { useSession } from "../../hooks/use-session";
+import { ApiError } from "../../lib/api";
 import { Button } from "../../lib/components/Button";
 import { LoadState } from "../../lib/components/LoadState";
 import { Note } from "../../lib/components/Note";
+import { RadioPills } from "../../lib/components/RadioPills";
 import { Sheet } from "../../lib/components/Sheet";
 import { TextField } from "../../lib/components/TextField";
 import { errorMessage } from "../../lib/error-messages";
-import { updatePending, type PendingChanges } from "../../lib/expense-drafts";
+import { movePending, updatePending, type PendingChanges } from "../../lib/expense-drafts";
 import { plainAmount } from "../../lib/expense-form";
-import { receiptWords } from "../../lib/expense-words";
-import type { Draft, Expenses } from "../../lib/expenses";
+import { money, receiptWords } from "../../lib/expense-words";
+import type { Draft, Expenses, OpenAdvance } from "../../lib/expenses";
 import { confirmLocally } from "../../lib/proof";
 import { spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
@@ -49,11 +51,32 @@ function receiptLine(draft: Draft): string {
 function ReceiptQuestion({ draft, disabled }: { draft: Draft; disabled: boolean }) {
   const theme = useTheme();
   return (
-    <View style={styles.receipt}>
+    <View style={styles.group}>
       <Text style={[styles.label, { color: theme.ink2 }]}>Comprobante</Text>
       <Text style={[styles.value, { color: draft.receipt === null ? theme.warn : theme.ink }]}>{receiptLine(draft)}</Text>
       <Button kind="secondary" title={draft.receipt === null ? "Agregar comprobante" : "Cambiar comprobante"} disabled={disabled} onPress={() => {
         router.push({ pathname: "/expenses/capture", params: { attach: draft.id } });
+      }} />
+    </View>
+  );
+}
+
+/**
+ * «Pasar al anticipo»: only with an advance being proven; with several, which one (the first chosen). The server takes a
+ * recent proof: the face every time (`withFreshProof`).
+ */
+function MoveQuestion({ advances, disabled, onMove }: { advances: readonly OpenAdvance[]; disabled: boolean; onMove: (advance: OpenAdvance) => void }) {
+  const theme = useTheme();
+  const [chosen, setChosen] = useState(advances[0]?.id ?? null);
+  const advance = advances.find((open) => open.id === chosen) ?? null;
+  if (advance === null) return null;
+  return (
+    <View style={styles.group}>
+      {advances.length > 1 ? <Text style={[styles.label, { color: theme.ink2 }]}>¿A qué anticipo?</Text> : null}
+      {advances.length > 1 ? <RadioPills options={advances.map((open) => ({ value: open.id, label: open.reason }))} value={chosen} onChange={setChosen} /> : null}
+      <Text style={[styles.help, { color: theme.ink2 }]}>{`Anticipo «${advance.reason}» · le quedan ${money(advance.left)}`}</Text>
+      <Button kind="secondary" title="Pasar al anticipo" disabled={disabled} onPress={() => {
+        onMove(advance);
       }} />
     </View>
   );
@@ -71,10 +94,11 @@ interface PendingSheetProps {
 /**
  * «Un gasto» of «Por enviar»: the questions of «Nuevo gasto» with what it has, and what proves it («Cambiar comprobante»
  * opens the camera; the face is asked there). «Guardar cambios» asks for the face on the
- * phone and sends only what changed (§3.3); with nothing changed it closes. With Gastos off in the center, or without signal,
- * nothing changes.
+ * phone and sends only what changed (§3.3); with nothing changed it closes. «Pasar al anticipo» moves it to an advance being
+ * proven (§3.8). With Gastos off in the center, or without signal, nothing changes.
  */
 export function PendingSheet({ session, expenses, draft, onClose, onSaved }: PendingSheetProps) {
+  const setSession = useSession((state) => state.setSession);
   const [amount, setAmount] = useState(draft.amount);
   const [categoryId, setCategoryId] = useState(draft.categoryId);
   const [day, setDay] = useState<DayChoice>(() => dayChoiceOf(draft.spentOn, expenses.today));
@@ -115,6 +139,23 @@ export function PendingSheet({ session, expenses, draft, onClose, onSaved }: Pen
     }
   }
 
+  async function move(advance: OpenAdvance) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await movePending(session, draft.id, { requestId: advance.id }, setSession);
+      if (result.kind === "moved") {
+        onSaved();
+        return;
+      }
+      setNotice(result.fields["request_id"] ?? Object.values(result.fields)[0] ?? "No se pudo pasar al anticipo.");
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "cancelled")) setNotice(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <Sheet title="Un gasto" onClose={onClose}>
       {expenses.frozen ? <Note kind="info">{FROZEN}</Note> : expenses.offline ? <Note kind="info">{OFFLINE}</Note> : null}
@@ -139,6 +180,7 @@ export function PendingSheet({ session, expenses, draft, onClose, onSaved }: Pen
       <View style={styles.actions}>
         <Button title="Guardar cambios" disabled={busy || locked} onPress={() => void save()} />
       </View>
+      {expenses.openAdvances.length === 0 ? null : <MoveQuestion advances={expenses.openAdvances} disabled={busy || locked} onMove={(advance) => void move(advance)} />}
     </Sheet>
   );
 }
@@ -174,7 +216,8 @@ export default function PendingScreen() {
 
 const styles = StyleSheet.create({
   actions: { gap: spacing.sm },
-  receipt: { gap: spacing.sm },
+  group: { gap: spacing.sm },
   label: { fontSize: 13, fontWeight: "500", marginHorizontal: spacing.md },
   value: { fontSize: 17, lineHeight: 22, marginHorizontal: spacing.md },
+  help: { fontSize: 13, lineHeight: 18, marginHorizontal: spacing.md },
 });
