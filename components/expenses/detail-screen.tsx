@@ -5,6 +5,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { AdvanceScreen } from "./advance-screen";
 import { PendingRow, type RowNote } from "./pending-row";
+import { RemoveDialog, REMOVE_WORDS } from "./remove-dialog";
 import { StepsCard } from "./steps-card";
 import { useExpenseRequest } from "../../hooks/use-expenses";
 import { useSession } from "../../hooks/use-session";
@@ -16,9 +17,10 @@ import { LoadState } from "../../lib/components/LoadState";
 import { Note } from "../../lib/components/Note";
 import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
+import { removeLine } from "../../lib/expense-advances";
 import { reimbursementSteps } from "../../lib/expense-steps";
 import { holderLine, lineReceipt, money, receiptsWords, rowLine, sentSummary } from "../../lib/expense-words";
-import { cancelExpense, type ExpenseDetail, type ExpenseLine } from "../../lib/expenses";
+import { cancelExpense, lineActions, type ExpenseDetail, type ExpenseLine } from "../../lib/expenses";
 import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 
@@ -32,6 +34,8 @@ function lineNote(line: ExpenseLine): RowNote | null {
 /**
  * A reimbursement sent (GV2Detalle): its reason as the title; a card with the amount, its days, the steps and who has it; each
  * expense drawn as in «Por enviar»; and «Cancelar este reembolso», which says how much and that the expenses do not go back.
+ * While accounting reviews it, a rejected expense takes another receipt or goes (`lineActions`); the server says when it is the
+ * last one.
  */
 function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSession; detail: ExpenseDetail; onChanged: () => Promise<unknown> }) {
   const theme = useTheme();
@@ -39,6 +43,7 @@ function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSe
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<ExpenseLine | null>(null);
   const { request, lines } = detail;
   const holder = holderLine(request);
   const days = lines.flatMap((line) => (line.spentOn === null ? [] : [line.spentOn]));
@@ -61,6 +66,22 @@ function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSe
     }
   }
 
+  /** «Quitar»: the server takes a recent proof, so `removeLine` asks for the face every time (`withFreshProof`). */
+  async function remove(line: ExpenseLine) {
+    setRemoving(null);
+    setNotice(null);
+    try {
+      const result = await removeLine(session, request.id, line.id, setSession);
+      if (result.kind === "refused") {
+        setNotice(result.fields["request"] ?? Object.values(result.fields)[0] ?? "No se pudo quitar este gasto.");
+        return;
+      }
+      await onChanged();
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === "cancelled")) setNotice(errorMessage(error));
+    }
+  }
+
   return (
     <View style={styles.page}>
       <Screen title={request.reason} onBack={() => {
@@ -74,17 +95,29 @@ function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSe
         </View>
         <ListGroup title="Gastos">
           <View style={styles.lines}>
-            {lines.map((line, index) => (
-              <PendingRow
-                key={line.id}
-                first={index === 0}
-                category={line.category}
-                line={line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, lineReceipt(line.receipts), detail.today, "list")}
-                amount={line.amount}
-                receipt={lineReceipt(line.receipts)}
-                note={lineNote(line)}
-              />
-            ))}
+            {lines.map((line, index) => {
+              const actions = lineActions(detail, line);
+              const receipt = lineReceipt(line.receipts);
+              const attach = () => {
+                router.push({ pathname: "/expenses/capture", params: { attach: line.id, request: request.id } });
+              };
+              return (
+                <PendingRow
+                  key={line.id}
+                  first={index === 0}
+                  category={line.category}
+                  line={line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, receipt, detail.today, "list")}
+                  amount={line.amount}
+                  receipt={receipt}
+                  note={lineNote(line)}
+                  onAdd={actions.replace && receipt === null ? attach : null}
+                  onReplace={actions.replace && receipt !== null ? attach : null}
+                  onRemove={actions.remove ? () => {
+                    setRemoving(line);
+                  } : null}
+                />
+              );
+            })}
           </View>
         </ListGroup>
         {notice === null ? null : <Note kind="warn">{notice}</Note>}
@@ -102,6 +135,11 @@ function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSe
           ]}
         />
       ) : null}
+      {removing === null ? null : (
+        <RemoveDialog category={removing.category} amount={removing.amount} body={REMOVE_WORDS.line} onRemove={() => void remove(removing)} onKeep={() => {
+          setRemoving(null);
+        }} />
+      )}
     </View>
   );
 }

@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import DetailScreen from "../../../components/expenses/detail-screen";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
+import { removeLine } from "../../../lib/expense-advances";
 import { cancelExpense, fetchExpenseRequest } from "../../../lib/expenses";
 import type { ExpenseDetail } from "../../../lib/expenses";
 import { DETAIL } from "../../support/expenses";
@@ -20,6 +21,11 @@ jest.mock("../../../lib/expenses", () => ({
   ...jest.requireActual<typeof import("../../../lib/expenses")>("../../../lib/expenses"),
   fetchExpenseRequest: jest.fn(),
   cancelExpense: jest.fn(),
+}));
+
+jest.mock("../../../lib/expense-advances", () => ({
+  ...jest.requireActual<typeof import("../../../lib/expense-advances")>("../../../lib/expense-advances"),
+  removeLine: jest.fn(),
 }));
 
 async function renderDetail() {
@@ -80,6 +86,54 @@ describe("Un reembolso enviado", () => {
 
     expect(await screen.findByText("El ticket no se lee.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Cambiar|Quitar/ })).toBeNull();
+  });
+
+  describe("with a receipt rejected while accounting reviews it", () => {
+    const REJECTED: ExpenseDetail = {
+      ...withLines(([first, second]) => [
+        ...(first === undefined ? [] : [first]),
+        ...(second === undefined ? [] : [{ ...second, status: "rejected", rejectionReason: "El ticket no se lee." }]),
+      ]),
+      request: { ...DETAIL.request, status: "in_review", statusLabel: "En revisión" },
+    };
+
+    beforeEach(() => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(REJECTED);
+    });
+
+    it("changes the receipt of the rejected one only, through the camera", async () => {
+      await renderDetail();
+
+      expect(await screen.findByText("El ticket no se lee.")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Cambiar el comprobante de Alimentos" }));
+
+      expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { attach: "l-2", request: "r-1" } });
+      expect(screen.queryByRole("button", { name: /Hospedaje/ })).toBeNull();
+    });
+
+    it("takes the rejected one off after a red question and the face, and reads it again", async () => {
+      jest.mocked(removeLine).mockResolvedValue({ kind: "removed" });
+      await renderDetail();
+
+      await fireEvent.press(await screen.findByRole("button", { name: "Quitar Alimentos" }));
+      expect(screen.getByText("¿Quitar Alimentos de $350.00?")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
+
+      await waitFor(() => {
+        expect(fetchExpenseRequest).toHaveBeenCalledTimes(2);
+      });
+      expect(removeLine).toHaveBeenCalledWith({ slug: "alba", name: "Ximena Chávez", token: "s-1" }, "r-1", "l-2", expect.any(Function));
+    });
+
+    it("says what the server answers when it cannot go", async () => {
+      jest.mocked(removeLine).mockResolvedValue({ kind: "refused", fields: { request: "Es el único gasto. Si ya no aplica, cancele la solicitud." } });
+      await renderDetail();
+
+      await fireEvent.press(await screen.findByRole("button", { name: "Quitar Alimentos" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, quitar" }));
+
+      expect(await screen.findByText("Es el único gasto. Si ya no aplica, cancele la solicitud.")).toBeTruthy();
+    });
   });
 
   it("trades the steps for a note when it was rejected", async () => {
