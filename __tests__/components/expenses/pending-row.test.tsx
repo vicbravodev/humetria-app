@@ -54,12 +54,42 @@ describe("PendingRow", () => {
     expect(screen.getByText(QUEUE_WORDS.uploading)).toBeTruthy();
   });
 
-  it("shows one the server did not take with why, and nothing to press", async () => {
+  it("shows one the server did not take with why, and only «Corregir» and «Quitar» to press", async () => {
     const onAdd = jest.fn();
-    await render(<PendingRow category="Alimentos" line="Hoy" amount="120.00" receipt={null} onAdd={onAdd} phase={{ kind: "kept", reason: "Esa categoría ya no está disponible. Elija otra." }} />);
+    await render(<PendingRow category="Alimentos" line="Hoy" amount="120.00" receipt={null} onAdd={onAdd} onCorrect={jest.fn()} onRemove={jest.fn()} phase={{ kind: "kept", reason: "Esa categoría ya no está disponible. Elija otra." }} />);
 
     expect(screen.getByText(QUEUE_WORDS.kept)).toBeTruthy();
     expect(screen.getByText("Esa categoría ya no está disponible. Elija otra.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Corregir Alimentos" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Quitar Alimentos" })).toBeTruthy();
+    expect(screen.queryAllByRole("button")).toHaveLength(2);
+  });
+
+  it("corrects it and takes it off, each by its category", async () => {
+    const onCorrect = jest.fn();
+    const onRemove = jest.fn();
+    await render(<PendingRow category="Hospedaje" line="30 oct · Factura XML" amount="3000.00" receipt="xml" onCorrect={onCorrect} onRemove={onRemove} />);
+
+    expect(screen.getByText("Corregir")).toBeTruthy();
+    expect(screen.getByText("Quitar")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Corregir Hospedaje" }));
+    expect(onCorrect).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole("button", { name: "Quitar Hospedaje" }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers only what it is given", async () => {
+    await render(<PendingRow category="Hospedaje" line="30 oct · Factura XML" amount="3000.00" receipt="xml" onRemove={jest.fn()} />);
+
+    expect(screen.queryByRole("button", { name: "Corregir Hospedaje" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Quitar Hospedaje" })).toBeTruthy();
+  });
+
+  it("offers nothing while it waits for signal or goes up", async () => {
+    await render(<PendingRow category="Alimentos" line="Hoy" amount="120.00" receipt="photo" onCorrect={jest.fn()} onRemove={jest.fn()} phase={{ kind: "queued" }} />);
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+
+    await render(<PendingRow category="Alimentos" line="Hoy" amount="120.00" receipt="photo" onCorrect={jest.fn()} onRemove={jest.fn()} phase={{ kind: "uploading" }} />);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 });

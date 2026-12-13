@@ -25,7 +25,30 @@ interface PendingRowProps {
   note?: RowNote | null;
   /** «Falta comprobante · Agregar»: only on the server's, without receipt. */
   onAdd?: (() => void) | null;
+  /** «Corregir»: its amount, category or day; never while it waits for signal or goes up. */
+  onCorrect?: (() => void) | null;
+  /** «Quitar»: it goes; never while it waits for signal or goes up. */
+  onRemove?: (() => void) | null;
   first?: boolean;
+}
+
+/** «Corregir · Quitar» under an expense, each read with its category. */
+function RowActions({ category, onCorrect, onRemove }: { category: string; onCorrect: (() => void) | null; onRemove: (() => void) | null }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.actions}>
+      {onCorrect === null ? null : (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Corregir ${category}`} hitSlop={8} onPress={onCorrect}>
+          <Text style={[styles.line, styles.strong, { color: theme.acc }]}>Corregir</Text>
+        </Pressable>
+      )}
+      {onRemove === null ? null : (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ${category}`} hitSlop={8} onPress={onRemove}>
+          <Text style={[styles.line, styles.strong, { color: theme.danger }]}>Quitar</Text>
+        </Pressable>
+      )}
+    </View>
+  );
 }
 
 /**
@@ -51,12 +74,13 @@ function ReceiptMark({ receipt }: { receipt: DraftReceipt | null }) {
 
 /**
  * One expense (GV2Lista, GV2Detalle): what proves it, its category, its day and its amount. On the phone it says whether it
- * waits for signal or goes up; one the server did not take says why and offers nothing yet.
+ * waits for signal or goes up; one the server did not take says why. «Corregir» and «Quitar» go under it when they are offered.
  */
-export function PendingRow({ category, line, amount, receipt, phase = { kind: "saved" }, note = null, onAdd = null, first = true }: PendingRowProps) {
+export function PendingRow({ category, line, amount, receipt, phase = { kind: "saved" }, note = null, onAdd = null, onCorrect = null, onRemove = null, first = true }: PendingRowProps) {
   const theme = useTheme();
   const status = phase.kind === "queued" ? QUEUE_WORDS.queued : phase.kind === "uploading" ? QUEUE_WORDS.uploading : null;
   const addable = phase.kind === "saved" && receipt === null && onAdd !== null;
+  const settled = phase.kind === "saved" || phase.kind === "kept";
   return (
     <View style={[styles.row, first ? null : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.separator }]}>
       <ReceiptMark receipt={receipt} />
@@ -75,6 +99,7 @@ export function PendingRow({ category, line, amount, receipt, phase = { kind: "s
             </Text>
           </Pressable>
         ) : null}
+        {settled && (onCorrect !== null || onRemove !== null) ? <RowActions category={category} onCorrect={onCorrect} onRemove={onRemove} /> : null}
       </View>
       <Text style={[styles.amount, { color: theme.ink }]}>{money(amount)}</Text>
     </View>
@@ -99,5 +124,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, lineHeight: 22 },
   line: { fontSize: 14, lineHeight: 19 },
   strong: { fontWeight: "600" },
+  actions: { flexDirection: "row", gap: 20, paddingTop: 2 },
   amount: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, fontVariant: ["tabular-nums"] },
 });
