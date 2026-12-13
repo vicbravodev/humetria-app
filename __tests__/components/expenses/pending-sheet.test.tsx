@@ -145,11 +145,32 @@ describe("Un gasto de «Por enviar»", () => {
     expect(await screen.findByText(/conexión|señal/)).toBeTruthy();
   });
 
+  it("says what proves it, and changes its receipt through the camera", async () => {
+    await open();
+
+    expect(screen.getByText("Factura XML · HOTEL DE PRUEBA")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Cambiar comprobante" }));
+
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { attach: HOTEL.id } });
+  });
+
+  it("adds the receipt it waits for", async () => {
+    const [, food] = DRAFTS;
+    if (food === undefined) throw new Error("no draft");
+    await open(DATA, food);
+
+    expect(screen.getByText("Falta comprobante")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante" }));
+
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { attach: food.id } });
+  });
+
   it("changes nothing with Gastos off in the center", async () => {
     await open({ ...DATA, frozen: true, canAsk: false });
 
     expect(screen.getByText("Gastos está apagado en su centro: este gasto queda como está hasta que lo vuelvan a prender.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Guardar cambios" }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByRole("button", { name: "Cambiar comprobante" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it("changes nothing without signal", async () => {
@@ -157,6 +178,7 @@ describe("Un gasto de «Por enviar»", () => {
 
     expect(screen.getByText("Para corregir este gasto hace falta señal. Inténtelo cuando vuelva.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Guardar cambios" }).props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByRole("button", { name: "Cambiar comprobante" }).props.accessibilityState).toMatchObject({ disabled: true });
   });
 });
 

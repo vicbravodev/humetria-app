@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { CategoryQuestion, chosenDay, DayQuestion, dayChoiceOf, type DayChoice } from "./expense-questions";
 import { useExpenses } from "../../hooks/use-expenses";
@@ -14,9 +14,10 @@ import { TextField } from "../../lib/components/TextField";
 import { errorMessage } from "../../lib/error-messages";
 import { updatePending, type PendingChanges } from "../../lib/expense-drafts";
 import { plainAmount } from "../../lib/expense-form";
+import { receiptWords } from "../../lib/expense-words";
 import type { Draft, Expenses } from "../../lib/expenses";
 import { confirmLocally } from "../../lib/proof";
-import { spacing } from "../../lib/tokens";
+import { spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 
 const FROZEN = "Gastos está apagado en su centro: este gasto queda como está hasta que lo vuelvan a prender.";
@@ -38,6 +39,26 @@ function refusalsOf(fields: Record<string, string>): Refusals {
   return { amount, category, spentOn, rest: Object.values(others) };
 }
 
+/** What proves it: «Factura XML · HOTEL DE PRUEBA», «Foto del ticket», or «Falta comprobante». */
+function receiptLine(draft: Draft): string {
+  if (draft.invoice !== null) return draft.invoice.issuer === null ? "Factura XML" : `Factura XML · ${draft.invoice.issuer}`;
+  return receiptWords(draft.receipt, "list") ?? "Falta comprobante";
+}
+
+/** «Comprobante»: what proves it, and the camera to change it (or to add the one it waits for). */
+function ReceiptQuestion({ draft, disabled }: { draft: Draft; disabled: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.receipt}>
+      <Text style={[styles.label, { color: theme.ink2 }]}>Comprobante</Text>
+      <Text style={[styles.value, { color: draft.receipt === null ? theme.warn : theme.ink }]}>{receiptLine(draft)}</Text>
+      <Button kind="secondary" title={draft.receipt === null ? "Agregar comprobante" : "Cambiar comprobante"} disabled={disabled} onPress={() => {
+        router.push({ pathname: "/expenses/capture", params: { attach: draft.id } });
+      }} />
+    </View>
+  );
+}
+
 interface PendingSheetProps {
   session: WorkerSession;
   expenses: Expenses & { offline: boolean };
@@ -48,7 +69,8 @@ interface PendingSheetProps {
 }
 
 /**
- * «Un gasto» of «Por enviar»: the questions of «Nuevo gasto» with what it has. «Guardar cambios» asks for the face on the
+ * «Un gasto» of «Por enviar»: the questions of «Nuevo gasto» with what it has, and what proves it («Cambiar comprobante»
+ * opens the camera; the face is asked there). «Guardar cambios» asks for the face on the
  * phone and sends only what changed (§3.3); with nothing changed it closes. With Gastos off in the center, or without signal,
  * nothing changes.
  */
@@ -111,6 +133,7 @@ export function PendingSheet({ session, expenses, draft, onClose, onSaved }: Pen
         setOther(picked);
         clear("spentOn");
       }} />
+      <ReceiptQuestion draft={draft} disabled={locked} />
       {refused.rest.map((message) => <Note key={message} kind="warn">{message}</Note>)}
       {notice === null ? null : <Note kind="warn">{notice}</Note>}
       <View style={styles.actions}>
@@ -151,4 +174,7 @@ export default function PendingScreen() {
 
 const styles = StyleSheet.create({
   actions: { gap: spacing.sm },
+  receipt: { gap: spacing.sm },
+  label: { fontSize: 13, fontWeight: "500", marginHorizontal: spacing.md },
+  value: { fontSize: 17, lineHeight: 22, marginHorizontal: spacing.md },
 });
