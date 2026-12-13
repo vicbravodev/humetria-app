@@ -1,5 +1,48 @@
 {
   "enabledPlugins": {
     "expo@claude-plugins-official": true
+  },
+  "permissions": {
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(npm install:*)",
+      "Bash(npm i:*)",
+      "Bash(npm uninstall:*)",
+      "Bash(npx expo install:*)",
+      "Bash(eas build:*)",
+      "Bash(npx eas build:*)",
+      "Bash(npx eas-cli build:*)",
+      "Bash(npx eas-cli@latest build:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin --force:*)",
+      "Bash(git push --tags:*)",
+      "Bash(git push origin --tags:*)",
+      "Bash(git tag:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(rm -rf:*)",
+      "Bash(rm -fr:*)",
+      "Bash(gh workflow run:*)",
+      "Bash(eas submit:*)",
+      "Bash(npx eas submit:*)",
+      "Bash(npx eas-cli submit:*)",
+      "Bash(npx eas-cli@latest submit:*)",
+      "Bash(eas update:*)",
+      "Bash(npx eas update:*)",
+      "Bash(npx eas-cli update:*)",
+      "Bash(npx eas-cli@latest update:*)",
+      "Bash(eas build --profile production:*)",
+      "Bash(npx eas build --profile production:*)",
+      "Bash(npx eas-cli build --profile production:*)",
+      "Bash(npx eas-cli@latest build --profile production:*)",
+      "Bash(eas build -e production:*)",
+      "Bash(npx eas-cli@latest build -e production:*)",
+      "Read(**/.env)",
+      "Read(**/.env.local)"
+    ]
   }
 }
