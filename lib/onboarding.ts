@@ -22,7 +22,8 @@ export interface Beneficiary {
 }
 
 export interface Onboarding {
-  startsOn: string;
+  /** The first day; null while RH has not set the hire date nor an offer. */
+  startsOn: string | null;
   started: boolean;
   center: string | null;
   progress: { ready: number; total: number };
@@ -51,7 +52,7 @@ function path(slug: string, rest: string): string {
 }
 
 function isOnboarding(value: unknown): value is Onboarding {
-  return isRecord(value) && typeof value["startsOn"] === "string" && isRecord(value["progress"]) && Array.isArray(value["documents"])
+  return isRecord(value) && (typeof value["startsOn"] === "string" || value["startsOn"] === null) && isRecord(value["progress"]) && Array.isArray(value["documents"])
     && isRecord(value["identity"]) && isRecord(value["contract"]) && Array.isArray(value["maritalStatuses"]);
 }
 

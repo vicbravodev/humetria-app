@@ -52,9 +52,13 @@ function contractStep(sheet: NonNullable<Onboarding["contractSheet"]>): Onboardi
   return { ...base, line: "Lo firma cuando RH lo publique", state: "wait", opens: null };
 }
 
-/** «Mi ingreso» as one list: the data, each document, then the contract (left out where the company has none for the person). */
+/** With no first day yet, the file still opens: the person sees what is missing and that it is RH's to set. */
+const STARTS_ON_MISSING: OnboardingStep = { key: "starts-on", title: "Fecha de ingreso", line: "Falta que Recursos Humanos la registre", state: "wait", opens: null };
+
+/** «Mi ingreso» as one list: the first day if RH still owes it, the data, each document, then the contract (left out where the company has none for the person). */
 export function onboardingSteps(onboarding: Onboarding): OnboardingStep[] {
-  const steps = [dataStep(onboarding), ...onboarding.documents.map(documentStep)];
+  const first = onboarding.startsOn === null ? [STARTS_ON_MISSING] : [];
+  const steps = [...first, dataStep(onboarding), ...onboarding.documents.map(documentStep)];
   return onboarding.contractSheet === null ? steps : [...steps, contractStep(onboarding.contractSheet)];
 }
 
