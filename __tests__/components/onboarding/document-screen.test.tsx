@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { getDocumentAsync } from "expo-document-picker";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { router } from "expo-router";
 
@@ -22,6 +23,7 @@ jest.mock("expo-image-picker", () => ({
   launchImageLibraryAsync: jest.fn(),
   UIImagePickerPreferredAssetRepresentationMode: { Automatic: "automatic", Compatible: "compatible", Current: "current" },
 }));
+jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { back: jest.fn() }, useLocalSearchParams: () => ({ id: "d-2" }) }));
 jest.mock("../../../lib/onboarding", () => ({
   ...jest.requireActual<typeof import("../../../lib/onboarding")>("../../../lib/onboarding"),
@@ -142,5 +144,30 @@ describe("Entregar un documento", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  it("sends a PDF the person already has in Files, named for the document", async () => {
+    jest.mocked(getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: "file:///cache/recibo.pdf", name: "recibo.pdf", size: 120_000, mimeType: "application/pdf", lastModified: 0 }] });
+    await renderDocument();
+    expect(await screen.findByText("Tome una foto de la hoja completa, sin reflejos y con buena luz, o elija una foto o un PDF que ya tenga. Solo se envía cuando usted lo decide.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir archivo (PDF)" }));
+
+    expect(screen.getByLabelText("El PDF que eligió")).toBeTruthy();
+    expect(screen.getByText("recibo.pdf")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
+    expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), "d-2", { uri: "file:///cache/recibo.pdf", name: "comprobante-de-domicilio.pdf" }, expect.any(Function));
+  });
+
+  it("opens Files again to choose another PDF before sending", async () => {
+    jest.mocked(getDocumentAsync)
+      .mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///cache/recibo.pdf", name: "recibo.pdf", size: 120_000, mimeType: "application/pdf", lastModified: 0 }] })
+      .mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///cache/otro.pdf", name: "otro.pdf", size: 90_000, mimeType: "application/pdf", lastModified: 0 }] });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir archivo (PDF)" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir otro" }));
+
+    expect(await screen.findByText("otro.pdf")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
+    expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), "d-2", { uri: "file:///cache/otro.pdf", name: "comprobante-de-domicilio.pdf" }, expect.any(Function));
   });
 });
