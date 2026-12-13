@@ -1,17 +1,15 @@
-import { DatePicker, Host as SwiftHost } from "@expo/ui/swift-ui";
-import { datePickerStyle, environment, labelsHidden } from "@expo/ui/swift-ui/modifiers";
-import { DatePickerDialog, Host as ComposeHost } from "@expo/ui/jetpack-compose";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { CategoryQuestion, DayQuestion, type DayChoice } from "./expense-questions";
 import { keepExpense, useExpenseQueue } from "../../hooks/use-expense-queue";
 import { Button } from "../../lib/components/Button";
 import { Note } from "../../lib/components/Note";
 import { RadioPills } from "../../lib/components/RadioPills";
 import { Sheet } from "../../lib/components/Sheet";
 import { TextField } from "../../lib/components/TextField";
-import { addDays, dateOf, dayOf, utcDayOf } from "../../lib/calendar";
+import { addDays } from "../../lib/calendar";
 import { readInvoice, type ReadInvoice } from "../../lib/expense-drafts";
 import { errorMessage } from "../../lib/error-messages";
 import { captureProblems, overrunBy, plainAmount, type CaptureErrors } from "../../lib/expense-form";
@@ -21,8 +19,6 @@ import { pendingLimit } from "../../lib/expenses-offline/store";
 import { confirmLocally } from "../../lib/proof";
 import { spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
-
-type DayChoice = "today" | "yesterday" | "other";
 
 interface CaptureSheetProps {
   session: WorkerSession;
@@ -51,59 +47,6 @@ interface CaptureSheetProps {
 
 /** Where an expense goes: «Por enviar», or the id of an advance being proven. */
 const TO_PENDING = "pending";
-
-/** «¿Qué día?»: Hoy · Ayer · Otro día, and the phone's own date picker for the other day, never after today. */
-function DayQuestion({ today, choice, other, error, onChoice, onOther }: { today: string; choice: DayChoice; other: string; error: string | undefined; onChoice: (choice: DayChoice) => void; onOther: (day: string) => void }) {
-  const theme = useTheme();
-  const android = Platform.OS === "android";
-  const [dialog, setDialog] = useState(false);
-  const otherLabel = android && choice === "other" ? shortDay(other, today) : "Otro día";
-  return (
-    <View style={styles.question}>
-      <Text style={[styles.label, { color: theme.ink2 }]}>¿Qué día?</Text>
-      <RadioPills<DayChoice>
-        options={[{ value: "today", label: "Hoy" }, { value: "yesterday", label: "Ayer" }, { value: "other", label: otherLabel }]}
-        value={choice}
-        onChange={(next) => {
-          onChoice(next);
-          if (next === "other" && android) setDialog(true);
-        }}
-      />
-      {choice === "other" && !android ? (
-        <SwiftHost matchContents>
-          <DatePicker
-            modifiers={[datePickerStyle("compact"), labelsHidden(), environment("locale", "es_MX")]}
-            displayedComponents={["date"]}
-            range={{ end: dateOf(today) }}
-            selection={dateOf(other)}
-            onDateChange={(date) => {
-              onOther(dayOf(date));
-            }}
-          />
-        </SwiftHost>
-      ) : null}
-      {dialog ? (
-        <ComposeHost>
-          <DatePickerDialog
-            initialDate={dateOf(other).toISOString()}
-            selectableDates={{ end: dateOf(today) }}
-            color={theme.acc}
-            confirmButtonLabel="Aceptar"
-            dismissButtonLabel="Cancelar"
-            onDateSelected={(date) => {
-              setDialog(false);
-              onOther(utcDayOf(date));
-            }}
-            onDismissRequest={() => {
-              setDialog(false);
-            }}
-          />
-        </ComposeHost>
-      ) : null}
-      {error === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{error}</Text>}
-    </View>
-  );
-}
 
 /** What the server said of the invoice: read, refused, or not read (no signal; it reads it when it goes up). */
 type Read = { kind: "read"; invoice: ReadInvoice } | { kind: "refused"; message: string } | { kind: "unread" };
@@ -305,14 +248,10 @@ export function CaptureSheet({ session, company, expenses, receipt, invoice, rec
             clear(["amount"]);
           }} />
           {known === null ? null : <Text style={[styles.help, { color: theme.ink2 }]}>Puede pedir menos que el total, no más.</Text>}
-          <View style={styles.question}>
-            <Text style={[styles.label, { color: theme.ink2 }]}>{known !== null && known.categoryId !== null && known.categoryId === categoryId ? "¿De qué fue? · sugerida por la factura" : "¿De qué fue?"}</Text>
-            <RadioPills options={expenses.categories.map((option) => ({ value: option.id, label: option.name }))} value={categoryId} onChange={(chosen) => {
-              setCategoryId(chosen);
-              clear(["category"]);
-            }} />
-            {shown.category === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{shown.category}</Text>}
-          </View>
+          <CategoryQuestion categories={expenses.categories} value={categoryId} suggested={known !== null && known.categoryId !== null && known.categoryId === categoryId} error={shown.category} onChange={(chosen) => {
+            setCategoryId(chosen);
+            clear(["category"]);
+          }} />
           {known !== null ? null : (
             <DayQuestion today={expenses.today} choice={day} other={other} error={shown.spentOn} onChoice={(next) => {
               setDay(next);
