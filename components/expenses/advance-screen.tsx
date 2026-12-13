@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { PendingRow, queuedRow } from "./pending-row";
+import { PendingRow, queuedRow, type RowNote } from "./pending-row";
 import { NothingSpent } from "./nothing-spent";
 import { RemoveDialog, REMOVE_WORDS } from "./remove-dialog";
 import { SentStamp } from "./sent-stamp";
@@ -26,8 +26,8 @@ import { errorMessage } from "../../lib/error-messages";
 import { removeLine, submitProof } from "../../lib/expense-advances";
 import { pesos, refusalsById, toCents } from "../../lib/expense-form";
 import { advanceResult, advanceSteps } from "../../lib/expense-steps";
-import { advanceAskedLine, advanceHolderLine, dayWords, lineReceipt, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine, statusWords } from "../../lib/expense-words";
-import { cancelExpense, lineActions, type Balance, type ExpenseDetail } from "../../lib/expenses";
+import { acceptedNote, advanceAskedLine, advanceHolderLine, dayWords, lineReceipt, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine, statusWords } from "../../lib/expense-words";
+import { cancelExpense, lineActions, type Balance, type ExpenseDetail, type ExpenseLine } from "../../lib/expenses";
 import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 
@@ -132,7 +132,7 @@ function ClosedAdvance({ session, detail, balance }: { session: WorkerSession; d
                 line={reviewedLine(line, detail.today)}
                 amount={line.status === "accepted" && line.accepted !== null ? line.accepted : line.amount}
                 receipt={lineReceipt(line.receipts)}
-                note={line.status === "rejected" ? { text: line.rejectionReason ?? "Se rechazó este comprobante.", tone: "danger" } : null}
+                note={closedNote(line)}
               />
             ))}
           </View>
@@ -140,6 +140,18 @@ function ClosedAdvance({ session, detail, balance }: { session: WorkerSession; d
       </Screen>
     </View>
   );
+}
+
+/** How much accounting accepted of a line, in amber, when it was less than asked (`acceptedNote`). */
+function acceptedRowNote(line: ExpenseLine): RowNote | null {
+  const text = acceptedNote(line.amount, line.accepted);
+  return text === null ? null : { text, tone: "warn" };
+}
+
+/** What a line of a closed advance says under it: why it was rejected (red), or how much was accepted when less (amber). */
+function closedNote(line: ExpenseLine): RowNote | null {
+  if (line.status === "rejected") return { text: line.rejectionReason ?? "Se rechazó este comprobante.", tone: "danger" };
+  return acceptedRowNote(line);
 }
 
 /**
@@ -302,9 +314,9 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
                     first={queued.length + index === 0}
                     category={line.category}
                     line={line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, receipt, detail.today, "list")}
-                    amount={line.amount}
+                    amount={line.status === "accepted" && line.accepted !== null ? line.accepted : line.amount}
                     receipt={receipt}
-                    note={others.length === 0 ? null : { text: others.join(" "), tone: "danger" }}
+                    note={others.length === 0 ? acceptedRowNote(line) : { text: others.join(" "), tone: "danger" }}
                     onAdd={actions.replace && receipt === null ? attach : null}
                     onReplace={actions.replace && receipt !== null ? attach : null}
                     onRemove={actions.remove && !offline ? () => {

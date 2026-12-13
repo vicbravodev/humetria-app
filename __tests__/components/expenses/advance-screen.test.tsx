@@ -190,6 +190,18 @@ describe("Un anticipo entregado", () => {
     expect(within(rows).getByText("Por subir · Se sube solo al volver la señal")).toBeTruthy();
   });
 
+  // Staging test of Dec 13: accounting accepted less than asked and the app still showed what was asked.
+  it("shows what accounting accepted of an expense, when it was less than asked", async () => {
+    const [hotel, food] = ADVANCE_DETAIL.lines.filter((line) => line.phase === "actual");
+    if (hotel === undefined || food === undefined) throw new Error("no lines");
+    jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...ADVANCE_DETAIL, lines: [{ ...hotel, status: "accepted", accepted: "2500.00" }, food] });
+    await renderAdvance();
+
+    const rows = await screen.findByTestId("advance-lines");
+    expect(within(rows).getByText("$2,500.00")).toBeTruthy();
+    expect(within(rows).getByText("Se aceptaron $2,500.00 de $3,000.00. La diferencia la cubre usted.")).toBeTruthy();
+  });
+
   it("says which receipt is missing and adds it to that expense", async () => {
     jest.mocked(fetchExpenseRequest).mockResolvedValue(MISSING);
     await renderAdvance();
@@ -601,6 +613,16 @@ describe("Cómo terminó un anticipo", () => {
     expect(screen.getByText("28 oct · Aceptado")).toBeTruthy();
     expect(screen.getByText("29 oct · Rechazado")).toBeTruthy();
     expect(screen.getByText("El ticket no se lee.")).toBeTruthy();
+  });
+
+  it("says how much of an expense was accepted, when it was less than asked", async () => {
+    const [hotel, food] = ACCEPTED;
+    if (hotel === undefined || food === undefined) throw new Error("no lines");
+    jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...closed("return", "approved"), lines: [{ ...hotel, accepted: "2500.00" }, food] });
+    await renderAdvance();
+
+    expect(await screen.findByText("Se aceptaron $2,500.00 de $3,000.00. La diferencia la cubre usted.")).toBeTruthy();
+    expect(screen.getByText("$2,500.00")).toBeTruthy();
   });
 
   it("says it was returned once settled", async () => {
