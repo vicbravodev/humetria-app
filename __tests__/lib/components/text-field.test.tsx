@@ -59,3 +59,16 @@ describe("an amount field", () => {
     expect(screen.getByLabelText("Monto").props.keyboardType).toBe("decimal-pad");
   });
 });
+
+describe("ReasonField", () => {
+  it("is «Motivo» unless it asks something else", async () => {
+    await render(<ReasonField value="" onChange={jest.fn()} placeholder="Explique" min={1} max={500} />);
+    expect(screen.getByText("Motivo")).toBeTruthy();
+    expect(screen.getByLabelText("Motivo")).toBeTruthy();
+
+    await render(<ReasonField label="¿Por qué se pasó?" value="" onChange={jest.fn()} placeholder="Explique" min={1} max={500} />);
+    expect(screen.getByText("¿Por qué se pasó?")).toBeTruthy();
+    expect(screen.getByLabelText("¿Por qué se pasó?")).toBeTruthy();
+    expect(screen.queryByText("Motivo")).toBeNull();
+  });
+});

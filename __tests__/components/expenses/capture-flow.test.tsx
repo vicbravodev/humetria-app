@@ -5,11 +5,12 @@ import { CaptureFlow } from "../../../components/expenses/capture-flow";
 import { pickFile, pickFromPhotos } from "../../../components/expenses/receipt-picker";
 import { keepExpense, useExpenseQueue } from "../../../hooks/use-expense-queue";
 import { ApiError } from "../../../lib/api";
+import { replaceLineReceipt } from "../../../lib/expense-advances";
 import { attachPendingReceipt, readInvoice } from "../../../lib/expense-drafts";
 import type { PickedReceipt } from "../../../lib/expenses";
 import { keptAs, newEntry } from "../../../lib/expenses-offline/entry";
 import { confirmLocally } from "../../../lib/proof";
-import { DRAFTS, EXPENSES } from "../../support/expenses";
+import { DETAIL, DRAFTS, EXPENSES } from "../../support/expenses";
 
 jest.mock("expo-crypto", () => ({ randomUUID: () => "9F1C2B3A-0000-4000-8000-00000000AAAA" }));
 jest.mock("../../../lib/proof", () => ({ confirmLocally: jest.fn() }));
@@ -21,6 +22,10 @@ jest.mock("../../../lib/expense-drafts", () => ({
   ...jest.requireActual<typeof import("../../../lib/expense-drafts")>("../../../lib/expense-drafts"),
   readInvoice: jest.fn(),
   attachPendingReceipt: jest.fn(),
+}));
+jest.mock("../../../lib/expense-advances", () => ({
+  ...jest.requireActual<typeof import("../../../lib/expense-advances")>("../../../lib/expense-advances"),
+  replaceLineReceipt: jest.fn(),
 }));
 jest.mock("../../../components/expenses/receipt-picker", () => ({
   ...jest.requireActual<typeof import("../../../components/expenses/receipt-picker")>("../../../components/expenses/receipt-picker"),
@@ -250,6 +255,54 @@ describe("CaptureFlow", () => {
       await edit("gone");
 
       expect(screen.getByText("Este gasto ya no está en el teléfono.")).toBeTruthy();
+    });
+  });
+
+  describe("changing the receipt of a line already sent", () => {
+    const OVERRUN = "Este gasto pasa de lo que permite su política. Cuéntenos por qué se pasó.";
+    const [SENT_LINE] = DETAIL.lines;
+    if (SENT_LINE === undefined) throw new Error("no line");
+
+    async function replace() {
+      jest.mocked(pickFromPhotos).mockResolvedValue(PHOTO);
+      await render(<CaptureFlow session={SESSION} company="Alba del Bajío" timezone="America/Mexico_City" expenses={DATA} attach="l-1" request="r-1" onDone={onDone} onAttached={onAttached} />);
+      await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+    }
+
+    it("asks why it went past the policy when the server does, and sends it again with the same files", async () => {
+      jest.mocked(replaceLineReceipt).mockResolvedValueOnce({ kind: "refused", fields: { overrun_reason: OVERRUN } }).mockResolvedValueOnce({ kind: "saved", line: SENT_LINE });
+      await replace();
+
+      expect(await screen.findByText(OVERRUN)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Cambiar comprobante" }).props.accessibilityState).toMatchObject({ disabled: true });
+      await fireEvent.changeText(screen.getByLabelText("¿Por qué se pasó?"), "Fuimos cinco personas");
+      await fireEvent.press(screen.getByRole("button", { name: "Cambiar comprobante" }));
+
+      await waitFor(() => {
+        expect(onAttached).toHaveBeenCalled();
+      });
+      expect(replaceLineReceipt).toHaveBeenNthCalledWith(1, SESSION, "r-1", "l-1", { invoice: null, receipt: PHOTO }, expect.any(Function));
+      expect(replaceLineReceipt).toHaveBeenNthCalledWith(2, SESSION, "r-1", "l-1", { invoice: null, receipt: PHOTO, overrunReason: "Fuimos cinco personas" }, expect.any(Function));
+    });
+
+    it("says what the server refused the second time, and closes when cancelled", async () => {
+      jest.mocked(replaceLineReceipt).mockResolvedValueOnce({ kind: "refused", fields: { overrun_reason: OVERRUN } }).mockResolvedValueOnce({ kind: "refused", fields: { receipt: "Este comprobante ya está en otro gasto." } });
+      await replace();
+      await fireEvent.changeText(await screen.findByLabelText("¿Por qué se pasó?"), "Fuimos cinco personas");
+      await fireEvent.press(screen.getByRole("button", { name: "Cambiar comprobante" }));
+
+      expect(await screen.findByText("Este comprobante ya está en otro gasto.")).toBeTruthy();
+      expect(onAttached).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+      expect(onDone).toHaveBeenCalled();
+    });
+
+    it("does not ask why when the server refuses anything else", async () => {
+      jest.mocked(replaceLineReceipt).mockResolvedValue({ kind: "refused", fields: { receipt: "Este comprobante ya está en otro gasto." } });
+      await replace();
+
+      expect(await screen.findByText("Este comprobante ya está en otro gasto.")).toBeTruthy();
+      expect(screen.queryByLabelText("¿Por qué se pasó?")).toBeNull();
     });
   });
 

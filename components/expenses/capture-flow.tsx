@@ -14,6 +14,7 @@ import { ApiError } from "../../lib/api";
 import { Button } from "../../lib/components/Button";
 import { LoadState } from "../../lib/components/LoadState";
 import { Note } from "../../lib/components/Note";
+import { ReasonField } from "../../lib/components/ReasonField";
 import { Sheet } from "../../lib/components/Sheet";
 import { offlineToday, stampParts } from "../../lib/day";
 import { replaceLineReceipt } from "../../lib/expense-advances";
@@ -55,6 +56,7 @@ interface Files {
 const AIM = "Comprobante del gasto. Que se lean el total y la fecha.";
 const REASON = "Para fotografiar el comprobante de su gasto. Solo usa la cámara mientras toma la foto.";
 const NOT_A_PDF = "Elija el PDF de su factura.";
+const WHY_MAX = 500;
 
 /** The files of one on the phone, as the sheet holds them: from the app's storage, where they were copied. */
 function filesOfEntry(entry: QueuedExpense): Files {
@@ -74,7 +76,8 @@ function filesOf(file: PickedReceipt, note: string | null): Files {
 /**
  * «Agregar gasto»: the camera first (or Fotos, or the invoice's XML, or the receipt later), then the sheet. The sheet stays
  * mounted while the camera opens again, so what was written stays. With `attach`, the receipt goes to an expense already
- * kept (or to an expense of an advance, with `request`), which needs signal; the face is asked by the call itself.
+ * kept (or to an expense of an advance, with `request`), which needs signal; the face is asked by the call itself. When the
+ * server asks why a line went past the policy, «¿Por qué se pasó?» is asked and the same files go again with it.
  */
 export function CaptureFlow({ session, company, timezone, expenses, attach, request = null, start = null, advance = null, edit = null, onDone, onAttached }: CaptureFlowProps) {
   const setSession = useSession((state) => state.setSession);
@@ -85,15 +88,25 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
   const [problem, setProblem] = useState<string | null>(null);
   const [pdfNote, setPdfNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The server asked why a line went past the policy: the files chosen wait for the answer.
+  const [asked, setAsked] = useState<{ files: ReceiptFiles; message: string } | null>(null);
+  const [why, setWhy] = useState("");
 
-  async function attachFiles(chosen: ReceiptFiles) {
+  async function attachFiles(chosen: ReceiptFiles, overrunReason?: string) {
     if (attach === null) return;
     setBusy(true);
     setProblem(null);
     try {
-      const result = request === null ? await attachPendingReceipt(session, attach, chosen) : await replaceLineReceipt(session, request, attach, chosen, setSession);
+      const result = request === null
+        ? await attachPendingReceipt(session, attach, chosen)
+        : await replaceLineReceipt(session, request, attach, overrunReason === undefined ? chosen : { ...chosen, overrunReason }, setSession);
       if (result.kind === "saved") {
         onAttached();
+        return;
+      }
+      const overrun = request === null ? undefined : result.fields["overrun_reason"];
+      if (overrun !== undefined) {
+        setAsked({ files: chosen, message: overrun });
         return;
       }
       setProblem(result.fields["invoice"] ?? result.fields["receipt"] ?? Object.values(result.fields)[0] ?? "No se pudo agregar el comprobante.");
@@ -158,6 +171,17 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
     return (
       <Sheet title="Un gasto" onClose={onDone}>
         <Note kind="info">Este gasto ya no está en el teléfono.</Note>
+      </Sheet>
+    );
+  }
+
+  if (asked !== null) {
+    return (
+      <Sheet title="Cambiar comprobante" onClose={onDone}>
+        <Note kind="warn">{asked.message}</Note>
+        <ReasonField label="¿Por qué se pasó?" value={why} onChange={setWhy} min={1} max={WHY_MAX} placeholder="Por ejemplo: fuimos cinco personas a la comida." />
+        {problem === null ? null : <Note kind="warn">{problem}</Note>}
+        <Button title="Cambiar comprobante" disabled={busy || why.trim() === ""} onPress={() => void attachFiles(asked.files, why)} />
       </Sheet>
     );
   }

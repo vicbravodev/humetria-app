@@ -3,6 +3,8 @@ import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { spacing, useTheme } from "../tokens";
 
 interface ReasonFieldProps {
+  /** What it asks: «Motivo» unless said («¿Por qué se pasó?»). */
+  label?: string;
   value: string;
   onChange: (text: string) => void;
   placeholder: string;
@@ -11,16 +13,16 @@ interface ReasonFieldProps {
 }
 
 /** «Motivo»: free text with its limits said, never counted against the person before they write. */
-export function ReasonField({ value, onChange, placeholder, min, max }: ReasonFieldProps) {
+export function ReasonField({ label = "Motivo", value, onChange, placeholder, min, max }: ReasonFieldProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
   const short = value.trim().length > 0 && value.trim().length < min;
 
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: theme.mutedForeground }]}>Motivo</Text>
+      <Text style={[styles.label, { color: theme.mutedForeground }]}>{label}</Text>
       <TextInput
-        accessibilityLabel="Motivo"
+        accessibilityLabel={label}
         multiline
         maxLength={max}
         placeholder={placeholder}
