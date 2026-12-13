@@ -1,5 +1,5 @@
 import { ApiError, apiFetch } from "../../lib/api";
-import { cancelExpense, fetchExpenseRequest, fetchExpenses } from "../../lib/expenses";
+import { cancelExpense, fetchExpenseRequest, fetchExpenses, lineActions, type ExpenseDetail } from "../../lib/expenses";
 import { withFreshProof, withProof } from "../../lib/proof";
 import { ADVANCE_DETAIL, DETAIL, EXPENSES, OPEN_ADVANCE } from "../support/expenses";
 
@@ -109,5 +109,48 @@ describe("cancelExpense", () => {
     jest.mocked(apiFetch).mockRejectedValue(new ApiError("not_found", 404));
 
     await expect(cancelExpense(SESSION, "r-1", RENEWED)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("lineActions", () => {
+  const [HOTEL, FOOD] = ADVANCE_DETAIL.lines;
+  if (HOTEL === undefined || FOOD === undefined) throw new Error("no lines");
+  const IN_REVIEW: ExpenseDetail = { ...DETAIL, request: { ...DETAIL.request, status: "in_review", statusLabel: "En revisión" } };
+
+  it("changes the receipt of and takes off any expense of an advance being proven", () => {
+    expect(lineActions(ADVANCE_DETAIL, HOTEL)).toEqual({ replace: true, remove: true });
+  });
+
+  it("changes the receipt of and takes off only a rejected expense of a request in review", () => {
+    const rejected = { ...FOOD, status: "rejected", rejectionReason: "El ticket no se lee." };
+    const detail = { ...IN_REVIEW, lines: [HOTEL, rejected] };
+
+    expect(lineActions(detail, rejected)).toEqual({ replace: true, remove: true });
+    expect(lineActions(detail, HOTEL)).toEqual({ replace: false, remove: false });
+  });
+
+  it("offers nothing while the request is with the manager or accounting, nor once it closed", () => {
+    const rejected = { ...FOOD, status: "rejected" };
+    for (const status of ["awaiting_manager", "awaiting_accounting", "approved", "settled", "cancelled"]) {
+      expect(lineActions({ ...DETAIL, request: { ...DETAIL.request, status }, lines: [HOTEL, rejected] }, rejected)).toEqual({ replace: false, remove: false });
+    }
+  });
+
+  it("offers nothing on what an advance estimated", () => {
+    const estimate = { ...HOTEL, phase: "estimate" };
+
+    expect(lineActions({ ...ADVANCE_DETAIL, lines: [estimate, HOTEL] }, estimate)).toEqual({ replace: false, remove: false });
+  });
+
+  it("does not take off the only expense: the server answers that the request is cancelled instead", () => {
+    const estimate = { ...FOOD, id: "e-1", phase: "estimate" };
+    const rejected = { ...FOOD, status: "rejected" };
+
+    expect(lineActions({ ...ADVANCE_DETAIL, lines: [estimate, HOTEL] }, HOTEL)).toEqual({ replace: true, remove: false });
+    expect(lineActions({ ...IN_REVIEW, lines: [rejected] }, rejected)).toEqual({ replace: true, remove: false });
+  });
+
+  it("takes «released» as an advance's alone", () => {
+    expect(lineActions({ ...DETAIL, request: { ...DETAIL.request, status: "released" } }, HOTEL)).toEqual({ replace: false, remove: false });
   });
 });

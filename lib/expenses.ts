@@ -314,7 +314,18 @@ export function refusedFields(error: unknown): Record<string, string> | null {
   return fields;
 }
 
-export type ExpenseCancelResult = { kind: "cancelled" } | { kind: "refused"; reason: string };
+/**
+ * What can be done to a line already sent (§4): change its receipt and take it off, of an advance being proven, or of a
+ * rejected line while the request is in review. The only expense is never taken off: the server says to cancel instead.
+ */
+export function lineActions(detail: ExpenseDetail, line: ExpenseLine): { replace: boolean; remove: boolean } {
+  const { kind, status } = detail.request;
+  const open = line.phase === "actual" && ((kind === "advance" && status === "released") || (status === "in_review" && line.status === "rejected"));
+  const actual = detail.lines.filter((each) => each.phase === "actual").length;
+  return { replace: open, remove: open && actual > 1 };
+}
+
+export type ExpenseCancelResult ={ kind: "cancelled" } | { kind: "refused"; reason: string };
 
 /** Cancels one of the person's requests after the face or the finger; the screen reads it again to show its new state. */
 export async function cancelExpense(session: WorkerSession, id: string, onRenewed: Renewed): Promise<ExpenseCancelResult> {
