@@ -4,6 +4,7 @@ import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PendingRow, queuedRow } from "./pending-row";
+import { NothingSpent } from "./nothing-spent";
 import { RemoveDialog, REMOVE_WORDS } from "./remove-dialog";
 import { SentStamp } from "./sent-stamp";
 import { StepsCard } from "./steps-card";
@@ -329,6 +330,7 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
         {general.map((message) => <Note key={message} kind="warn">{message}</Note>)}
         {notice === null ? null : <Note kind="warn">{notice}</Note>}
         {detail.canSubmitProof || detail.canAddProof ? <Button title="Enviar comprobación" disabled={busy || !sendable} onPress={() => void send()} /> : null}
+        {detail.canDeclareNothing && mine.length === 0 && !offline ? <NothingSpent session={session} requestId={request.id} amount={balance.released} onChanged={onChanged} /> : null}
         {adding ? <View style={{ height: Math.max(72, dock + DOCK_GAP) }} /> : null}
       </Screen>
       {adding ? (

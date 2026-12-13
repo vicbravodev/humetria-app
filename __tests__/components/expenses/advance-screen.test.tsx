@@ -8,7 +8,7 @@ import DetailScreen from "../../../components/expenses/detail-screen";
 import { discardExpense, useExpenseQueue } from "../../../hooks/use-expense-queue";
 import { useSession } from "../../../hooks/use-session";
 import { ApiError } from "../../../lib/api";
-import { removeLine, submitProof } from "../../../lib/expense-advances";
+import { nothingSpent, removeLine, submitProof } from "../../../lib/expense-advances";
 import { cancelExpense, fetchExpenseRequest, type ExpenseDetail } from "../../../lib/expenses";
 import { keptAs, newEntry } from "../../../lib/expenses-offline/entry";
 import { ADVANCE_ASKED, ADVANCE_DETAIL, DETAIL } from "../../support/expenses";
@@ -29,6 +29,7 @@ jest.mock("../../../lib/expense-advances", () => ({
   ...jest.requireActual<typeof import("../../../lib/expense-advances")>("../../../lib/expense-advances"),
   submitProof: jest.fn(),
   removeLine: jest.fn(),
+  nothingSpent: jest.fn(),
 }));
 jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
 jest.mock("../../../hooks/use-expense-queue", () => ({
@@ -270,6 +271,91 @@ describe("Un anticipo entregado", () => {
       expect(router.push).toHaveBeenCalledWith({ pathname: "/expenses/capture", params: { attach: "l-2", request: ID } });
       expect(screen.getByRole("button", { name: "Quitar Alimentos" })).toBeTruthy();
       expect(screen.queryByRole("button", { name: /Hospedaje/ })).toBeNull();
+    });
+  });
+
+  describe("«No gasté nada»", () => {
+    // It asked $5,000.00 and was handed $4,500.00: what goes back is what was handed.
+    const UNSPENT: ExpenseDetail = {
+      ...ADVANCE_DETAIL,
+      request: { ...ADVANCE_DETAIL.request, released: "4500.00" },
+      balance: { released: "4500.00", proven: "0.00", left: "4500.00", outcome: null, outcomeAmount: null, shortfallId: null },
+      lines: [],
+      canDeclareNothing: true,
+      canSubmitProof: false,
+    };
+
+    it("is offered only when the server allows it", async () => {
+      await renderAdvance();
+
+      expect(await screen.findByText("Hospedaje")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "No gasté nada" })).toBeNull();
+    });
+
+    it("asks first, then says it after the face and reads the advance again", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(UNSPENT);
+      jest.mocked(nothingSpent).mockResolvedValue({ kind: "sent", id: ID });
+      await renderAdvance();
+
+      await fireEvent.press(await screen.findByRole("button", { name: "No gasté nada" }));
+      expect(screen.getByText("¿No gastó nada del anticipo?")).toBeTruthy();
+      expect(screen.getByText("Devolverá los $4,500.00 completos y ya no podrá agregar gastos a este anticipo.")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, no gasté nada" }));
+
+      await waitFor(() => {
+        expect(fetchExpenseRequest).toHaveBeenCalledTimes(2);
+      });
+      expect(nothingSpent).toHaveBeenCalledWith(SESSION, ID, expect.any(Function));
+    });
+
+    it("does nothing when it is not confirmed, nor says anything when the face is cancelled", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(UNSPENT);
+      jest.mocked(nothingSpent).mockRejectedValue(new ApiError("cancelled", 0));
+      await renderAdvance();
+
+      await fireEvent.press(await screen.findByRole("button", { name: "No gasté nada" }));
+      await fireEvent.press(screen.getByRole("button", { name: "No" }));
+      expect(nothingSpent).not.toHaveBeenCalled();
+
+      await fireEvent.press(screen.getByRole("button", { name: "No gasté nada" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, no gasté nada" }));
+      await waitFor(() => {
+        expect(nothingSpent).toHaveBeenCalledTimes(1);
+      });
+      expect(screen.queryByText(/salió mal/)).toBeNull();
+    });
+
+    it("says why the server did not take it", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(UNSPENT);
+      jest.mocked(nothingSpent).mockResolvedValue({ kind: "refused", fields: { request: "Ya agregó gastos. Quítelos o envíe la comprobación." } });
+      await renderAdvance();
+
+      await fireEvent.press(await screen.findByRole("button", { name: "No gasté nada" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Sí, no gasté nada" }));
+
+      expect(await screen.findByText("Ya agregó gastos. Quítelos o envíe la comprobación.")).toBeTruthy();
+    });
+
+    it("is not offered without signal", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(UNSPENT);
+      await renderAdvance();
+      expect(await screen.findByRole("button", { name: "No gasté nada" })).toBeTruthy();
+
+      jest.mocked(fetchExpenseRequest).mockRejectedValue(new ApiError("network_error", 0));
+      await client.refetchQueries();
+
+      await waitFor(() => {
+        expect(screen.queryByRole("button", { name: "No gasté nada" })).toBeNull();
+      });
+    });
+
+    it("is not offered while an expense of it waits on the phone", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(UNSPENT);
+      useExpenseQueue.setState({ entries: [QUEUED] });
+      await renderAdvance();
+
+      expect(await screen.findByText("Alimentos")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "No gasté nada" })).toBeNull();
     });
   });
 
