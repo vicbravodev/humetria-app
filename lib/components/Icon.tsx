@@ -64,4 +64,5 @@ export const ICONS = {
   send: { ios: "paperplane", android: "send" },
   settings: { ios: "gear", android: "settings" },
   eye: { ios: "eye", android: "visibility" },
+  receipt: { ios: "banknote", android: "receipt_long" },
 } as const satisfies Record<string, IconName>;

@@ -100,6 +100,31 @@ describe("brandPalette on Android (Material 3 Fidelity)", () => {
   });
 });
 
+describe("outline", () => {
+  // A field's edge must read against the field and whatever sits around it (WCAG 1.4.11, 3:1), on both platforms and
+  // in both looks, whatever the company's color: the field is `fill` and sits on the page, the card, the sheet or a filled group.
+  const NAVY = {
+    light: { primary: "#14284B", onPrimary: "#FFFFFF", soft: "#E6EAF2" },
+    dark: { primary: "#A9C1F0", onPrimary: "#0B1B3A", soft: "#1B2A45" },
+    band: { color: "#14284B", onColor: "#FFFFFF" },
+  };
+  const cases = [null, LIMA, NAVY].flatMap((brand) =>
+    (["ios", "android"] as const).flatMap((platform) => (["light", "dark"] as const).map((scheme) => ({ brand, platform, scheme }))),
+  );
+
+  it.each(cases)("reads at 3:1 on every surface a field touches ($platform, $scheme)", ({ brand, platform, scheme }) => {
+    const palette = brandPalette(scheme, brand, platform);
+    for (const surface of [palette.fill, palette.card, palette.low, palette.page]) {
+      expect(contrast(palette.outline, surface)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("is a gray of the system on iPhone", () => {
+    expect(brandPalette("light", ALBA, "ios").outline).toBe(IOS.light.outline);
+    expect(brandPalette("dark", ALBA, "ios").outline).toBe(IOS.dark.outline);
+  });
+});
+
 describe("mix", () => {
   it("mixes two colors by the share of the second", () => {
     expect(mix("#ffffff", "#000000", 0)).toBe("#ffffff");

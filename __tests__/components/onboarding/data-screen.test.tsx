@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
+import { StyleSheet } from "react-native";
 
 import DataScreen from "../../../components/onboarding/data-screen";
 import { useSession } from "../../../hooks/use-session";
@@ -81,6 +82,17 @@ describe("Sus datos", () => {
     );
     expect(useFlash.getState().message).toEqual({ title: "Datos guardados", body: "Recursos Humanos los usa para su contrato." });
     expect(router.back).toHaveBeenCalled();
+  });
+
+  // Round of Dec 11: on iPhone the Sheet is the card's color, so a box of the card's color is drawn by its outline alone.
+  it("outlines the CURP box and each beneficiary on iPhone, where they sit on a sheet of their own color", async () => {
+    await renderData();
+    await screen.findByText("Su CURP dice que su sexo es mujer.");
+    await fireEvent.press(screen.getByRole("button", { name: "Agregar otra persona" }));
+
+    for (const id of ["curp-gender", "beneficiary-1"]) {
+      expect(StyleSheet.flatten(screen.getByTestId(id).props.style)).toMatchObject({ borderWidth: 1 });
+    }
   });
 
   it("takes a beneficiary off", async () => {

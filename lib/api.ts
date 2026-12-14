@@ -1,3 +1,5 @@
+import { retryAfterOf } from "./offline/delivery";
+
 export const DEFAULT_API_BASE_URL = "http://localhost";
 export const PRODUCTION_API_BASE_URL = "https://humetria.com.mx";
 
@@ -39,7 +41,7 @@ export function apiUrl(path: string, baseUrl: string = API_BASE_URL): string {
 }
 
 export const API_BASE = apiUrl("/api/worker/v1");
-export const APP_VERSION = "1.2.0";
+export const APP_VERSION = "1.2.1";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -143,4 +145,66 @@ export async function apiFetchText(path: string, sessionToken: string): Promise<
     // A page, not the contract's error.
   }
   throw failed(errorCode(payload), response.status, payload, sessionToken);
+}
+
+/**
+ * A form with files (multipart), with the session. The form is built here, inside the call, so a retry after proof reads the
+ * files again (a FormData already sent cannot be sent twice) and a file that cannot be read fails as the request would.
+ */
+export async function apiUpload(path: string, build: () => Promise<FormData>, sessionToken: string): Promise<unknown> {
+  let response: Response;
+  try {
+    const body = await build();
+    response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { Accept: "application/json", "X-App-Version": APP_VERSION, Authorization: `Bearer ${sessionToken}` },
+      credentials: "omit",
+      body,
+    });
+  } catch {
+    throw new ApiError("network_error", 0);
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw failed(errorCode(payload), response.status, payload, sessionToken);
+  return payload;
+}
+
+/** What the server answered, as it came: `status` null when there was no answer (no network, or past its time). */
+export interface Sent {
+  status: number | null;
+  json: unknown;
+  /** `Retry-After` in seconds, when it came as seconds. */
+  retryAfter: number | null;
+}
+
+const NO_ANSWER: Sent = { status: null, json: null, retryAfter: null };
+
+/**
+ * A form with files (multipart), with the session, for what the phone sends on its own («Por subir»): every answer comes
+ * back as it came, never thrown, and a wait past `timeoutMs` is no answer. The form is built inside the call, as in
+ * `apiUpload`; a 401 tells the listeners as any other call does.
+ */
+export async function apiSend(path: string, build: () => Promise<FormData>, sessionToken: string, timeoutMs: number): Promise<Sent> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+  try {
+    const body = await build();
+    const response = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { Accept: "application/json", "X-App-Version": APP_VERSION, Authorization: `Bearer ${sessionToken}` },
+      credentials: "omit",
+      body,
+      signal: controller.signal,
+    });
+    const json: unknown = await response.json().catch(() => null);
+    if (response.status === 401) failed(errorCode(json), 401, json, sessionToken);
+    return { status: response.status, json, retryAfter: retryAfterOf(response.headers.get("Retry-After")) };
+  } catch {
+    return NO_ANSWER;
+  } finally {
+    clearTimeout(timer);
+  }
 }

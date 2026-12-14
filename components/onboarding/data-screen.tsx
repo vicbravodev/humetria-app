@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { useOnboarding } from "../../hooks/use-onboarding";
 import { useSession } from "../../hooks/use-session";
@@ -28,7 +28,7 @@ function GenderCheck({ draft, error, onChange }: { draft: DataDraft; error: stri
   const gender = curpGender(draft.curp);
   if (gender === null) return null;
   return (
-    <View style={[styles.box, { backgroundColor: theme.card }]}>
+    <View testID="curp-gender" style={[styles.box, { backgroundColor: theme.card }, Platform.OS === "android" ? null : { borderWidth: 1, borderColor: theme.border }]}>
       <Text style={[styles.body, { color: theme.foreground }]}>{`Su CURP dice que su sexo es ${gender}.`}</Text>
       <RadioPills options={ANSWERS} value={draft.gender} onChange={onChange} />
       <Text style={[styles.hint, { color: theme.mutedForeground }]}>Si no lo es, Recursos Humanos lo corrige con usted.</Text>

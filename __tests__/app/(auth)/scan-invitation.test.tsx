@@ -84,11 +84,11 @@ describe("ScanInvitation", () => {
     expect(mockReplace).toHaveBeenCalledTimes(1);
   });
 
-  it("asks for the camera when it is not allowed", async () => {
+  it("goes on to the phone's camera question when it is not allowed", async () => {
     mockGranted = false;
     await render(<ScanInvitation />);
 
-    await fireEvent.press(screen.getByRole("button", { name: "Permitir la cámara" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Continuar" }));
 
     expect(mockRequest).toHaveBeenCalled();
   });

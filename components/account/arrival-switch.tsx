@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, StyleSheet, Text, View } from "react-native";
 
 import { type ArrivalTurn, arrivalOn, turnArrival } from "../../lib/arrival";
 import { Toggle } from "../../lib/components/Toggle";
@@ -17,12 +17,15 @@ const NOTES: Record<ArrivalTurn, string | null> = {
 
 /*
  * Google Play asks, before the system's prompt for the location always, a notice in the normal use of the app that says the
- * location is used with the app closed and for what. Declined, nothing is asked of the system.
+ * location is used with the app closed and for what. Declined, nothing is asked of the system. Android only: App Review
+ * 5.1.1(iv) rejects, on iPhone, a screen before the system's prompt with a way to decline or words that steer the answer, so
+ * there the system's own prompt, with its purpose string, says it.
  */
 const DISCLOSURE =
   "Humetría usa su ubicación aunque la app esté cerrada o no la esté usando, solo para avisarle cuando llega a su centro de trabajo y recordarle marcar su entrada. Esa ubicación no sale del teléfono ni la recibe su empresa. En el siguiente paso, permita la ubicación todo el tiempo.";
 
 function disclosed(): Promise<boolean> {
+  if (Platform.OS !== "android") return Promise.resolve(true);
   return new Promise((resolve) => {
     const answer = (accepted: boolean) => () => {
       resolve(accepted);

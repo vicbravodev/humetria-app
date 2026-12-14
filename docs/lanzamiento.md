@@ -28,4 +28,8 @@ Por qué: la URL de la API se fija al compilar con `EXPO_PUBLIC_API_URL`, y solo
    (`/mnt/project-files/play-store/acceso-revisores.md`). Abrir Hoy y marcar.
 5. Comprobar en el log de producción que llegaron peticiones con el build nuevo: iOS manda `Humetria/<buildNumber>` en el
    User-Agent (p. ej. `Humetria/3`). Sin esas peticiones, no se manda a revisión.
-6. Hasta entonces, «Enviar a revisión» y publicar (siempre manual).
+6. En ese mismo build, recorrer en **iPhone y en Android, en modo claro y en oscuro**, las pantallas que cambiaron en esta
+   versión y los formularios (Sus datos, Corregir, Aclarar): que cada campo se distinga de su fondo y que se lea todo.
+7. Revisar cada pantalla previa a un permiso (cámara, ubicación, notificaciones) contra la regla de `CLAUDE.md`: en iPhone, un
+   solo botón «Continuar» y nada que diga qué responder. Apple rechazó la 1.2.0 (3) el 2026-12-10 por un «Permitir la cámara».
+8. Hasta entonces, «Enviar a revisión» y publicar (siempre manual).

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
+import { forgetExpenses, waitingCount } from "../../hooks/use-expense-queue";
+import { useHomeCopy } from "../../hooks/use-expenses";
 import { useHome } from "../../hooks/use-home";
 import { AppearanceRow } from "./appearance-row";
 import { ArrivalSwitch } from "./arrival-switch";
@@ -24,6 +26,7 @@ import { LoadState } from "../../lib/components/LoadState";
 import { Tile } from "../../lib/components/Tile";
 import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
+import { unsentOnRemoval } from "../../lib/expense-words";
 import { MIN_TOUCH_TARGET, useTheme } from "../../lib/tokens";
 
 /** The store version, and when the update over the air it runs was published, if it runs one. */
@@ -79,13 +82,17 @@ export default function AccountScreen() {
   const session = useSession((state) => state.session);
   const setSession = useSession((state) => state.setSession);
   const clearSession = useSession((state) => state.clearSession);
-  const { data, error, refetch } = useHome(session);
+  const { data, error, failureReason, refetch } = useHome(session);
+  // With no signal, the last copy of the start: «Mis gastos» stays reachable to keep an expense («Por subir»).
+  const copy = useHomeCopy(session, data, error ?? failureReason);
   const keyPlace = useKeyPlace();
   const opens = useBiometricName();
   const [failure, setFailure] = useState<unknown>(null);
   const [asking, setAsking] = useState<Asking>(null);
+  const [unsent, setUnsent] = useState(0);
 
-  if (data === undefined || session === null) return <LoadState error={error} onRetry={() => void refetch()} />;
+  const home = data ?? copy;
+  if (home === null || session === null) return <LoadState error={error} onRetry={() => void refetch()} />;
   const current = session;
   const android = Platform.OS === "android";
 
@@ -104,6 +111,8 @@ export default function AccountScreen() {
       setFailure(refusal);
       return;
     }
+    // Before the key goes: the expenses that did not go up are this key's.
+    await forgetExpenses(current.slug).catch(() => undefined);
     await forgetDevice();
     await clearSession();
   }
@@ -113,7 +122,7 @@ export default function AccountScreen() {
   return (
     <View style={styles.page}>
       <Screen title="Cuenta" titleHidden>
-        <BadgeCard company={data.company} fullName={data.person.fullName} place={data.day?.center ?? data.company.name} keyPlace={keyPlace} />
+        <BadgeCard company={home.company} fullName={home.person.fullName} place={data?.day?.center ?? home.company.name} keyPlace={keyPlace} />
         <ListGroup title="Avisos">
           <ArrivalSwitch session={current} />
           <ReminderSwitch />
@@ -139,11 +148,36 @@ export default function AccountScreen() {
               router.push("/signatures");
             }}
           />
+          {home.sections.some((section) => section.key === "expenses") ? (
+            // The app's own label: the server's names the team's requests for a manager («Gastos de mi equipo»).
+            <ListRow
+              title="Mis gastos"
+              subtitle="Reembolsos y sus comprobantes"
+              leading={<Tile icon={ICONS.receipt} />}
+              trailing={<Icon name={ICONS.chevron} color={theme.ink3} size={16} />}
+              onPress={() => {
+                router.push("/expenses");
+              }}
+            />
+          ) : null}
           <AppearanceRow />
         </ListGroup>
         <ListGroup title="Este teléfono">
           <Action first title="Salir" subtitle="Su llave se queda en este teléfono" icon={ICONS.exit} onPress={() => { setAsking("leave"); }} />
-          <Action title="Quitar este teléfono" subtitle="Necesitará otra invitación" icon={ICONS.key} danger onPress={() => { setAsking("remove"); }} />
+          <Action
+            title="Quitar este teléfono"
+            subtitle="Necesitará otra invitación"
+            icon={ICONS.key}
+            danger
+            onPress={() => {
+              void waitingCount(current.slug)
+                .catch(() => 0)
+                .then((count) => {
+                  setUnsent(count);
+                  setAsking("remove");
+                });
+            }}
+          />
         </ListGroup>
         {failure !== null ? <Text accessibilityRole="alert" style={[styles.failure, { color: theme.danger }]}>{errorMessage(failure)}</Text> : null}
         <View style={styles.brand}>
@@ -167,7 +201,7 @@ export default function AccountScreen() {
       {asking === "remove" ? (
         <Dialog
           title="¿Quitar este teléfono?"
-          body="Se borra su llave de este teléfono y no podrá entrar ni marcar aquí. Para volver, Recursos Humanos le dará otra invitación."
+          body={`Se borra su llave de este teléfono y no podrá entrar ni marcar aquí. Para volver, Recursos Humanos le dará otra invitación.${unsent > 0 ? ` ${unsentOnRemoval(unsent)}` : ""}`}
           icon={ICONS.key}
           buttons={[
             { label: "Cancelar", onPress: () => { setAsking(null); } },

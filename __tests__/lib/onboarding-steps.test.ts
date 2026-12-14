@@ -32,6 +32,23 @@ describe("onboardingSteps", () => {
   });
 });
 
+describe("onboardingSteps without a first day", () => {
+  it("says first that RH still has to set the first day, and only then", () => {
+    const steps = onboardingSteps({ ...ONBOARDING, startsOn: null });
+
+    expect(steps[0]).toEqual({ key: "starts-on", title: "Fecha de ingreso", line: "Falta que Recursos Humanos la registre", state: "wait", opens: null });
+    expect(steps.slice(1)).toEqual(onboardingSteps(ONBOARDING));
+    expect(onboardingSteps(ONBOARDING).map((step) => step.key)).not.toContain("starts-on");
+  });
+
+  it("never offers the first day as the person's next thing to do", () => {
+    const done = { ...ONBOARDING, startsOn: null, identity: { curp: "A", rfc: "B", nss: "C" }, documents: [], contractSheet: null };
+
+    expect(onboardingNext(onboardingSteps(done))).toBeNull();
+    expect(onboardingNext(onboardingSteps({ ...ONBOARDING, startsOn: null }))?.label).toBe("Completar mis datos");
+  });
+});
+
 describe("onboardingNext", () => {
   it("offers the first thing to do in the list, never an optional document", () => {
     expect(onboardingNext(onboardingSteps(ONBOARDING))).toEqual({ label: "Completar mis datos", opens: { pathname: "/onboarding/data" } });

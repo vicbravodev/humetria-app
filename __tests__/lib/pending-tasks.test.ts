@@ -93,3 +93,31 @@ describe("pendingTasks", () => {
     expect(task).toMatchObject({ icon: "external", kicker: "En el navegador", head: "Sección policy", body: "Detalle policy", action: "Abrir", primary: false, tone: "brand", opens: { in: "web", url: "https://humetria.com.mx/me/a/policy" } });
   });
 });
+
+describe("the cards of Gastos", () => {
+  const expenses = {
+    missingReceipts: 1,
+    missingTotal: "250.00",
+    missingFirst: { category: "Casetas", amount: "250.00" },
+    advances: [{ id: "a-1", reason: "Feria industrial en León", left: "1650.00" }, { id: "a-2", reason: "Curso en Saltillo", left: "300.00" }],
+    teamWaiting: 1,
+    teamUrl: "https://humetria.com.mx/me/alba/expenses/team",
+  };
+
+  it("draws the missing receipts, each advance to prove and the team's, in that order", () => {
+    const tasks = pendingTasks([{ ...item("expenses", 4), expenses }], null, NOW, true);
+
+    expect(tasks).toEqual([
+      { key: "expenses-missing", icon: "receipt", kicker: "Mis gastos", head: "A 1 gasto le falta el comprobante", body: "Casetas · $250.00", action: "Ver mis gastos", primary: false, tone: "warn", opens: { in: "app", route: "/expenses" } },
+      { key: "expenses-advance-a-1", icon: "receipt", kicker: "Anticipo", head: "Compruebe su anticipo", body: "Feria industrial en León · faltan $1,650.00 por comprobar", action: "Comprobar anticipo", primary: false, tone: "brand", opens: { in: "app", route: "/expenses/a-1" } },
+      { key: "expenses-advance-a-2", icon: "receipt", kicker: "Anticipo", head: "Compruebe su anticipo", body: "Curso en Saltillo · faltan $300.00 por comprobar", action: "Comprobar anticipo", primary: false, tone: "brand", opens: { in: "app", route: "/expenses/a-2" } },
+      { key: "expenses-team", icon: "external", kicker: "En el navegador", head: "1 solicitud de su equipo espera su respuesta", body: "Respóndala en el portal web de Humetría.", action: "Abrir", primary: false, tone: "brand", opens: { in: "web", url: "https://humetria.com.mx/me/alba/expenses/team" } },
+    ]);
+  });
+
+  it("draws only what waits", () => {
+    const tasks = pendingTasks([{ ...item("expenses", 1), expenses: { ...expenses, missingReceipts: 0, missingFirst: null, advances: [], teamUrl: null } }], null, NOW, true);
+
+    expect(tasks).toEqual([]);
+  });
+});

@@ -24,15 +24,17 @@ interface ThumbButtonProps {
   onPress: () => void;
   /** The other steps: «…» on iPhone (the system's menu), the right half of Material's split button on Android. */
   menu?: readonly MenuItem[];
+  /** What the screen reader calls «…» (or Android's arrow): what the menu holds. */
+  moreLabel?: string;
 }
 
 const ANDROID = Platform.OS === "android";
 
 /** iPhone's «…»: a glass circle that opens the system's context menu. */
-function IosMore({ items }: { items: readonly MenuItem[] }) {
+function IosMore({ items, label }: { items: readonly MenuItem[]; label: string }) {
   const theme = useTheme();
   return (
-    <View style={styles.more} accessibilityLabel="Más marcas">
+    <View style={styles.more} accessibilityLabel={label}>
       <Host matchContents>
         <Menu
           label={<Image systemName="ellipsis" size={22} color={theme.acc} />}
@@ -79,7 +81,7 @@ function AndroidMenu({ items, open, onClose }: { items: readonly MenuItem[]; ope
  * The step of the day where the thumb reaches, over the tabs (canvas «Botón en el pulgar»). iPhone: a capsule and «…» with the
  * system's menu. Android: Material 3 Expressive's split button, the action and its menu.
  */
-export function ThumbButton({ label, sub = null, onPress, menu = [] }: ThumbButtonProps) {
+export function ThumbButton({ label, sub = null, onPress, menu = [], moreLabel = "Más marcas" }: ThumbButtonProps) {
   const theme = useTheme();
   const press = usePressScale();
   const [open, setOpen] = useState(false);
@@ -114,7 +116,7 @@ export function ThumbButton({ label, sub = null, onPress, menu = [] }: ThumbButt
     return (
       <View style={styles.row}>
         {main}
-        {menu.length > 0 ? <IosMore items={menu} /> : null}
+        {menu.length > 0 ? <IosMore items={menu} label={moreLabel} /> : null}
       </View>
     );
   }
@@ -124,7 +126,7 @@ export function ThumbButton({ label, sub = null, onPress, menu = [] }: ThumbButt
       {split ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Más marcas"
+          accessibilityLabel={moreLabel}
           accessibilityState={{ expanded: open }}
           onPress={() => {
             setOpen(true);

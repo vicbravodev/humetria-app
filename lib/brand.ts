@@ -131,7 +131,7 @@ function androidPalette(scheme: "light" | "dark", brand: CompanyColors): Branded
     const onBand = toneOf(seed) > 60 ? primary(15) : "#FFFFFF";
     const roles = {
       page: neutral(98), card: "#FFFFFF", low: neutral(96), fill: neutral(94), ink: neutral(10), ink2: neutralVariant(30), ink3: neutralVariant(45),
-      line: neutralVariant(80), acc: primary(40), onAcc: "#FFFFFF", soft: secondary(90), onSoft: secondary(10), nav: neutral(94),
+      line: neutralVariant(80), outline: neutralVariant(50), acc: primary(40), onAcc: "#FFFFFF", soft: secondary(90), onSoft: secondary(10), nav: neutral(94),
       glass: neutral(94), glassEdge: neutralVariant(80), ...signals,
     };
     return { ...withAliases(roles), band, onBand, bandTrack: mix(band, onBand, 0.16), dark: false };
@@ -140,7 +140,7 @@ function androidPalette(scheme: "light" | "dark", brand: CompanyColors): Branded
   const onBand = primary(92);
   const roles = {
     page: neutral(6), card: neutral(12), low: neutral(10), fill: neutral(17), ink: neutral(90), ink2: neutralVariant(80), ink3: neutralVariant(60),
-    line: neutralVariant(30), acc: primary(80), onAcc: primary(20), soft: secondary(30), onSoft: secondary(90), nav: neutral(12),
+    line: neutralVariant(30), outline: neutralVariant(60), acc: primary(80), onAcc: primary(20), soft: secondary(30), onSoft: secondary(90), nav: neutral(12),
     glass: neutral(17), glassEdge: neutralVariant(30), ...signals,
   };
   return { ...withAliases(roles), band, onBand, bandTrack: mix(band, onBand, 0.2), dark: true };

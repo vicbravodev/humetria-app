@@ -15,6 +15,8 @@ export interface Palette {
   ink2: string;
   ink3: string;
   line: string;
+  /** The edge of a field: 3:1 on the field and on every surface around it (WCAG 1.4.11), unlike `line`. */
+  outline: string;
   /** The color of the action: filled button, switch, link. Measured at 4.5:1 on the page. */
   acc: string;
   onAcc: string;
@@ -64,6 +66,7 @@ export interface Neutrals {
   ink2: string;
   ink3: string;
   line: string;
+  outline: string;
   warnBg: string;
   warn: string;
   warnLine: string;
@@ -79,12 +82,12 @@ export interface Neutrals {
 /** iPhone: the system's grouped grays. */
 export const IOS = {
   light: {
-    page: "#F2F2F7", card: "#FFFFFF", low: "#FFFFFF", fill: "#E9E9EE", ink: "#000000", ink2: "#5F5F66", ink3: "#86868B", line: "#E1E1E6",
+    page: "#F2F2F7", card: "#FFFFFF", low: "#FFFFFF", fill: "#E9E9EE", ink: "#000000", ink2: "#5F5F66", ink3: "#86868B", line: "#E1E1E6", outline: "#7A7A80",
     warnBg: "#FFF1CC", warn: "#6B4A00", warnLine: "#C98A00", ok: "#1E7F4F", okBg: "#E3F4EA", danger: "#D70015", dangerBg: "#FDE7E9",
     glass: "rgba(250, 250, 252, 0.8)", glassEdge: "rgba(0, 0, 0, 0.1)", nav: "#FFFFFF",
   },
   dark: {
-    page: "#000000", card: "#1C1C1E", low: "#1C1C1E", fill: "#2C2C2E", ink: "#FFFFFF", ink2: "#AEAEB2", ink3: "#8D8D93", line: "#38383A",
+    page: "#000000", card: "#1C1C1E", low: "#1C1C1E", fill: "#2C2C2E", ink: "#FFFFFF", ink2: "#AEAEB2", ink3: "#8D8D93", line: "#38383A", outline: "#8D8D93",
     warnBg: "#3A2E12", warn: "#F2CF85", warnLine: "#E0A93B", ok: "#4CD98A", okBg: "#123322", danger: "#FF6961", dangerBg: "#3A1A1A",
     glass: "rgba(40, 40, 44, 0.78)", glassEdge: "rgba(255, 255, 255, 0.14)", nav: "#1C1C1E",
   },

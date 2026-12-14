@@ -40,6 +40,18 @@ describe("fetchOnboarding", () => {
     expect(apiFetch).toHaveBeenCalledWith("/companies/alba/onboarding", { sessionToken: "s-1" });
   });
 
+  it("reads a file whose first day RH has not set yet", async () => {
+    jest.mocked(apiFetch).mockResolvedValue({ ...ONBOARDING, startsOn: null, started: false });
+
+    await expect(fetchOnboarding(SESSION, RENEWED)).resolves.toMatchObject({ startsOn: null });
+  });
+
+  it("refuses a first day that is neither a date nor empty", async () => {
+    jest.mocked(apiFetch).mockResolvedValue({ ...ONBOARDING, startsOn: 20261201 });
+
+    await expect(fetchOnboarding(SESSION, RENEWED)).rejects.toMatchObject({ code: "invalid_response" });
+  });
+
   it("refuses an answer without its documents", async () => {
     jest.mocked(apiFetch).mockResolvedValue({ ...ONBOARDING, documents: null });
 

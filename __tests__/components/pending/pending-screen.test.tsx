@@ -176,4 +176,25 @@ describe("Pendientes", () => {
 
     expect(await screen.findByLabelText("Completar expediente: Falta 1 documento")).toBeTruthy();
   });
+
+  it("opens Mis gastos, the advance to prove, and the team's requests in the browser", async () => {
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    mockedFetch.mockResolvedValue(home([{
+      ...section("expenses", "Gastos", 3, null),
+      detail: {
+        missingReceipts: 1, missingTotal: "250.00", missingFirst: { category: "Casetas", amount: "250.00" },
+        advances: [{ id: "a-1", reason: "Feria industrial en León", left: "1650.00" }], teamWaiting: 1, teamUrl: "https://humetria.com.mx/me/acme/expenses/team",
+      },
+    }]));
+    await renderPending();
+
+    expect(await screen.findByText("A 1 gasto le falta el comprobante")).toBeTruthy();
+    expect(screen.getByText("Feria industrial en León · faltan $1,650.00 por comprobar")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Ver mis gastos: A 1 gasto le falta el comprobante"));
+    expect(router.push).toHaveBeenLastCalledWith("/expenses");
+    await fireEvent.press(screen.getByLabelText("Comprobar anticipo: Compruebe su anticipo"));
+    expect(router.push).toHaveBeenLastCalledWith("/expenses/a-1");
+    await fireEvent.press(screen.getByLabelText("Abrir: 1 solicitud de su equipo espera su respuesta, se abre en el navegador"));
+    expect(open).toHaveBeenCalledWith("https://humetria.com.mx/me/acme/expenses/team");
+  });
 });
