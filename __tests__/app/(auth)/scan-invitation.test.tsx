@@ -1,7 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
+import { Linking } from "react-native";
+
 import ScanInvitation from "../../../app/(auth)/scan-invitation";
+import { API_BASE_URL } from "../../../lib/api";
 
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
@@ -52,6 +55,24 @@ describe("ScanInvitation", () => {
     await fireEvent.press(screen.getByText("Cámara"));
 
     expect(mockReplace).toHaveBeenCalledWith({ pathname: "/link-entry", params: { code: "K7Q4-MP2X" } });
+  });
+
+  it.each([
+    ["the page in the browser", undefined],
+    ["back when the browser does not open", new Error("no browser")],
+  ])("opens the signup poster's link: %s", async (_case, failure) => {
+    const openURL = failure === undefined
+      ? jest.spyOn(Linking, "openURL").mockResolvedValue(undefined)
+      : jest.spyOn(Linking, "openURL").mockRejectedValue(failure);
+    mockScanned = `${API_BASE_URL}/alta/k7Pq3mZxR2tLw9Hd4Fb8Nc6Vy1Gs5Ke0`;
+    await render(<ScanInvitation />);
+
+    await fireEvent.press(screen.getByText("Cámara"));
+
+    expect(openURL).toHaveBeenCalledWith(mockScanned);
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    openURL.mockRestore();
   });
 
   it("reads only once, though the camera reports the code many times", async () => {

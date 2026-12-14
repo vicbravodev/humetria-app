@@ -1,4 +1,4 @@
-import { extractInvitationToken, readInvitation } from "../../lib/invitation-token";
+import { extractInvitationToken, readInvitation, signupLinkUrl } from "../../lib/invitation-token";
 
 describe("extractInvitationToken", () => {
   it.each([
@@ -26,5 +26,27 @@ describe("readInvitation", () => {
     ["https://h.mx/K7Q4MP2X", { token: "K7Q4MP2X" }],
   ])("reads %j as %j", (input, invitation) => {
     expect(readInvitation(input)).toEqual(invitation);
+  });
+});
+
+describe("signupLinkUrl", () => {
+  const base = "https://humetria.com.mx";
+  const token = "k7Pq3mZxR2tLw9Hd4Fb8Nc6Vy1Gs5Ke0";
+
+  it.each([
+    [`${base}/alta/${token}`, `${base}/alta/${token}`],
+    [`  ${base}/alta/${token}  `, `${base}/alta/${token}`],
+    [`http://humetria.com.mx/alta/${token}`, null],
+    [`https://otro.mx/alta/${token}`, null],
+    [`https://humetria.com.mx.otro.mx/alta/${token}`, null],
+    [`${base}/alta/${token.slice(1)}`, null],
+    [`${base}/alta/${token}x`, null],
+    [`${base}/alta/${token}?x=1`, null],
+    [`${base}/alta/${token}/`, null],
+    [`${base}/access/${token}`, null],
+    ["K7Q4-MP2X", null],
+    [token, null],
+  ])("reads %j as %j", (input, url) => {
+    expect(signupLinkUrl(input, base)).toBe(url);
   });
 });
