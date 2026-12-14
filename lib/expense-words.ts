@@ -1,7 +1,7 @@
 import type { BadgeTone } from "./components/Badge";
 import { addDays } from "./calendar";
-import type { Draft, DraftReceipt, ExpenseAttention, ExpenseDetail, ExpenseRow } from "./expenses";
-import { toCents } from "./expense-form";
+import type { Draft, DraftReceipt, ExpenseAttention, ExpenseDetail, ExpenseLine, ExpenseRow } from "./expenses";
+import { pesos, toCents } from "./expense-form";
 import { dateSpan } from "./vacation-words";
 
 /** Pesos as Mexico writes them: «$1,500.50». What is not an amount stays as it came. */
@@ -28,6 +28,33 @@ export function acceptedNote(amount: string, accepted: string | null): string | 
   const given = toCents(accepted);
   if (asked === null || given === null || given >= asked) return null;
   return `Se aceptaron ${money(accepted)} de ${money(amount)}. La diferencia la cubre usted.`;
+}
+
+/**
+ * What will be paid of a reimbursement, once accounting accepted every expense: what was asked less what it did not accept of
+ * each one, as the server pays it (ProofClosing::toPay). Nothing while an expense is in review or rejected, or an amount does
+ * not read: then the card keeps what was asked.
+ */
+export function toPay(amount: string, lines: readonly Pick<ExpenseLine, "amount" | "status" | "accepted" | "phase">[]): string | null {
+  const actual = lines.filter((line) => line.phase === "actual");
+  const asked = toCents(amount);
+  if (asked === null || actual.length === 0 || actual.some((line) => line.status !== "accepted")) return null;
+  let paid = asked;
+  for (const line of actual) {
+    if (line.accepted === null) continue;
+    const of = toCents(line.amount);
+    const given = toCents(line.accepted);
+    if (of === null || given === null) return null;
+    paid -= of - given;
+  }
+  return pesos(paid);
+}
+
+/** What accounting decided of an expense, at the end of its row: green accepted, amber accepted in part, red rejected. */
+export function lineVerdict(line: Pick<ExpenseLine, "status" | "amount" | "accepted">): { text: string; tone: "ok" | "warn" | "danger" } | null {
+  if (line.status === "rejected") return { text: "Rechazado", tone: "danger" };
+  if (line.status !== "accepted") return null;
+  return acceptedNote(line.amount, line.accepted) === null ? { text: "Aceptado", tone: "ok" } : { text: "Aceptado en parte", tone: "warn" };
 }
 
 /** «Reembolso · $3,350.00 · 28 al 29 de octubre de 2026». */

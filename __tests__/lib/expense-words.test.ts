@@ -1,5 +1,7 @@
 import {
   acceptedNote,
+  toPay,
+  lineVerdict,
   advanceAskedLine,
   advanceHolderLine,
   advanceTask,
@@ -391,5 +393,44 @@ describe("acceptedNote", () => {
     expect(acceptedNote("1600.00", null)).toBeNull();
     expect(acceptedNote("1600.00", "1600.00")).toBeNull();
     expect(acceptedNote("1600.00", "1600")).toBeNull();
+  });
+});
+
+describe("toPay", () => {
+  const line = (amount: string, status: string, accepted: string | null) => ({ amount, status, accepted, phase: "actual" });
+
+  it("is what was asked less what accounting did not accept, once every expense is accepted (ProofClosing::toPay)", () => {
+    expect(toPay("7157.20", [line("1600.00", "accepted", "1500.00"), line("1000.00", "accepted", null), line("4557.20", "accepted", "2500.00")])).toBe("5000.00");
+  });
+
+  it("is what was asked when all of it was accepted", () => {
+    expect(toPay("2600.00", [line("1600.00", "accepted", null), line("1000.00", "accepted", null)])).toBe("2600.00");
+  });
+
+  it("is nothing while an expense is still in review or was rejected", () => {
+    expect(toPay("2600.00", [line("1600.00", "accepted", "1500.00"), line("1000.00", "pending", null)])).toBeNull();
+    expect(toPay("2600.00", [line("1600.00", "accepted", "1500.00"), line("1000.00", "rejected", null)])).toBeNull();
+  });
+
+  it("is nothing without expenses, or when an amount does not read", () => {
+    expect(toPay("2600.00", [])).toBeNull();
+    expect(toPay("abc", [line("1600.00", "accepted", "1500.00")])).toBeNull();
+    expect(toPay("2600.00", [line("1600.00", "accepted", "x")])).toBeNull();
+  });
+
+  it("leaves out the estimates of an advance", () => {
+    expect(toPay("1600.00", [line("1600.00", "accepted", "1500.00"), { amount: "900.00", status: "pending", accepted: null, phase: "estimate" }])).toBe("1500.00");
+  });
+});
+
+describe("lineVerdict", () => {
+  it("says «Aceptado» in green, «Aceptado en parte» in amber when less was accepted, and «Rechazado» in red", () => {
+    expect(lineVerdict({ status: "accepted", amount: "1000.00", accepted: null })).toEqual({ text: "Aceptado", tone: "ok" });
+    expect(lineVerdict({ status: "accepted", amount: "1600.00", accepted: "1500.00" })).toEqual({ text: "Aceptado en parte", tone: "warn" });
+    expect(lineVerdict({ status: "rejected", amount: "1600.00", accepted: null })).toEqual({ text: "Rechazado", tone: "danger" });
+  });
+
+  it("says nothing while it is in review", () => {
+    expect(lineVerdict({ status: "pending", amount: "1600.00", accepted: null })).toBeNull();
   });
 });
