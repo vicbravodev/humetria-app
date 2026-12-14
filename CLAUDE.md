@@ -82,7 +82,8 @@ de la API se hace primero allá, con su contrato, y la app lo sigue; nunca se in
   `app.json` y `APP_VERSION`) → `release.yml`: builds de producción y envío a App Store Connect y a la prueba cerrada de Play.
   `ota-production.yml` (a mano): publicar a un porcentaje, ampliar o regresar; se niega si no hay build de tienda con la huella.
   `preview-branch.yml` (a mano, en cualquier rama): build de prueba de esa rama contra staging, en su propio canal
-  `preview-branch` para que las OTA de main no le cambien el código; los avisos del run dan la página de EAS con el QR.
+  `preview-branch` para que las OTA de main no le cambien el código; los avisos del run dan la página de EAS con el QR y
+  el run espera el resultado con `scripts/release/wait-for-build.sh` (`eas build:view` no acepta `--non-interactive`).
 - `eas update` no lee el `env` de los perfiles: se publica siempre con `scripts/release/publish-update.sh`.
 - La app aplica una OTA al arrancar o al volver tras 15 min fuera (`hooks/use-fresh-update.ts`), nunca a mitad de un flujo.
   Una OTA no toca la sesión, la llave ni la cola sin conexión: si cambia cómo se lee lo guardado, lee también el formato viejo.

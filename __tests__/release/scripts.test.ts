@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -90,5 +90,107 @@ describe("publish-update.sh", () => {
 
   it("refuses a channel whose build has no address for the API", () => {
     expect(() => run("publish-update.sh", ["development", "ios", "x"])).toThrow();
+  });
+});
+
+// wait-for-build.sh runs inside preview-branch.yml until EAS says how each build ended. Each call of the fake `npx eas
+// build:view` answers the next line of FAKE_STATUSES ("fail" makes the call fail, like a network error), and it refuses
+// --non-interactive the way the real eas-cli does: that flag made the old loop poll until the job's timeout.
+const FAKE_EAS_VIEW = `#!/usr/bin/env bash
+echo "$*" >> "$FAKE_LOG"
+if [[ " $* " == *" --non-interactive "* ]]; then
+  echo "Nonexistent flag: --non-interactive" >&2
+  exit 2
+fi
+count=$(( $(cat "$FAKE_COUNTER") + 1 ))
+echo "$count" > "$FAKE_COUNTER"
+status="$(sed -n "\${count}p" "$FAKE_STATUSES")"
+if [[ "$status" == fail ]]; then
+  echo "Request failed" >&2
+  exit 1
+fi
+echo "{\\"id\\":\\"$3\\",\\"status\\":\\"$status\\"}"
+`;
+
+interface Wait {
+  code: number | null;
+  output: string;
+  errors: string;
+  calls: string[];
+}
+
+function waitFor(statuses: string[], deadline = Math.floor(Date.now() / 1000) + 600): Wait {
+  const dir = mkdtempSync(join(tmpdir(), "wait-"));
+  writeFileSync(join(dir, "npx"), FAKE_EAS_VIEW);
+  chmodSync(join(dir, "npx"), 0o755);
+  const log = join(dir, "calls.log");
+  writeFileSync(log, "");
+  writeFileSync(join(dir, "counter"), "0");
+  writeFileSync(join(dir, "statuses"), statuses.join("\n"));
+  const result = spawnSync("bash", [join(ROOT, "scripts", "release", "wait-for-build.sh"), "b-1"], {
+    cwd: ROOT,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: [dir, process.env.PATH].join(":"),
+      FAKE_LOG: log,
+      FAKE_COUNTER: join(dir, "counter"),
+      FAKE_STATUSES: join(dir, "statuses"),
+      WAIT_POLL_SECONDS: "0",
+      WAIT_DEADLINE: String(deadline),
+    },
+  });
+  return {
+    code: result.status,
+    output: result.stdout.trim(),
+    errors: result.stderr,
+    calls: readFileSync(log, "utf8").trim().split("\n").filter((line) => line !== ""),
+  };
+}
+
+describe("wait-for-build.sh", () => {
+  it("waits while the build is queued or building and names how it ended", () => {
+    const { code, output, calls } = waitFor(["NEW", "IN_QUEUE", "IN_PROGRESS", "FINISHED"]);
+
+    expect(code).toBe(0);
+    expect(output).toBe("FINISHED");
+    expect(calls).toHaveLength(4);
+  });
+
+  it("asks eas only with flags build:view takes", () => {
+    const { calls } = waitFor(["FINISHED"]);
+
+    expect(calls).toEqual(["eas build:view b-1 --json"]);
+  });
+
+  it("fails when the build errored or was canceled", () => {
+    expect(waitFor(["IN_PROGRESS", "ERRORED"])).toMatchObject({ code: 1, output: "ERRORED" });
+    expect(waitFor(["CANCELED"])).toMatchObject({ code: 1, output: "CANCELED" });
+  });
+
+  it("rides out a failed look in between", () => {
+    expect(waitFor(["IN_QUEUE", "fail", "FINISHED"])).toMatchObject({ code: 0, output: "FINISHED" });
+  });
+
+  // Polling blind until the job's timeout is what hid the finished builds; three failed looks in a row end the wait.
+  it("stops after three failed looks in a row and says which build", () => {
+    const { code, output, errors, calls } = waitFor(["fail", "fail", "fail", "FINISHED"]);
+
+    expect(code).toBe(1);
+    expect(output).toBe("");
+    expect(calls).toHaveLength(3);
+    expect(errors).toContain("b-1");
+  });
+
+  it("counts an answer without a status as a failed look", () => {
+    expect(waitFor(["", "", ""])).toMatchObject({ code: 1, output: "" });
+  });
+
+  it("gives up at the deadline the run shares between its builds", () => {
+    const { code, output, calls } = waitFor(["IN_QUEUE"], Math.floor(Date.now() / 1000) - 1);
+
+    expect(code).toBe(1);
+    expect(output).toBe("TIMEOUT");
+    expect(calls).toHaveLength(1);
   });
 });

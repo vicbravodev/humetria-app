@@ -22,7 +22,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: EXPO_TOKEN
         env:
@@ -53,16 +53,13 @@ jobs:
             echo "- **${platform}**: [página de instalación con QR](${page})" >> "$GITHUB_STEP_SUMMARY"
           done < ids.tsv
 
+          # One deadline for every build of the run, so waiting for them in turn fits in the job's time. The script reads
+          # no stdin (</dev/null): npx could otherwise eat the next line of ids.tsv and skip the other platform.
+          export WAIT_DEADLINE=$(( $(date +%s) + 110 * 60 ))
           failed=0
           while IFS=$'\t' read -r id platform; do
             page="https://expo.dev/accounts/humetriadev/projects/humetria/builds/$id"
-            status=""
-            for _ in $(seq 1 100); do
-              status="$(npx eas build:view "$id" --json --non-interactive | jq -r '.status')"
-              case "$status" in FINISHED|ERRORED|CANCELED) break ;; esac
-              sleep 30
-            done
-            if [ "$status" = FINISHED ]; then
+            if status="$(scripts/release/wait-for-build.sh "$id" </dev/null)"; then
               echo "::notice title=Preview ${platform} lista::${page}"
             else
               echo "::error title=Preview ${platform}::El build quedó en ${status:-desconocido}: ${page}"
