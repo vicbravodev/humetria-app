@@ -22,6 +22,10 @@
         "EXPO_PUBLIC_API_URL": "https://staging.humetria.com.mx"
       }
     },
+    "preview-branch": {
+      "extends": "preview",
+      "channel": "preview-branch"
+    },
     "production": {
       "channel": "production",
       "env": {
