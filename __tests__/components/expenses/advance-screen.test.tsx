@@ -200,6 +200,8 @@ describe("Un anticipo entregado", () => {
     const rows = await screen.findByTestId("advance-lines");
     expect(within(rows).getByText("$2,500.00")).toBeTruthy();
     expect(within(rows).getByText("Se aceptaron $2,500.00 de $3,000.00. La diferencia la cubre usted.")).toBeTruthy();
+    expect(within(rows).getByLabelText("Pidió $3,000.00")).toBeTruthy();
+    expect(within(rows).getByText("Aceptado en parte")).toBeTruthy();
   });
 
   it("says which receipt is missing and adds it to that expense", async () => {
@@ -610,8 +612,11 @@ describe("Cómo terminó un anticipo", () => {
     await renderAdvance();
 
     expect(await screen.findByText("Gastos del anticipo · 2")).toBeTruthy();
-    expect(screen.getByText("28 oct · Aceptado")).toBeTruthy();
-    expect(screen.getByText("29 oct · Rechazado")).toBeTruthy();
+    // What accounting decided goes under the amount, like in a reimbursement; under the category, its day and receipt.
+    // «Aceptado» is also the middle box of the steps.
+    expect(screen.getAllByText("Aceptado")).toHaveLength(2);
+    expect(screen.getByText("Rechazado")).toBeTruthy();
+    expect(screen.queryByText("28 oct · Aceptado")).toBeNull();
     expect(screen.getByText("El ticket no se lee.")).toBeTruthy();
   });
 
@@ -623,6 +628,8 @@ describe("Cómo terminó un anticipo", () => {
 
     expect(await screen.findByText("Se aceptaron $2,500.00 de $3,000.00. La diferencia la cubre usted.")).toBeTruthy();
     expect(screen.getByText("$2,500.00")).toBeTruthy();
+    expect(screen.getByLabelText("Pidió $3,000.00")).toBeTruthy();
+    expect(screen.getByText("Aceptado en parte")).toBeTruthy();
   });
 
   it("says it was returned once settled", async () => {

@@ -26,7 +26,7 @@ import { errorMessage } from "../../lib/error-messages";
 import { removeLine, submitProof } from "../../lib/expense-advances";
 import { pesos, refusalsById, toCents } from "../../lib/expense-form";
 import { advanceResult, advanceSteps } from "../../lib/expense-steps";
-import { acceptedNote, advanceAskedLine, advanceHolderLine, dayWords, lineReceipt, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine, statusWords } from "../../lib/expense-words";
+import { acceptedNote, advanceAskedLine, advanceHolderLine, lineReceipt, lineVerdict, missingProofLine, money, proofDueLine, proofStampWords, QUEUE_WORDS, receiptsWords, rowLine, statusWords } from "../../lib/expense-words";
 import { cancelExpense, lineActions, type Balance, type ExpenseDetail, type ExpenseLine } from "../../lib/expenses";
 import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
@@ -90,11 +90,15 @@ function AmountRow({ label, amount }: { label: string; amount: string }) {
   );
 }
 
-/** Under an expense once accounting reviewed it: «14 dic · Aceptado»; its receipt while it was not reviewed yet. */
+/** Under an expense: its day and what proves it; what accounting decided goes under the amount (`lineVerdict`). */
 function reviewedLine(line: ExpenseDetail["lines"][number], today: string): string {
-  const said = line.status === "accepted" ? "Aceptado" : line.status === "rejected" ? "Rechazado" : null;
-  if (line.spentOn === null) return said ?? receiptsWords(line.receipts);
-  return said === null ? rowLine(line.spentOn, lineReceipt(line.receipts), today, "list") : `${dayWords(line.spentOn, today)} · ${said}`;
+  return line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, lineReceipt(line.receipts), today, "list");
+}
+
+/** The amount of an expense, and what was asked struck through when accounting accepted less. */
+function shownAmount(line: ExpenseLine): { amount: string; asked: string | null } {
+  if (line.status !== "accepted" || line.accepted === null) return { amount: line.amount, asked: null };
+  return { amount: line.accepted, asked: acceptedNote(line.amount, line.accepted) === null ? null : line.amount };
 }
 
 /**
@@ -130,7 +134,8 @@ function ClosedAdvance({ session, detail, balance }: { session: WorkerSession; d
                 first={index === 0}
                 category={line.category}
                 line={reviewedLine(line, detail.today)}
-                amount={line.status === "accepted" && line.accepted !== null ? line.accepted : line.amount}
+                {...shownAmount(line)}
+                verdict={lineVerdict(line)}
                 receipt={lineReceipt(line.receipts)}
                 note={closedNote(line)}
               />
@@ -314,7 +319,8 @@ function DeliveredAdvance({ session, detail, balance, offline, onChanged }: { se
                     first={queued.length + index === 0}
                     category={line.category}
                     line={line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, receipt, detail.today, "list")}
-                    amount={line.status === "accepted" && line.accepted !== null ? line.accepted : line.amount}
+                    {...shownAmount(line)}
+                    verdict={lineVerdict(line)}
                     receipt={receipt}
                     note={others.length === 0 ? acceptedRowNote(line) : { text: others.join(" "), tone: "danger" }}
                     onAdd={actions.replace && receipt === null ? attach : null}
