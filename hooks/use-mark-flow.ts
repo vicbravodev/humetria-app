@@ -10,8 +10,8 @@ import { askLiveDay } from "../lib/live-day";
 import { useFlash } from "../lib/flash";
 import { failureFeel, stepFeel, successFeel, warningFeel } from "../lib/feel";
 import type { Confirmation } from "../lib/mark-confirm";
-import { type Locating, locate, takeMark } from "../lib/mark-flow";
-import { refusalMessage } from "../lib/mark-messages";
+import { type Locating, locate, locationAllowed, takeMark } from "../lib/mark-flow";
+import { LOCATION_DENIED, refusalMessage } from "../lib/mark-messages";
 import { type MarkResult, type Position, type PunchScreen, qrCodeFrom } from "../lib/punch";
 import { cancelRemindersFor } from "../lib/reminders";
 import type { NextMark, WorkerSession } from "../types/worker";
@@ -23,7 +23,8 @@ export type MarkPhase =
   /** `location`: the search going on, no reading at all, the reading found; null for a remote person (no search). */
   | { kind: "verifying"; withCode: boolean; location: "searching" | "none" | Position | null; signed: boolean }
   | { kind: "done"; result: Extract<MarkResult, { ok: true }>; position: Position | null }
-  | { kind: "refused"; message: string; retry: boolean };
+  /** `settings`: the way out is in Ajustes (Humetría may not read the position). */
+  | { kind: "refused"; message: string; retry: boolean; settings: boolean };
 
 const QR_PROBLEMS = {
   other_company: "Este código es de otra empresa. Escanee el de la pantalla de su centro.",
@@ -59,12 +60,18 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
 
   async function verify(qr: string | null) {
     const remote = punch.mode === "remote";
+    // No mark is taken without a position, in a store or in the field (Victor, 2026-12-10): without the permission the face is
+    // not asked for nothing, and the person is sent to Ajustes.
+    if (!remote && !(await locationAllowed())) {
+      failureFeel();
+      setPhase({ kind: "refused", message: LOCATION_DENIED, retry: true, settings: true });
+      return;
+    }
     setPhase({ kind: "verifying", withCode: qr !== null, location: remote ? null : "searching", signed: false });
     try {
       // A remote person is asked for no position: the server would drop it. The search runs while the face is asked:
-      // waiting for it first left the person seconds before Face ID.
-      // Without one in time the mark goes as it is: the company's policy, applied by the server, takes it or says why not;
-      // the phone never offers to mark without it (Victor, 2026-12-10).
+      // waiting for it first left the person seconds before Face ID. Without a reading in time the mark is not sent: the
+      // person reads why and tries again (Victor, 2026-12-10).
       const searching: Promise<Locating> = remote ? Promise.resolve({ kind: "denied" }) : locate();
       const locating = searching.then((found) => (found.kind === "found" ? found.position : null));
       void locating.then((found) => {
@@ -84,6 +91,7 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
         qr,
         position: locating,
         onSigned: signed,
+        needsPosition: !remote,
       });
       const position = await locating;
       if (result.ok) {
@@ -112,7 +120,7 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
         return;
       }
       failureFeel();
-      setPhase({ kind: "refused", message: `${whereRead(result.reason, position, punch.zones)}${refusalMessage(result.reason, result.center)}`, retry: RETRIABLE.has(result.reason) });
+      setPhase({ kind: "refused", message: `${whereRead(result.reason, position, punch.zones)}${refusalMessage(result.reason, result.center)}`, retry: RETRIABLE.has(result.reason), settings: false });
     } catch (error) {
       if (error instanceof ApiError && error.code === "cancelled") {
         warningFeel();
@@ -126,7 +134,7 @@ export function useMarkFlow(session: WorkerSession, type: NextMark, punch: Punch
         return;
       }
       failureFeel();
-      setPhase({ kind: "refused", message: errorMessage(error), retry: true });
+      setPhase({ kind: "refused", message: errorMessage(error), retry: true, settings: false });
     }
   }
 

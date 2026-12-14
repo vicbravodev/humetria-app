@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { offlineFor, refreshOffline } from "../../hooks/use-offline";
@@ -10,12 +10,13 @@ import { readDevice } from "../../lib/auth";
 import { Button } from "../../lib/components/Button";
 import { Icon, ICONS } from "../../lib/components/Icon";
 import { useFlash } from "../../lib/flash";
-import { currentPosition } from "../../lib/mark-flow";
+import { locate } from "../../lib/mark-flow";
+import { LOCATION_DENIED, refusalMessage } from "../../lib/mark-messages";
 import { positionOf } from "../../lib/offline/challenge";
 import { prepareMark, type NotReady } from "../../lib/offline/offline-mark";
 import { signOffline } from "../../lib/offline/remote";
 import { LOSS_WARNING, markLine, SAVED_BODY, SAVED_TITLE } from "../../lib/offline/words";
-import { qrCodeFrom } from "../../lib/punch";
+import { type Position, qrCodeFrom } from "../../lib/punch";
 import { cancelRemindersFor } from "../../lib/reminders";
 import { spacing, useTheme } from "../../lib/tokens";
 import type { NextMark, WorkerSession } from "../../types/worker";
@@ -32,7 +33,13 @@ const NOT_READY: Record<NotReady, string> = {
   tickets: "Se acabaron sus permisos para marcar sin internet. Abra la app con internet para recibir más.",
 };
 
-type Phase = { kind: "starting" } | { kind: "scan"; problem: string | null } | { kind: "saving" } | { kind: "saved"; line: string } | { kind: "stopped"; message: string };
+/** `settings`: the way out is in Ajustes; `retry`: another try may find the position. */
+type Phase =
+  | { kind: "starting" }
+  | { kind: "scan"; problem: string | null }
+  | { kind: "saving" }
+  | { kind: "saved"; line: string }
+  | { kind: "stopped"; message: string; settings?: boolean; retry?: boolean };
 
 const DISPLAY_ZONE = "America/Mexico_City";
 
@@ -40,7 +47,10 @@ function useOfflineMark(session: WorkerSession, type: NextMark, readQr: string |
   const flash = useFlash((state) => state.show);
   const [phase, setPhase] = useState<Phase>({ kind: "starting" });
 
+  const lastQr = useRef<string | null>(readQr);
+
   async function save(qr: string | null) {
+    lastQr.current = qr;
     setPhase({ kind: "saving" });
     const store = offlineFor(session.slug);
     const context = await store.context();
@@ -49,7 +59,18 @@ function useOfflineMark(session: WorkerSession, type: NextMark, readQr: string |
       setPhase({ kind: "stopped", message: NOT_READY["no-context"] });
       return;
     }
-    const position = context === null || context.remote ? null : await currentPosition();
+    let position: Position | null = null;
+    // No mark is kept without its position, with a connection or without (Victor, 2026-12-10): remote work alone gives none.
+    if (context !== null && !context.remote) {
+      const found = await locate();
+      if (found.kind !== "found") {
+        setPhase(found.kind === "denied"
+          ? { kind: "stopped", message: LOCATION_DENIED, settings: true, retry: true }
+          : { kind: "stopped", message: refusalMessage("no_location"), retry: true });
+        return;
+      }
+      position = found.position;
+    }
     const now = Date.now();
     const prepared = await prepareMark(
       { type, qr, position: position === null ? null : positionOf(position), declaredAt: Math.floor(now / 1000) },
@@ -84,7 +105,7 @@ function useOfflineMark(session: WorkerSession, type: NextMark, readQr: string |
 
   return { phase, begin, scanned, retry: () => {
     setPhase({ kind: "scan", problem: null });
-  } };
+  }, again: () => void save(lastQr.current) };
 }
 
 function Saved({ line }: { line: string }) {
@@ -131,7 +152,9 @@ function Flow({ session, type, qr }: { session: WorkerSession; type: NextMark; q
       {phase.kind === "stopped" ? (
         <View style={styles.saved}>
           <Text style={[styles.body, { color: theme.foreground }]}>{phase.message}</Text>
-          <Button title="Volver" onPress={() => {
+          {phase.settings === true ? <Button title="Abrir ajustes" icon={ICONS.settings} onPress={() => void Linking.openSettings()} /> : null}
+          {phase.retry === true ? <Button title="Intentar otra vez" kind={phase.settings === true ? "plain" : "prominent"} onPress={flow.again} /> : null}
+          <Button title="Volver" kind={phase.retry === true ? "plain" : "prominent"} onPress={() => {
             router.back();
           }} />
         </View>

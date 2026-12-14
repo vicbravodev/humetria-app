@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 
 import { useHome } from "../../hooks/use-home";
 import { useMarkFlow } from "../../hooks/use-mark-flow";
@@ -93,7 +93,7 @@ function Flow({ session, company, lunchMinutes, type, punch, confirmation }: Flo
     <View style={styles.over}>
       <View style={[StyleSheet.absoluteFill, styles.scrim]} />
       {phase.kind === "verifying" ? <VerifyingStep markName={MARK_WORDS[type]} withCode={phase.withCode} location={phase.location} signed={phase.signed} zones={punch.zones} /> : null}
-      {phase.kind === "refused" ? <RefusedStep message={phase.message} {...(phase.retry ? { onRetry: flow.proceed } : {})} onBack={() => {
+      {phase.kind === "refused" ? <RefusedStep message={phase.message} {...(phase.retry ? { onRetry: flow.proceed } : {})} {...(phase.settings ? { onSettings: () => void Linking.openSettings() } : {})} onBack={() => {
         router.back();
       }} /> : null}
     </View>
