@@ -59,11 +59,11 @@ beforeEach(() => {
 });
 
 describe("expenses/capture", () => {
-  it("opens the camera for a new expense", async () => {
+  it("asks which receipt a new expense has", async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({});
     await renderScreen();
 
-    expect(screen.getByRole("button", { name: "Agregar comprobante después" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sin comprobante por ahora" })).toBeTruthy();
   });
 
   it("adds the receipt to the expense it names, reads the list again and goes back", async () => {
@@ -73,7 +73,8 @@ describe("expenses/capture", () => {
     const invalidate = jest.spyOn(client, "invalidateQueries");
     await renderScreen();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir de Fotos" }));
 
     await waitFor(() => {
       expect(router.back).toHaveBeenCalled();
@@ -95,7 +96,7 @@ describe("expenses/capture", () => {
     mockState.expenses = { ...EXPENSES, openAdvances: [OPEN_ADVANCE], offline: false };
     await renderScreen();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante después" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sin comprobante por ahora" }));
 
     expect(screen.queryByText("¿Es del anticipo o para reembolso?")).toBeNull();
     expect(screen.getByRole("button", { name: "Guardar en el anticipo" })).toBeTruthy();
@@ -110,7 +111,8 @@ describe("expenses/capture", () => {
     const invalidate = jest.spyOn(client, "invalidateQueries");
     await renderScreen();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir de Fotos" }));
 
     await waitFor(() => {
       expect(router.back).toHaveBeenCalled();
@@ -126,7 +128,8 @@ describe("expenses/capture", () => {
     jest.mocked(replaceLineReceipt).mockResolvedValue({ kind: "refused", fields: { receipt: "La foto no se lee. Tómela otra vez." } });
     await renderScreen();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir de Fotos" }));
 
     expect(await screen.findByText("La foto no se lee. Tómela otra vez.")).toBeTruthy();
     expect(router.back).not.toHaveBeenCalled();

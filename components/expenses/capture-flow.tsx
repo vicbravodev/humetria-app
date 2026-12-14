@@ -12,6 +12,8 @@ import { useSession } from "../../hooks/use-session";
 import { NOT_A_FILE, pickFile, pickFromPhotos } from "./receipt-picker";
 import { ApiError } from "../../lib/api";
 import { Button } from "../../lib/components/Button";
+import { Icon, ICONS } from "../../lib/components/Icon";
+import { ListGroup, ListRow } from "../../lib/components/ListGroup";
 import { LoadState } from "../../lib/components/LoadState";
 import { Note } from "../../lib/components/Note";
 import { ReasonField } from "../../lib/components/ReasonField";
@@ -23,6 +25,7 @@ import { fileProblem } from "../../lib/expense-form";
 import type { Expenses, PickedReceipt } from "../../lib/expenses";
 import type { QueuedExpense } from "../../lib/expenses-offline/entry";
 import { errorMessage } from "../../lib/error-messages";
+import { spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
 
 interface CaptureFlowProps {
@@ -68,14 +71,53 @@ function filesOfEntry(entry: QueuedExpense): Files {
   };
 }
 
+/**
+ * «¿Qué comprobante tiene?» (Ajustes tras probar en staging, AjAgregar): the invoice from the files, the photo from the camera,
+ * or none for now. `later` is null where a receipt is what is missing (adding it to one kept, or from the sheet).
+ */
+function ReceiptQuestion({ title, problem, busy, later, onInvoice, onPhoto, onClose }: {
+  title: string;
+  problem: string | null;
+  busy: boolean;
+  later: { line: string; onPress: () => void } | null;
+  onInvoice: () => void;
+  onPhoto: () => void;
+  onClose: () => void;
+}) {
+  const theme = useTheme();
+  // While a receipt goes up, a second press does nothing.
+  const press = (go: () => void) => () => {
+    if (!busy) go();
+  };
+  const mark = (name: (typeof ICONS)[keyof typeof ICONS]) => (
+    <View style={[styles.mark, { backgroundColor: theme.soft }]}><Icon name={name} color={theme.onSoft} size={22} /></View>
+  );
+  const chevron = <Icon name={ICONS.chevron} color={theme.ink3} size={16} />;
+  return (
+    <Sheet fullScreen title={title} onClose={onClose}>
+      <View style={styles.ask}>
+        <Text accessibilityRole="header" style={[styles.question, { color: theme.ink }]}>¿Qué comprobante tiene?</Text>
+        <Text style={[styles.hint, { color: theme.ink2 }]}>Elija uno. Puede cambiarlo después.</Text>
+      </View>
+      <ListGroup>
+        <ListRow first title="Factura del SAT" subtitle="XML o PDF. Con el XML se llenan solos el monto, la fecha y el RFC." leading={mark(ICONS.document)} trailing={chevron} onPress={press(onInvoice)} />
+        <ListRow title="Foto del ticket" subtitle="Tome la foto o elíjala de sus Fotos." leading={mark(ICONS.camera)} trailing={chevron} onPress={press(onPhoto)} />
+        {later === null ? null : <ListRow title="Sin comprobante por ahora" subtitle={later.line} leading={mark(ICONS.receipt)} trailing={chevron} onPress={later.onPress} />}
+      </ListGroup>
+      {problem === null ? null : <Note kind="warn">{problem}</Note>}
+    </Sheet>
+  );
+}
+
 /** What a picked file becomes: the XML is the invoice; a photo or a PDF is the receipt. */
 function filesOf(file: PickedReceipt, note: string | null): Files {
   return file.kind === "xml" ? { receipt: null, invoice: file, note: null } : { receipt: file, invoice: null, note };
 }
 
 /**
- * «Agregar gasto»: the camera first (or Fotos, or the invoice's XML, or the receipt later), then the sheet. The sheet stays
- * mounted while the camera opens again, so what was written stays. With `attach`, the receipt goes to an expense already
+ * «Agregar gasto»: «¿Qué comprobante tiene?» first (the invoice from the files, the photo from the camera with «Elegir de
+ * Fotos» beside it, or none for now), then the sheet; cancelling the camera or the files goes back to the question. The sheet
+ * stays mounted while the question and the camera open again, so what was written stays. With `attach`, the receipt goes to an expense already
  * kept (or to an expense of an advance, with `request`), which needs signal; the face is asked by the call itself. When the
  * server asks why a line went past the policy, «¿Por qué se pasó?» is asked and the same files go again with it.
  */
@@ -83,7 +125,9 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
   const setSession = useSession((state) => state.setSession);
   const entries = useExpenseQueue((state) => state.entries);
   const [editing] = useState(() => (edit === null ? null : (entries.find((entry) => entry.id === edit.toLowerCase() && entry.state === "kept") ?? null)));
-  const [camera, setCamera] = useState(editing === null);
+  // A new expense, or a receipt for one kept, starts on the question; one being corrected, on its sheet.
+  const [choosing, setChoosing] = useState(editing === null);
+  const [camera, setCamera] = useState(false);
   const [files, setFiles] = useState<Files | null>(() => (editing === null ? null : filesOfEntry(editing)));
   const [problem, setProblem] = useState<string | null>(null);
   const [pdfNote, setPdfNote] = useState<string | null>(null);
@@ -131,6 +175,7 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
     }
     setFiles(filesOf(file, note));
     setCamera(false);
+    setChoosing(false);
   }
 
   async function fromPhotos(opening = false) {
@@ -194,30 +239,26 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
     );
   }
 
-  const first = files === null;
   const extras = (
     <>
       {problem === null ? null : <Text style={styles.problem}>{problem}</Text>}
-      <Button title="Fotos" kind="secondary" glass disabled={busy} onPress={() => void fromPhotos()} />
-      {attach === null ? (
-        <Button title="Factura XML" kind="secondary" glass disabled={busy} onPress={() => void fromFiles()} />
-      ) : (
-        <Button title="Elegir archivo (XML o PDF)" kind="secondary" glass disabled={busy} onPress={() => void fromFiles()} />
-      )}
-      {attach === null && first ? (
-        <Button title="Agregar comprobante después" kind="plain" glass onPress={() => {
-          setFiles({ receipt: null, invoice: null, note: null });
-          setProblem(null);
-          setCamera(false);
-        }} />
-      ) : null}
+      <Button title="Elegir de Fotos" kind="secondary" glass disabled={busy} onPress={() => void fromPhotos()} />
     </>
   );
+  // «Sin comprobante por ahora» only where nothing was chosen yet for a new expense.
+  const later = attach === null && files === null ? {
+    line: advance === null ? "Lo agrega antes de pedir el reembolso." : "Lo agrega antes de enviar la comprobación.",
+    onPress: () => {
+      setFiles({ receipt: null, invoice: null, note: null });
+      setProblem(null);
+      setChoosing(false);
+    },
+  } : null;
 
   return (
     <View style={styles.flow}>
       {files === null ? null : (
-        <View style={camera ? styles.hidden : styles.flow}>
+        <View style={camera || choosing ? styles.hidden : styles.flow}>
           <CaptureSheet
             session={session}
             company={company}
@@ -230,7 +271,7 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
             editing={editing}
             onAddReceipt={() => {
               setProblem(null);
-              setCamera(true);
+              setChoosing(true);
             }}
             onAddPdf={() => void addPdf()}
             onClose={onDone}
@@ -238,6 +279,24 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
           />
         </View>
       )}
+      {choosing && !camera ? (
+        <ReceiptQuestion
+          title={attach === null && files === null ? "Agregar gasto" : "Agregar comprobante"}
+          problem={problem}
+          busy={busy}
+          later={later}
+          onInvoice={() => void fromFiles()}
+          onPhoto={() => {
+            setProblem(null);
+            setCamera(true);
+          }}
+          onClose={() => {
+            setProblem(null);
+            if (files === null) onDone();
+            else setChoosing(false);
+          }}
+        />
+      ) : null}
       {camera ? (
         <DocumentCamera
           reason={REASON}
@@ -247,8 +306,8 @@ export function CaptureFlow({ session, company, timezone, expenses, attach, requ
             take({ uri, name: "comprobante.jpg", kind: "photo", size: null, pixels: size.width * size.height, mimeType: "image/jpeg" }, `Tomada hoy a las ${stampParts(new Date(), timezone).time}`);
           }}
           onCancel={() => {
-            if (first || attach !== null) onDone();
-            else setCamera(false);
+            setProblem(null);
+            setCamera(false);
           }}
         />
       ) : null}
@@ -297,5 +356,9 @@ export default function CaptureScreen() {
 const styles = StyleSheet.create({
   flow: { flex: 1 },
   hidden: { display: "none" },
+  ask: { gap: 4, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  question: { fontSize: 28, lineHeight: 34, fontWeight: "700" },
+  hint: { fontSize: 15, lineHeight: 20 },
+  mark: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   problem: { color: "#FFFFFF", fontSize: 15, lineHeight: 20, textAlign: "center" },
 });

@@ -78,19 +78,52 @@ beforeEach(() => {
 });
 
 describe("CaptureFlow", () => {
-  it("opens the camera first, with Fotos, the invoice's XML and «later»", async () => {
+  // Staging test of Dec 13: the camera opened with every option over it. Now it asks first, and opens only what it takes.
+  it("asks first which receipt it has: the SAT invoice, a photo of the ticket, or none for now", async () => {
     await open();
 
-    expect(screen.getByText("Comprobante del gasto. Que se lean el total y la fecha.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Fotos" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Factura XML" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Agregar comprobante después" })).toBeTruthy();
+    expect(screen.getByText("¿Qué comprobante tiene?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Factura del SAT" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Foto del ticket" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sin comprobante por ahora" })).toBeTruthy();
+    expect(screen.queryByText("Comprobante del gasto. Que se lean el total y la fecha.")).toBeNull();
     expect(screen.queryByText("Nuevo gasto")).toBeNull();
+  });
+
+  it("opens the camera for the photo of the ticket, with only «Elegir de Fotos» beside it", async () => {
+    await open();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
+
+    expect(screen.getByText("Comprobante del gasto. Que se lean el total y la fecha.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Elegir de Fotos" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Factura XML" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Agregar comprobante después" })).toBeNull();
+  });
+
+  it("goes back to the question when the camera or the files are cancelled, and closes from the question", async () => {
+    jest.mocked(pickFile).mockResolvedValue(null);
+    await open();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar la cámara" }));
+    expect(screen.getByText("¿Qué comprobante tiene?")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Factura del SAT" }));
+    await waitFor(() => {
+      expect(pickFile).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText("¿Qué comprobante tiene?")).toBeTruthy();
+    expect(onDone).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it("goes from the photo to the sheet, with when it was taken", async () => {
     await open();
 
+    await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
     await fireEvent.press(screen.getByRole("button", { name: "Tomar foto" }));
 
     expect(screen.getByText("Nuevo gasto")).toBeTruthy();
@@ -101,7 +134,7 @@ describe("CaptureFlow", () => {
   it("goes to the sheet without a receipt", async () => {
     await open();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante después" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sin comprobante por ahora" }));
 
     expect(screen.getByText("Sin comprobante")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Guardar sin comprobante" })).toBeTruthy();
@@ -111,10 +144,21 @@ describe("CaptureFlow", () => {
     jest.mocked(pickFromPhotos).mockResolvedValue(HEAVY);
     await open();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir de Fotos" }));
 
     expect(await screen.findByText(/La foto debe pesar menos de/)).toBeTruthy();
     expect(screen.queryByText("Nuevo gasto")).toBeNull();
+  });
+
+  it("says on the question when the invoice picked is not a file it takes", async () => {
+    jest.mocked(pickFile).mockResolvedValue("unknown");
+    await open();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Factura del SAT" }));
+
+    expect(await screen.findByText("Elija una foto JPG o PNG, un PDF o el XML de su factura.")).toBeTruthy();
+    expect(screen.getByText("¿Qué comprobante tiene?")).toBeTruthy();
   });
 
   it("reads the XML with signal and fills the sheet", async () => {
@@ -122,7 +166,7 @@ describe("CaptureFlow", () => {
     jest.mocked(readInvoice).mockResolvedValue({ kind: "read", invoice: { issuer: "Gasolinera Los Altos", issuedOn: "2026-10-30", total: "1100.00", categoryId: "c-food", forCompany: true } });
     await open();
 
-    await fireEvent.press(screen.getByRole("button", { name: "Factura XML" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Factura del SAT" }));
 
     expect(await screen.findByText("Leído de su factura")).toBeTruthy();
     expect(screen.getByLabelText("¿Cuánto pide?").props.value).toBe("1100.00");
@@ -131,7 +175,7 @@ describe("CaptureFlow", () => {
   it("adds the invoice's PDF from the files, and says when what was picked is not one", async () => {
     jest.mocked(pickFile).mockResolvedValueOnce(XML).mockResolvedValueOnce(PHOTO).mockResolvedValueOnce({ ...PHOTO, uri: "file:///cache/f.pdf", name: "FAC-1.pdf", kind: "pdf" });
     await open(null, { ...DATA, offline: true });
-    await fireEvent.press(screen.getByRole("button", { name: "Factura XML" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Factura del SAT" }));
 
     await fireEvent.press(await screen.findByRole("button", { name: "Agregar el PDF de la factura" }));
     expect(await screen.findByText("Elija el PDF de su factura.")).toBeTruthy();
@@ -145,7 +189,7 @@ describe("CaptureFlow", () => {
     jest.mocked(pickFile).mockResolvedValue(XML);
     await open(null, { ...DATA, offline: true });
 
-    await fireEvent.press(screen.getByRole("button", { name: "Factura XML" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Factura del SAT" }));
 
     expect(await screen.findByText("¿Qué día?")).toBeTruthy();
     expect(screen.getByLabelText("¿Cuánto pagó?")).toBeTruthy();
@@ -157,7 +201,7 @@ describe("CaptureFlow", () => {
     jest.mocked(keepExpense).mockResolvedValue(jest.requireActual<typeof import("../../../lib/expenses-offline/entry")>("../../../lib/expenses-offline/entry").newEntry({ id: "x", owner: "k", createdAt: 1, target: { kind: "pending" }, fields: { amount: "450.00", categoryId: "c-food", spentOn: "2026-11-05", description: "", overrunReason: "" }, files: { invoice: null, receipt: null } }));
     try {
       await open(null, { ...DATA, offline: true });
-      await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante después" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Sin comprobante por ahora" }));
       await fireEvent.press(screen.getByRole("radio", { name: "Alimentos" }));
       await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "450");
       await fireEvent.press(screen.getByRole("button", { name: "Guardar sin comprobante" }));
@@ -171,27 +215,40 @@ describe("CaptureFlow", () => {
     }
   });
 
-  it("goes back to the camera from the sheet and keeps what was written", async () => {
+  it("goes back to the question from the sheet, with only the receipts, and keeps what was written", async () => {
     await open();
-    await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante después" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sin comprobante por ahora" }));
     await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "450");
 
     await fireEvent.press(screen.getByRole("button", { name: "Agregar el comprobante" }));
-    expect(screen.getByRole("button", { name: "Fotos" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Agregar comprobante después" })).toBeNull();
+    expect(screen.getByText("¿Qué comprobante tiene?")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sin comprobante por ahora" })).toBeNull();
+    await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
     await fireEvent.press(screen.getByRole("button", { name: "Tomar foto" }));
 
     expect(screen.getByText("Foto del ticket")).toBeTruthy();
     expect(screen.getByLabelText("¿Cuánto pagó?").props.value).toBe("450");
   });
 
-  it("closes when the first camera is cancelled, and when it is saved", async () => {
+  it("goes back to the sheet when the question is closed from it", async () => {
+    await open();
+    await fireEvent.press(screen.getByRole("button", { name: "Sin comprobante por ahora" }));
+    await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "450");
+    await fireEvent.press(screen.getByRole("button", { name: "Agregar el comprobante" }));
+
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(onDone).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("¿Cuánto pagó?").props.value).toBe("450");
+  });
+
+  it("closes when the question is closed, and when it is saved", async () => {
     jest.mocked(keepExpense).mockResolvedValue(jest.requireActual<typeof import("../../../lib/expenses-offline/entry")>("../../../lib/expenses-offline/entry").newEntry({ id: "x", owner: "k", createdAt: 1, target: { kind: "pending" }, fields: { amount: "450.00", categoryId: "c-food", spentOn: "2026-11-02", description: "", overrunReason: "" }, files: { invoice: null, receipt: null } }));
     await open();
-    await fireEvent.press(screen.getByRole("button", { name: "Cancelar la cámara" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
     expect(onDone).toHaveBeenCalledTimes(1);
 
-    await fireEvent.press(screen.getByRole("button", { name: "Agregar comprobante después" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sin comprobante por ahora" }));
     await fireEvent.press(screen.getByRole("radio", { name: "Alimentos" }));
     await fireEvent.changeText(screen.getByLabelText("¿Cuánto pagó?"), "450");
     await fireEvent.press(screen.getByRole("button", { name: "Guardar sin comprobante" }));
@@ -243,10 +300,12 @@ describe("CaptureFlow", () => {
       expect(screen.queryByText("Comprobante del gasto. Que se lean el total y la fecha.")).toBeNull();
     });
 
-    it("goes back to the camera to change its receipt", async () => {
+    it("asks again which receipt to change it for", async () => {
       await edit("e-1");
 
       await fireEvent.press(screen.getByRole("button", { name: "Cambiar el comprobante" }));
+      expect(screen.getByText("¿Qué comprobante tiene?")).toBeTruthy();
+      await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
 
       expect(screen.getByText("Comprobante del gasto. Que se lean el total y la fecha.")).toBeTruthy();
     });
@@ -266,7 +325,8 @@ describe("CaptureFlow", () => {
     async function replace() {
       jest.mocked(pickFromPhotos).mockResolvedValue(PHOTO);
       await render(<CaptureFlow session={SESSION} company="Alba del Bajío" timezone="America/Mexico_City" expenses={DATA} attach="l-1" request="r-1" onDone={onDone} onAttached={onAttached} />);
-      await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Elegir de Fotos" }));
     }
 
     it("asks why it went past the policy when the server does, and sends it again with the same files", async () => {
@@ -307,14 +367,16 @@ describe("CaptureFlow", () => {
   });
 
   describe("adding the receipt to an expense kept", () => {
-    it("offers the camera, Fotos and a file, and adds it without asking for the face again", async () => {
+    it("asks only for the invoice or the photo, and adds it without asking for the face again", async () => {
       jest.mocked(pickFromPhotos).mockResolvedValue(PHOTO);
       jest.mocked(attachPendingReceipt).mockResolvedValue({ kind: "saved", pending: { ...KEPT, id: "d-1" } });
       await open("d-1");
 
-      expect(screen.getByRole("button", { name: "Elegir archivo (XML o PDF)" })).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Agregar comprobante después" })).toBeNull();
-      await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+      expect(screen.getByText("¿Qué comprobante tiene?")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Factura del SAT" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Sin comprobante por ahora" })).toBeNull();
+      await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Elegir de Fotos" }));
 
       await waitFor(() => {
         expect(onAttached).toHaveBeenCalled();
@@ -328,7 +390,7 @@ describe("CaptureFlow", () => {
       jest.mocked(attachPendingReceipt).mockResolvedValue({ kind: "saved", pending: { ...KEPT, id: "d-1" } });
       await open("d-1");
 
-      await fireEvent.press(screen.getByRole("button", { name: "Elegir archivo (XML o PDF)" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Factura del SAT" }));
 
       await waitFor(() => {
         expect(attachPendingReceipt).toHaveBeenCalledWith(SESSION, "d-1", { invoice: XML, receipt: null });
@@ -339,15 +401,16 @@ describe("CaptureFlow", () => {
       jest.mocked(pickFromPhotos).mockResolvedValue(PHOTO);
       jest.mocked(attachPendingReceipt).mockRejectedValueOnce(new ApiError("cancelled", 0)).mockResolvedValueOnce({ kind: "refused", fields: { receipt: "La foto no se puede leer." } });
       await open("d-1");
+      await fireEvent.press(screen.getByRole("button", { name: "Foto del ticket" }));
 
-      await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Elegir de Fotos" }));
       await waitFor(() => {
         expect(attachPendingReceipt).toHaveBeenCalledTimes(1);
       });
       expect(onAttached).not.toHaveBeenCalled();
-      expect(screen.getByRole("button", { name: "Fotos" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Elegir de Fotos" })).toBeTruthy();
 
-      await fireEvent.press(screen.getByRole("button", { name: "Fotos" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Elegir de Fotos" }));
       expect(await screen.findByText("La foto no se puede leer.")).toBeTruthy();
       expect(onAttached).not.toHaveBeenCalled();
     });
@@ -356,7 +419,7 @@ describe("CaptureFlow", () => {
       await open("d-1", { ...DATA, offline: true });
 
       expect(screen.getByText("Para agregar el comprobante hace falta señal. Inténtelo cuando vuelva.")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: "Fotos" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Foto del ticket" })).toBeNull();
       await fireEvent.press(screen.getByRole("button", { name: "Cancelar" }));
       expect(onDone).toHaveBeenCalled();
     });
