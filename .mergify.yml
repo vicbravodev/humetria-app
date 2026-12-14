@@ -2,11 +2,15 @@
 #
 # Nothing is queued on its own: a pull request enters the queue only when vicbravodev comments
 # "@mergifyio queue" on it (or ticks the queue checkbox Mergify posts, which obeys the same restriction).
-# Mergify then merges main into the branch, waits for the check `ci` on that commit and merges the pull
-# request with a merge commit, the same kind of merge main already has.
 #
-# The checks run on the pull request itself, with no draft pull requests, only while max_parallel_checks is 1
-# and merge_conditions are identical to queue_conditions: keep both in sync.
+# Batches: Mergify waits up to batch_max_wait_time after the first pull request enters the queue, takes up to
+# batch_size of them, pushes them together on top of main to a mergify/merge-queue/ branch and opens a draft pull
+# request for it, so .github/workflows/ci.yml runs once for the whole batch on its pull_request event. When `ci`
+# passes there, every pull request of the batch is merged with its own merge commit; when it fails, Mergify splits the
+# batch to find the one that broke it, takes that one out and merges the rest. The queued branches are not touched.
+#
+# merge_conditions leave out -draft: the batch's checks are evaluated on that draft pull request.
+# max_parallel_checks stays at 1: one batch is tested at a time and no CI is spent on batches stacked speculatively.
 #
 # `ci` is the job of .github/workflows/ci.yml (tests, types and lint).
 merge_queue:
@@ -15,14 +19,14 @@ merge_queue:
 queue_rules:
   - name: default
     merge_method: merge
-    update_method: merge
+    batch_size: 5
+    batch_max_wait_time: 2 min
     queue_conditions:
       - base = main
       - -draft
       - check-success = ci
     merge_conditions:
       - base = main
-      - -draft
       - check-success = ci
 
 commands_restrictions:
