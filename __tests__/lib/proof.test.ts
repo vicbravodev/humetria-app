@@ -2,7 +2,7 @@ import { authenticateAsync } from "expo-local-authentication";
 
 import { ApiError } from "../../lib/api";
 import { readDevice, signIn } from "../../lib/auth";
-import { withProof } from "../../lib/proof";
+import { confirmLocally, NotSentError, withFreshProof, withProof } from "../../lib/proof";
 
 jest.mock("expo-local-authentication", () => ({ authenticateAsync: jest.fn() }));
 jest.mock("../../lib/auth", () => ({ readDevice: jest.fn(), signIn: jest.fn() }));
@@ -73,5 +73,90 @@ describe("withProof", () => {
 
     await expect(withProof(session, run, jest.fn())).rejects.toBe(refusal);
     expect(authenticateAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("withFreshProof", () => {
+  const PROMPT = "Confirme que es usted para pedir el reembolso";
+
+  it("always asks for the finger or face first, opens a fresh session and runs once with it", async () => {
+    const run = jest.fn().mockResolvedValue("sent");
+    const onRenewed = jest.fn().mockResolvedValue(undefined);
+
+    await expect(withFreshProof(session, run, onRenewed, PROMPT)).resolves.toBe("sent");
+
+    expect(authenticateAsync).toHaveBeenCalledWith({ promptMessage: PROMPT });
+    expect(signIn).toHaveBeenCalledWith("acme", "key-1");
+    expect(onRenewed).toHaveBeenCalledWith({ ...session, token: "new" });
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledWith("new");
+    expect(jest.mocked(onRenewed).mock.invocationCallOrder[0]).toBeLessThan(jest.mocked(run).mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it("lets a key in the hardware ask for the face itself, with the step's words", async () => {
+    jest.mocked(readDevice).mockResolvedValue({ ...device, privateKey: "", hardware: true });
+    const run = jest.fn().mockResolvedValue("sent");
+
+    await expect(withFreshProof(session, run, jest.fn().mockResolvedValue(undefined), PROMPT)).resolves.toBe("sent");
+
+    expect(authenticateAsync).not.toHaveBeenCalled();
+    expect(signIn).toHaveBeenCalledWith("acme", "key-1", PROMPT);
+    expect(run).toHaveBeenCalledWith("new");
+  });
+
+  it("says «Confirme que es usted» when the step gives no words", async () => {
+    await withFreshProof(session, jest.fn().mockResolvedValue("sent"), jest.fn().mockResolvedValue(undefined));
+
+    expect(authenticateAsync).toHaveBeenCalledWith({ promptMessage: "Confirme que es usted" });
+  });
+
+  it("asks nothing of the server when the person cancels", async () => {
+    jest.mocked(authenticateAsync).mockResolvedValue({ success: false, error: "user_cancel" });
+    const run = jest.fn();
+
+    await expect(withFreshProof(session, run, jest.fn(), PROMPT)).rejects.toMatchObject({ code: "cancelled" });
+
+    expect(signIn).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("says nothing went when the signal fails while the session is renewed, before the request", async () => {
+    jest.mocked(signIn).mockRejectedValue(new ApiError("network_error", 0));
+    const run = jest.fn();
+
+    const failure: unknown = await withFreshProof(session, run, jest.fn(), PROMPT).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(NotSentError);
+    expect(failure).toMatchObject({ code: "network_error" });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("leaves a failure of the request itself as it came: it may have gone", async () => {
+    const run = jest.fn().mockRejectedValue(new ApiError("network_error", 0));
+
+    const failure: unknown = await withFreshProof(session, run, jest.fn().mockResolvedValue(undefined), PROMPT).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ code: "network_error" });
+    expect(failure).not.toBeInstanceOf(NotSentError);
+  });
+
+  it("asks for a new invitation when the phone has no key", async () => {
+    jest.mocked(readDevice).mockResolvedValue(null);
+    const run = jest.fn();
+
+    await expect(withFreshProof(session, run, jest.fn(), PROMPT)).rejects.toMatchObject({ code: "key_unusable" });
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("confirmLocally", () => {
+  it("says whether the person confirmed with the finger or face, asking nothing of the server", async () => {
+    await expect(confirmLocally("Confirme que es usted para guardar el gasto")).resolves.toBe(true);
+    expect(authenticateAsync).toHaveBeenCalledWith({ promptMessage: "Confirme que es usted para guardar el gasto" });
+
+    jest.mocked(authenticateAsync).mockResolvedValue({ success: false, error: "user_cancel" });
+    await expect(confirmLocally("Confirme que es usted para guardar el gasto")).resolves.toBe(false);
+
+    expect(signIn).not.toHaveBeenCalled();
   });
 });

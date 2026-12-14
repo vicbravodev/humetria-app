@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Alert, type AlertButton } from "react-native";
+import { Alert, type AlertButton, Platform } from "react-native";
 
 import { ArrivalSwitch } from "../../../components/account/arrival-switch";
 import { ApiError } from "../../../lib/api";
@@ -45,10 +45,20 @@ async function press(text: string) {
   });
 }
 
-/** Turns it on as the person does: the switch, then «Continuar» on the notice. */
+/** Turns it on as the person does: the switch, then «Continuar» on the notice where there is one (Android). */
 async function turnOn() {
   await toggle(true);
   await press("Continuar");
+}
+
+/** Runs the steps with Android's rules, then gives the platform back: the switch is drawn as on iPhone throughout. */
+async function asAndroid(steps: () => Promise<void>) {
+  const os = jest.replaceProperty(Platform, "OS", "android");
+  try {
+    await steps();
+  } finally {
+    os.restore();
+  }
 }
 
 describe("Recordarme marcar al llegar", () => {
@@ -112,7 +122,7 @@ describe("Recordarme marcar al llegar", () => {
   // location is used with the app closed and for what.
   it("tells, before the system asks, that the location is used with the app closed and only for the reminder", async () => {
     await render(<ArrivalSwitch session={SESSION} />);
-    await toggle(true);
+    await asAndroid(() => toggle(true));
 
     expect(alert).toHaveBeenCalledWith(
       "Recordarme marcar al llegar",
@@ -125,12 +135,25 @@ describe("Recordarme marcar al llegar", () => {
 
   it("asks nothing of the system and stays off when the person says «Ahora no»", async () => {
     await render(<ArrivalSwitch session={SESSION} />);
-    await toggle(true);
-    await press("Ahora no");
+    await asAndroid(async () => {
+      await toggle(true);
+      await press("Ahora no");
+    });
 
     expect(fetchPunch).not.toHaveBeenCalled();
     expect(turnArrival).not.toHaveBeenCalled();
     expect(screen.getByRole("switch", { checked: false })).toBeTruthy();
+  });
+
+  // App Review 5.1.1(iv): on iPhone no screen of the app may come before the system's prompt with a way to decline or words
+  // that steer the answer; the system's own prompt, with the purpose string, says what the location is for.
+  it("goes straight to the system's prompt on iPhone, with no notice of its own", async () => {
+    await render(<ArrivalSwitch session={SESSION} />);
+    await toggle(true);
+
+    expect(alert).not.toHaveBeenCalled();
+    expect(fetchPunch).toHaveBeenCalledWith("alba", "s-1");
+    expect(turnArrival).toHaveBeenCalledWith("alba", true, ZONES);
   });
 
   it("turns off without the notice", async () => {

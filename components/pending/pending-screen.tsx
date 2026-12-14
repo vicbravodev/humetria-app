@@ -30,6 +30,7 @@ const ICON: Record<TaskIcon, (typeof ICONS)[keyof typeof ICONS]> = {
   calendar: ICONS.calendar,
   folder: ICONS.folder,
   umbrella: ICONS.umbrella,
+  receipt: ICONS.receipt,
   external: ICONS.external,
 };
 

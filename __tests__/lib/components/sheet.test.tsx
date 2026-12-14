@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { Platform, Text } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { Sheet } from "../../../lib/components/Sheet";
 
@@ -66,4 +67,30 @@ it("shrinks a long title on iPhone before cutting it, so the day's number stays 
   const title = screen.getByText("Corregir martes 1");
   expect(title.props.adjustsFontSizeToFit).toBe(true);
   expect(title.props.minimumFontScale).toBe(0.7);
+});
+
+describe("Sheet's top under the status bar (full-screen «Nuevo gasto» and «Un gasto»)", () => {
+  const frame = { x: 0, y: 0, width: 393, height: 852 };
+  const NOTCH = { frame, insets: { top: 59, left: 0, right: 0, bottom: 34 } };
+
+  async function renderIn(fullScreen: boolean) {
+    jest.replaceProperty(Platform, "OS", "ios");
+    await render(
+      <SafeAreaProvider initialMetrics={NOTCH}>
+        <Sheet fullScreen={fullScreen} title="Nuevo gasto" onClose={jest.fn()}>
+          <Text>Contenido</Text>
+        </Sheet>
+      </SafeAreaProvider>,
+    );
+  }
+
+  it("over the whole screen keeps «Cancelar» and the title below the clock and the Dynamic Island", async () => {
+    await renderIn(true);
+    expect(screen.getByTestId("sheet")).toHaveStyle({ paddingTop: 59 });
+  });
+
+  it("as the system's page sheet adds nothing on top: the system already sits it below the status bar", async () => {
+    await renderIn(false);
+    expect(screen.getByTestId("sheet")).toHaveStyle({ paddingTop: 0 });
+  });
 });

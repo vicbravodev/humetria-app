@@ -110,6 +110,16 @@ describe("Mi ingreso", () => {
     expect(await screen.findByText("Firmado")).toBeTruthy();
   });
 
+  it("opens the file without a first day and says RH still has to set it, not an error", async () => {
+    jest.mocked(fetchOnboarding).mockResolvedValue({ ...ONBOARDING, startsOn: null });
+    await renderOnboarding();
+
+    expect(await screen.findByText("Fecha de ingreso")).toBeTruthy();
+    expect(screen.getByText("Falta que Recursos Humanos la registre")).toBeTruthy();
+    expect(screen.queryByText(/Algo salió mal/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Completar mis datos" })).toBeTruthy();
+  });
+
   it("leaves out the contract where the person has none", async () => {
     jest.mocked(fetchOnboarding).mockResolvedValue({ ...ONBOARDING, contractSheet: null });
     await renderOnboarding();

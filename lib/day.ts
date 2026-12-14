@@ -276,3 +276,12 @@ export function stampParts(at: Date, timezone: string): { time: string; date: st
 export function localDate(at: Date, timezone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
 }
+
+/**
+ * «Hoy» of a copy read without signal: the copy says the day it was read, which may be days ago; the phone's clock, where
+ * the company is, says today. The later of the two, so a clock set back never moves the copy's day back.
+ */
+export function offlineToday(copy: string, now: Date, timezone: string): string {
+  const phone = localDate(now, timezone);
+  return phone > copy ? phone : copy;
+}

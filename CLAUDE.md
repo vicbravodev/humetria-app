@@ -64,6 +64,14 @@ de la API se hace primero allá, con su contrato, y la app lo sigue; nunca se in
 - `npm run types:check` limpio
 - `npm run lint` limpio
 - PR con CI en verde antes de merge a `main`
+- Todo cambio visual se valida en **iPhone y Android, en modo claro y oscuro**, antes de dar el PR por terminado: las cuatro
+  combinaciones, en teléfono o simulador, y se dice en el PR cuáles se vieron. iPhone y Android no usan los mismos tonos (en
+  iPhone el Sheet es del color de la tarjeta): un campo o recuadro del color de su fondo no se ve (así salieron los campos de
+  «Sus datos» el 2026-12-11). Los tests que dependen del color corren en las dos plataformas y los dos modos.
+- Pantallas previas a un permiso del sistema (App Review 5.1.1(iv)): un solo botón, «Continuar», que abre la pregunta del
+  sistema; sin «Cancelar», «Ahora no» ni cerrar, y sin palabras que digan qué responder («Permitir», «permita»). La salida
+  aparece solo cuando el sistema ya no pregunta (ir a Ajustes). El aviso previo que pide Google Play va solo en Android.
+- Los textos de permiso de `app.json` nombran todos los usos de ese permiso (App Review 5.1.1(ii)).
 
 ## Despliegue y actualizaciones (OTA)
 

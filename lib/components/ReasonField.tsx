@@ -3,6 +3,8 @@ import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { spacing, useTheme } from "../tokens";
 
 interface ReasonFieldProps {
+  /** What it asks: «Motivo» unless said («¿Por qué se pasó?»). */
+  label?: string;
   value: string;
   onChange: (text: string) => void;
   placeholder: string;
@@ -11,23 +13,27 @@ interface ReasonFieldProps {
 }
 
 /** «Motivo»: free text with its limits said, never counted against the person before they write. */
-export function ReasonField({ value, onChange, placeholder, min, max }: ReasonFieldProps) {
+export function ReasonField({ label = "Motivo", value, onChange, placeholder, min, max }: ReasonFieldProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
   const short = value.trim().length > 0 && value.trim().length < min;
 
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: theme.mutedForeground }]}>Motivo</Text>
+      <Text style={[styles.label, { color: theme.mutedForeground }]}>{label}</Text>
       <TextInput
-        accessibilityLabel="Motivo"
+        accessibilityLabel={label}
         multiline
         maxLength={max}
         placeholder={placeholder}
         placeholderTextColor={theme.mutedForeground}
         value={value}
         onChangeText={onChange}
-        style={[styles.input, { color: theme.foreground, backgroundColor: android ? theme.container : theme.card, borderRadius: android ? 16 : 26 }]}
+        style={[
+          styles.input,
+          { color: theme.foreground, backgroundColor: theme.container, borderRadius: android ? 16 : 26 },
+          { borderWidth: 1, borderColor: short ? theme.danger : theme.outline },
+        ]}
       />
       {short ? <Text style={[styles.help, { color: theme.danger }]}>{`Escriba al menos ${String(min)} letras.`}</Text> : null}
     </View>

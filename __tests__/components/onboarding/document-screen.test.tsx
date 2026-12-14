@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { getDocumentAsync } from "expo-document-picker";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import { router } from "expo-router";
 
@@ -18,18 +19,22 @@ jest.mock("expo-secure-store", () => ({
   setItemAsync: jest.fn(() => Promise.resolve()),
   deleteItemAsync: jest.fn(() => Promise.resolve()),
 }));
-jest.mock("expo-image-picker", () => ({ launchImageLibraryAsync: jest.fn() }));
+jest.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: jest.fn(),
+  UIImagePickerPreferredAssetRepresentationMode: { Automatic: "automatic", Compatible: "compatible", Current: "current" },
+}));
+jest.mock("expo-document-picker", () => ({ getDocumentAsync: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { back: jest.fn() }, useLocalSearchParams: () => ({ id: "d-2" }) }));
 jest.mock("../../../lib/onboarding", () => ({
   ...jest.requireActual<typeof import("../../../lib/onboarding")>("../../../lib/onboarding"),
   fetchOnboarding: jest.fn(),
   uploadDocument: jest.fn(),
 }));
-jest.mock("../../../components/onboarding/document-camera", () => {
+jest.mock("../../../components/camera/document-camera", () => {
   const { Pressable, Text } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
-    DocumentCamera: ({ onTaken }: { onTaken: (uri: string) => void }) => (
-      <Pressable accessibilityRole="button" onPress={() => {
+    DocumentCamera: ({ reason, onTaken }: { reason: string; onTaken: (uri: string) => void }) => (
+      <Pressable accessibilityRole="button" accessibilityHint={reason} onPress={() => {
         onTaken("file:///cache/photo-1.jpg");
       }}>
         <Text>Disparar</Text>
@@ -91,7 +96,8 @@ describe("Entregar un documento", () => {
     await renderDocument();
     await fireEvent.press(await screen.findByRole("button", { name: "Elegir de Fotos" }));
 
-    expect(launchImageLibraryAsync).toHaveBeenCalledWith({ mediaTypes: ["images"], quality: 0.7 });
+    // iOS hands HEIC from Fotos unless asked for the compatible copy: the server takes JPG or PNG only.
+    expect(launchImageLibraryAsync).toHaveBeenCalledWith({ mediaTypes: ["images"], quality: 0.7, preferredAssetRepresentationMode: "compatible" });
     expect(screen.getByLabelText("La foto que tomó")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
     expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), "d-2", { uri: "file:///photos/recibo.jpg", name: "comprobante-de-domicilio.jpg" }, expect.any(Function));
@@ -104,6 +110,13 @@ describe("Entregar un documento", () => {
 
     expect(screen.queryByLabelText("La foto que tomó")).toBeNull();
     expect(screen.getByRole("button", { name: "Tomar foto" })).toBeTruthy();
+  });
+
+  it("opens the camera saying it is for a document of the file", async () => {
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Tomar foto" }));
+
+    expect(screen.getByRole("button", { name: "Disparar" }).props.accessibilityHint).toBe("Para fotografiar su documento. Solo usa la cámara mientras toma la foto.");
   });
 
   it("lets the person take another photo before sending", async () => {
@@ -131,5 +144,57 @@ describe("Entregar un documento", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  it("sends a PDF the person already has in Files, named for the document", async () => {
+    jest.mocked(getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: "file:///cache/recibo.pdf", name: "recibo.pdf", size: 120_000, mimeType: "application/pdf", lastModified: 0 }] });
+    await renderDocument();
+    expect(await screen.findByText("Tome una foto de la hoja completa, sin reflejos y con buena luz, o elija una foto o un PDF que ya tenga. Solo se envía cuando usted lo decide.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir archivo (PDF)" }));
+
+    expect(screen.getByLabelText("El PDF que eligió")).toBeTruthy();
+    expect(screen.getByText("recibo.pdf")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
+    expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), "d-2", { uri: "file:///cache/recibo.pdf", name: "comprobante-de-domicilio.pdf" }, expect.any(Function));
+  });
+
+  it("opens Files again to choose another PDF before sending", async () => {
+    jest.mocked(getDocumentAsync)
+      .mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///cache/recibo.pdf", name: "recibo.pdf", size: 120_000, mimeType: "application/pdf", lastModified: 0 }] })
+      .mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///cache/otro.pdf", name: "otro.pdf", size: 90_000, mimeType: "application/pdf", lastModified: 0 }] });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir archivo (PDF)" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Elegir otro" }));
+
+    expect(await screen.findByText("otro.pdf")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Enviar" }));
+    expect(uploadDocument).toHaveBeenCalledWith(expect.anything(), "d-2", { uri: "file:///cache/otro.pdf", name: "comprobante-de-domicilio.pdf" }, expect.any(Function));
+  });
+
+  it("says which files it takes when the person picks the XML of an invoice", async () => {
+    jest.mocked(getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: "file:///cache/factura.xml", name: "factura.xml", size: 4_000, mimeType: "text/xml", lastModified: 0 }] });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir archivo (PDF)" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Elija un PDF o una foto JPG o PNG.");
+    expect(screen.getByRole("button", { name: "Tomar foto" })).toBeTruthy();
+  });
+
+  it("says which files it takes when the person picks a file of another kind", async () => {
+    jest.mocked(getDocumentAsync).mockResolvedValue({ canceled: false, assets: [{ uri: "file:///cache/acta.docx", name: "acta.docx", size: 4_000, mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", lastModified: 0 }] });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir archivo (PDF)" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Elija un PDF o una foto JPG o PNG.");
+  });
+
+  it("stays as it was when the person closes Files without choosing", async () => {
+    jest.mocked(getDocumentAsync).mockResolvedValue({ canceled: true, assets: null });
+    await renderDocument();
+    await fireEvent.press(await screen.findByRole("button", { name: "Elegir archivo (PDF)" }));
+
+    expect(screen.queryByLabelText("El PDF que eligió")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Tomar foto" })).toBeTruthy();
   });
 });

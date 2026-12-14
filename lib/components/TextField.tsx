@@ -11,12 +11,18 @@ interface TextFieldProps {
   accessibilityLabel?: string;
   capitals?: boolean;
   numeric?: boolean;
+  /** An amount with cents: the keyboard with the decimal point. */
+  decimal?: boolean;
   multiline?: boolean;
   maxLength?: number;
 }
 
-/** A labelled field, filled like the system's: what the server refused is said under it. */
-export function TextField({ label, value, onChange, error, accessibilityLabel, capitals = false, numeric = false, multiline = false, maxLength }: TextFieldProps) {
+/**
+ * A labelled field, filled like the system's: what the server refused is said under it. The fill is the container shade on
+ * both platforms: on iPhone the card's color made it vanish on a Sheet or a card, in light and dark. Its edge is the outline
+ * gray, so it still shows inside a group painted with the same fill («Gastos que incluye»); an error only turns it red.
+ */
+export function TextField({ label, value, onChange, error, accessibilityLabel, capitals = false, numeric = false, decimal = false, multiline = false, maxLength }: TextFieldProps) {
   const theme = useTheme();
   const android = Platform.OS === "android";
 
@@ -26,8 +32,8 @@ export function TextField({ label, value, onChange, error, accessibilityLabel, c
       <TextInput
         accessibilityLabel={accessibilityLabel ?? label}
         autoCapitalize={capitals ? "characters" : "sentences"}
-        autoCorrect={!capitals && !numeric}
-        keyboardType={numeric ? "number-pad" : "default"}
+        autoCorrect={!capitals && !numeric && !decimal}
+        keyboardType={decimal ? "decimal-pad" : numeric ? "number-pad" : "default"}
         multiline={multiline}
         {...(maxLength === undefined ? {} : { maxLength })}
         value={value}
@@ -35,8 +41,8 @@ export function TextField({ label, value, onChange, error, accessibilityLabel, c
         style={[
           styles.input,
           multiline ? styles.multiline : null,
-          { color: theme.foreground, backgroundColor: android ? theme.container : theme.card, borderRadius: android ? 16 : 14 },
-          error === undefined ? null : { borderWidth: 1, borderColor: theme.danger },
+          { color: theme.foreground, backgroundColor: theme.container, borderRadius: android ? 16 : 14 },
+          { borderWidth: 1, borderColor: error === undefined ? theme.outline : theme.danger },
         ]}
       />
       {error === undefined ? null : <Text style={[styles.error, { color: theme.danger }]}>{error}</Text>}

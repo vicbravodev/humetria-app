@@ -1,9 +1,10 @@
 import { dayPlan, type Day } from "./day";
 import { daySummary, hoursClock } from "./day-summary";
-import type { PendingItem } from "./pending";
+import { advanceTask, missingTask, teamTask } from "./expense-words";
+import type { ExpensesPending, PendingItem } from "./pending";
 
-export type TaskIcon = "clock" | "calendar" | "folder" | "umbrella" | "external";
-export type TaskRoute = "/week" | "/onboarding" | "/vacations";
+export type TaskIcon = "clock" | "calendar" | "folder" | "umbrella" | "receipt" | "external";
+export type TaskRoute = "/week" | "/onboarding" | "/vacations" | "/expenses" | `/expenses/${string}`;
 
 /** One card of Pendientes: what waits, said in a line, with its own button. */
 export interface PendingTask {
@@ -98,6 +99,25 @@ function sectionTask(item: PendingItem, week: WeekTotals | null): PendingTask {
   }
 }
 
+/** Gastos as cards (GV2Pendientes): the receipts missing open «Mis gastos», each advance opens itself, the team's the browser. */
+function expensesTasks(expenses: ExpensesPending): PendingTask[] {
+  const base = { primary: false, tone: "brand" as const };
+  const tasks: PendingTask[] = [];
+  const missing = missingTask(expenses);
+  if (missing !== null) {
+    tasks.push({ ...base, key: "expenses-missing", icon: "receipt", kicker: "Mis gastos", head: missing.title, body: missing.line, action: missing.action, tone: "warn", opens: { in: "app", route: "/expenses" } });
+  }
+  for (const advance of expenses.advances) {
+    const task = advanceTask(advance);
+    tasks.push({ ...base, key: `expenses-advance-${advance.id}`, icon: "receipt", kicker: "Anticipo", head: task.title, body: task.line, action: task.action, opens: { in: "app", route: `/expenses/${advance.id}` } });
+  }
+  if (expenses.teamWaiting > 0 && expenses.teamUrl !== null) {
+    const team = teamTask(expenses.teamWaiting);
+    tasks.push({ ...base, key: "expenses-team", icon: "external", kicker: "En el navegador", head: team.title, body: team.line, action: team.action, opens: { in: "web", url: expenses.teamUrl } });
+  }
+  return tasks;
+}
+
 /**
  * Pendientes as cards: today's exit first, then what the app does, then what opens in the browser. `hours`: whether the hours
  * may show now (Hoy hides them until a recent proof); without them the exit says only when the person came in, and the week
@@ -106,5 +126,5 @@ function sectionTask(item: PendingItem, week: WeekTotals | null): PendingTask {
 export function pendingTasks(items: readonly PendingItem[], day: Day | null, now: Date, hours: boolean, lastWeek: WeekTotals | null = null): PendingTask[] {
   const today = dayTask(day, now, hours);
   const week = hours ? lastWeek : null;
-  return [...(today === null ? [] : [today]), ...items.map((item) => sectionTask(item, week))];
+  return [...(today === null ? [] : [today]), ...items.flatMap((item) => (item.expenses === undefined ? [sectionTask(item, week)] : expensesTasks(item.expenses)))];
 }

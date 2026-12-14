@@ -1,19 +1,29 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { CameraAsk } from "./camera-ask";
 import { Button } from "../../lib/components/Button";
-import { spacing, useTheme } from "../../lib/tokens";
+import { spacing } from "../../lib/tokens";
 
 interface DocumentCameraProps {
-  onTaken: (uri: string) => void;
+  /** Why the camera, before the phone's question: what this screen photographs. */
+  reason: string;
+  /** How to frame the photo, over the camera. */
+  aim: string;
+  /** The photo on disk, with its size: a receipt checks its pixels against the server's limit. */
+  onTaken: (uri: string, size: { width: number; height: number }) => void;
   onCancel: () => void;
+  /**
+   * Other ways on, under the shutter (Fotos · Factura XML · Agregar comprobante después): once the camera works, or once the
+   * phone no longer asks; never before its question, where «Continuar» is the only button (App Review 5.1.1(iv)).
+   */
+  extras?: ReactNode;
 }
 
-/** The camera to photograph a whole page: the photo stays on the phone until the person sends it. */
-export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
-  const theme = useTheme();
+/** The camera to photograph a whole page (a document, a receipt): the photo stays on the phone until the person sends it. */
+export function DocumentCamera({ reason, aim, onTaken, onCancel, extras = null }: DocumentCameraProps) {
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
@@ -21,11 +31,13 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
 
   if (permission?.granted !== true) {
     return (
-      <View style={[styles.page, { paddingTop: insets.top + spacing.lg, backgroundColor: theme.background }]}>
-        <Text style={[styles.text, { color: theme.foreground }]}>Para fotografiar su documento, permita el acceso a la cámara.</Text>
-        <Button title="Permitir la cámara" onPress={() => void requestPermission()} />
-        <Button title="Cancelar" kind="plain" onPress={onCancel} />
-      </View>
+      <CameraAsk
+        reason={reason}
+        canAsk={permission?.canAskAgain !== false}
+        onAllow={() => void requestPermission()}
+        onCancel={onCancel}
+        extras={extras}
+      />
     );
   }
 
@@ -33,7 +45,7 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
     setBusy(true);
     try {
       const photo = await camera.current?.takePictureAsync({ quality: 0.7 });
-      if (photo !== undefined) onTaken(photo.uri);
+      if (photo !== undefined) onTaken(photo.uri, { width: photo.width, height: photo.height });
     } finally {
       setBusy(false);
     }
@@ -42,9 +54,10 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
   return (
     <View style={styles.camera}>
       <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" />
-      <Text style={[styles.aim, { paddingTop: insets.top + spacing.md }]}>Encuadre la hoja completa, con buena luz</Text>
+      <Text style={[styles.aim, { paddingTop: insets.top + spacing.md }]}>{aim}</Text>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + spacing.md }]}>
         <Button title="Tomar foto" disabled={busy} onPress={() => void take()} />
+        {extras}
         <Button title="Cancelar" kind="secondary" glass onPress={onCancel} />
       </View>
     </View>
@@ -52,8 +65,6 @@ export function DocumentCamera({ onTaken, onCancel }: DocumentCameraProps) {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: spacing.lg, gap: spacing.md },
-  text: { fontSize: 17, lineHeight: 24, fontWeight: "400" },
   camera: { flex: 1, backgroundColor: "#000000", justifyContent: "space-between" },
   aim: { color: "#FFFFFF", fontSize: 17, fontWeight: "600", textAlign: "center", paddingHorizontal: spacing.lg },
   bottom: { padding: spacing.lg, gap: spacing.sm },

@@ -16,9 +16,10 @@ function parsed(text: string | null): unknown {
  * The phone's store of offline marks, one per company, over AsyncStorage: the marks are signed already and the tickets are
  * good for one mark of this person only, so neither needs the keychain. The writes of a `transact` go in one call each
  * (set, then remove): a mark is written before the ticket it spent is forgotten, so a cut leaves a ticket, never a lost mark.
+ * `root` keeps another queue apart: «Por subir» of Gastos is `humetria-expenses`.
  */
-export function asyncStore(slug: string): KeyValueStore {
-  const prefix = `humetria-offline/${slug}/`;
+export function asyncStore(slug: string, root = "humetria-offline"): KeyValueStore {
+  const prefix = `${root}/${slug}/`;
   return {
     get: async (key) => parsed(await AsyncStorage.getItem(prefix + key)),
     entries: async (start) => {

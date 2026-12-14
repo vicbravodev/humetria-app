@@ -28,7 +28,7 @@ function logoOf(value: unknown): Logo | null {
   return typeof url === "string" && typeof width === "number" && typeof height === "number" ? { url, width, height } : null;
 }
 
-function companyOf(value: Record<string, unknown>, name: string): HomeCompany {
+export function companyOf(value: Record<string, unknown>, name: string): HomeCompany {
   const initials = value["initials"];
   return {
     name,
@@ -63,7 +63,7 @@ function isDay(value: unknown): value is RawDay {
   );
 }
 
-function isSection(value: unknown): value is HomeSection {
+export function isSection(value: unknown): value is HomeSection {
   return (
     isRecord(value) &&
     typeof value["key"] === "string" &&

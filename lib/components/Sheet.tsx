@@ -18,6 +18,8 @@ interface SheetProps {
   onClose: () => void;
   /** The step the form is for, at the top right (canvas «Corregir un día»: «Enviar»). */
   action?: SheetAction;
+  /** Presented over the whole screen (not as the system's page sheet): its bar sits below the clock and the Dynamic Island. */
+  fullScreen?: boolean;
   children: ReactNode;
 }
 
@@ -49,15 +51,18 @@ function AndroidBar({ title, onClose, action }: Omit<SheetProps, "children">) {
   );
 }
 
-/** A form over the tabs: the system's sheet on iOS with «Cancelar» on top, a full page with Material's bar on Android. */
-export function Sheet({ title, onClose, action, children }: SheetProps) {
+/**
+ * A form over the tabs: the system's sheet on iOS with «Cancelar» on top, a full page with Material's bar on Android. A page sheet
+ * (the system's «modal») starts below the status bar by itself; one over the whole screen (`fullScreen`) leaves the safe area on top.
+ */
+export function Sheet({ title, onClose, action, fullScreen = false, children }: SheetProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const android = Platform.OS === "android";
   const bar = { title, onClose, ...(action === undefined ? {} : { action }) };
 
   return (
-    <View style={[styles.sheet, { backgroundColor: android ? theme.page : theme.card, paddingTop: android ? insets.top : 0 }]}>
+    <View testID="sheet" style={[styles.sheet, { backgroundColor: android ? theme.page : theme.card, paddingTop: android || fullScreen ? insets.top : 0 }]}>
       {android ? <AndroidBar {...bar} /> : (
       <View style={styles.bar}>
         <Pressable accessibilityRole="button" hitSlop={8} style={styles.cancel} onPress={onClose}>

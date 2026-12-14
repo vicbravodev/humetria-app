@@ -1,4 +1,4 @@
-import { bandDate, bandLine, dayPlan, dayWorked, durationLabel, fullDate, greeting, longDate, shortStamp, stampParts, workedMinutes, type DayMark } from "../../lib/day";
+import { bandDate, bandLine, dayPlan, dayWorked, durationLabel, fullDate, greeting, longDate, offlineToday, shortStamp, stampParts, workedMinutes, type DayMark } from "../../lib/day";
 
 function mark(type: DayMark["type"], at: string, time: string): DayMark {
   return { type, at, time };
@@ -229,5 +229,19 @@ describe("stampParts", () => {
   it("gives the hour and the date of a stamp in the center's zone", () => {
     expect(stampParts(new Date("2026-12-09T14:58:00Z"), "America/Mexico_City")).toEqual({ time: "8:58", date: "9 dic 2026" });
     expect(stampParts(new Date("2026-12-10T05:30:00Z"), "America/Mexico_City")).toEqual({ time: "23:30", date: "9 dic 2026" });
+  });
+});
+
+describe("offlineToday: «Hoy» of a copy read days ago", () => {
+  it("is the phone's day in the company's time zone when the copy is older", () => {
+    expect(offlineToday("2026-11-02", new Date("2026-11-05T18:00:00Z"), "America/Mexico_City")).toBe("2026-11-05");
+  });
+
+  it("counts the day where the company is, not in UTC: 11 p.m. in México is still that day", () => {
+    expect(offlineToday("2026-11-02", new Date("2026-11-06T05:00:00Z"), "America/Mexico_City")).toBe("2026-11-05");
+  });
+
+  it("keeps the copy's day when the phone's clock is behind it", () => {
+    expect(offlineToday("2026-11-05", new Date("2026-11-02T18:00:00Z"), "America/Mexico_City")).toBe("2026-11-05");
   });
 });

@@ -1,5 +1,5 @@
 import type { WorkerSession } from "../types/worker";
-import { API_BASE, APP_VERSION, ApiError, apiFetch } from "./api";
+import { ApiError, apiFetch, apiUpload } from "./api";
 import { isRecord } from "./guards";
 import { withProof } from "./proof";
 import type { Stroke } from "./stroke";
@@ -22,7 +22,8 @@ export interface Beneficiary {
 }
 
 export interface Onboarding {
-  startsOn: string;
+  /** The first day; null while RH has not set the hire date nor an offer. */
+  startsOn: string | null;
   started: boolean;
   center: string | null;
   progress: { ready: number; total: number };
@@ -51,7 +52,7 @@ function path(slug: string, rest: string): string {
 }
 
 function isOnboarding(value: unknown): value is Onboarding {
-  return isRecord(value) && typeof value["startsOn"] === "string" && isRecord(value["progress"]) && Array.isArray(value["documents"])
+  return isRecord(value) && (typeof value["startsOn"] === "string" || value["startsOn"] === null) && isRecord(value["progress"]) && Array.isArray(value["documents"])
     && isRecord(value["identity"]) && isRecord(value["contract"]) && Array.isArray(value["maritalStatuses"]);
 }
 
@@ -67,25 +68,12 @@ export interface PickedFile {
   name: string;
 }
 
-async function upload(slug: string, token: string, id: string, file: PickedFile): Promise<unknown> {
-  let response: Response;
-  try {
-    // The photo the camera left on disk, read as a Blob: the standard form, with no React Native-only shape.
-    const blob = await (await fetch(file.uri)).blob();
-    const form = new FormData();
-    form.append("file", blob, file.name);
-    response = await fetch(`${API_BASE}${path(slug, `onboarding/documents/${encodeURIComponent(id)}`)}`, {
-      method: "POST",
-      headers: { Accept: "application/json", "X-App-Version": APP_VERSION, Authorization: `Bearer ${token}` },
-      credentials: "omit",
-      body: form,
-    });
-  } catch {
-    throw new ApiError("network_error", 0);
-  }
-  const payload: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new ApiError(isRecord(payload) && typeof payload["code"] === "string" ? payload["code"] : "unknown", response.status, payload);
-  return payload;
+/** The photo the camera left on disk, read as a Blob: the standard form, with no React Native-only shape. */
+async function documentForm(file: PickedFile): Promise<FormData> {
+  const blob = await (await fetch(file.uri)).blob();
+  const form = new FormData();
+  form.append("file", blob, file.name);
+  return form;
 }
 
 export type SaveResult = { kind: "saved" } | { kind: "refused"; fields: Record<string, string> };
@@ -100,7 +88,7 @@ function fieldsOf(error: unknown): Record<string, string> | null {
 /** Hands a document to RH; what the module refuses comes back by field, in the portal's words. */
 export async function uploadDocument(session: WorkerSession, id: string, file: PickedFile, onRenewed: Renewed): Promise<SaveResult> {
   try {
-    await withProof(session, (token) => upload(session.slug, token, id, file), onRenewed);
+    await withProof(session, (token) => apiUpload(path(session.slug, `onboarding/documents/${encodeURIComponent(id)}`), () => documentForm(file), token), onRenewed);
     return { kind: "saved" };
   } catch (error) {
     const fields = fieldsOf(error);

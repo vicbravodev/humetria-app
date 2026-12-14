@@ -1,4 +1,5 @@
-import { addMonths, dayName, mondayOf, monthGrid, monthTitle, pickDay, shortDate, type DateRange } from "../../lib/calendar";
+import { addDays, addMonths, dayName, dayOf, mondayOf, monthGrid, monthTitle, pickDay, shortDate, utcDayOf, type DateRange } from "../../lib/calendar";
+import { MEXICO, phoneDate, TOKYO } from "../support/phone-date";
 
 describe("monthGrid", () => {
   it("lays the month in weeks from Monday, with blanks before the first day", () => {
@@ -53,5 +54,25 @@ describe("mondayOf", () => {
     expect(mondayOf("2026-12-07")).toBe("2026-12-07");
     expect(mondayOf("2026-12-13")).toBe("2026-12-07");
     expect(mondayOf("2027-01-01")).toBe("2026-12-28");
+  });
+});
+
+describe("addDays", () => {
+  it("moves a day back or ahead, across months and years", () => {
+    expect(addDays("2026-11-02", -1)).toBe("2026-11-01");
+    expect(addDays("2026-11-01", -1)).toBe("2026-10-31");
+    expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("the day a date picker gave", () => {
+  it("reads SwiftUI's on the phone's own clock: midnight in Tokyo is already that day", () => {
+    expect(dayOf(phoneDate(TOKYO, Date.UTC(2026, 9, 26, 15)))).toBe("2026-10-27");
+  });
+
+  it("reads Material's at midnight UTC, the day it means, though a phone in México reads the evening before", () => {
+    expect(utcDayOf(phoneDate(MEXICO, Date.UTC(2026, 9, 26)))).toBe("2026-10-26");
+    expect(utcDayOf(phoneDate(MEXICO, Date.UTC(2027, 0, 1)))).toBe("2027-01-01");
   });
 });
