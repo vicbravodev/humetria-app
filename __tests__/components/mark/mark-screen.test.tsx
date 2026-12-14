@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { impactAsync, notificationAsync } from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
+import { Linking } from "react-native";
 
 import MarkScreen from "../../../components/mark/mark-screen";
 import { useMarkFlags } from "../../../hooks/use-mark-flags";
@@ -11,7 +12,7 @@ import { ApiError, apiFetch } from "../../../lib/api";
 import { refreshArrival } from "../../../lib/arrival";
 import { useFlash } from "../../../lib/flash";
 import { askLiveDay } from "../../../lib/live-day";
-import { locate, takeMark } from "../../../lib/mark-flow";
+import { locate, locationAllowed, takeMark } from "../../../lib/mark-flow";
 import type { MarkResult, PunchScreen } from "../../../lib/punch";
 import { cancelRemindersFor } from "../../../lib/reminders";
 
@@ -132,6 +133,7 @@ beforeEach(() => {
   useSession.setState({ session: { slug: "alba", name: "Ximena Chávez", token: "s-1" } });
   useFlash.setState({ message: null });
   serve(PUNCH, home([], ["start"]));
+  jest.mocked(locationAllowed).mockResolvedValue(true);
   jest.mocked(locate).mockResolvedValue({ kind: "found", position: POSITION });
   jest.mocked(takeMark).mockResolvedValue(taken);
 });
@@ -292,11 +294,43 @@ describe("Marcar", () => {
 
     expect(await screen.findByText("Entrada registrada")).toBeTruthy();
     expect(locate).not.toHaveBeenCalled();
+    expect(locationAllowed).not.toHaveBeenCalled();
+    expect(jest.mocked(takeMark).mock.calls[0]?.[0].needsPosition).toBe(false);
     await expectMarked(null, null);
   });
 
-  // Victor, 2026-12-10: the app offers no way around the company's rules. Whether a mark is taken without a position is the
-  // policy RH set in the admin, and the server applies it: the phone never asks, never offers «Marcar sin ubicación».
+  // Victor, 2026-12-10: no mark is taken without a position, in a store or in the field. The app never offers to mark without
+  // it: without the permission it sends the person to Ajustes, without a reading it asks to try again.
+  describe("without the permission to read the position", () => {
+    beforeEach(() => {
+      serve({ ...PUNCH, qrTypes: [] }, home([], ["start"]));
+      jest.mocked(locationAllowed).mockResolvedValueOnce(false);
+    });
+
+    it("asks for no face and sends nothing: it says why and opens Ajustes", async () => {
+      const settings = jest.spyOn(Linking, "openSettings").mockResolvedValue(undefined);
+      await renderMark("start");
+
+      expect(await screen.findByText("No se registró la marca")).toBeTruthy();
+      expect(screen.getByText(/Humetría no tiene permiso de usar su ubicación/)).toBeTruthy();
+      expect(takeMark).not.toHaveBeenCalled();
+      expect(locate).not.toHaveBeenCalled();
+      expect(screen.queryByText("Marcar sin ubicación")).toBeNull();
+      await fireEvent.press(screen.getByText("Abrir ajustes"));
+
+      expect(settings).toHaveBeenCalled();
+    });
+
+    it("marks on another try once the person allowed it", async () => {
+      await renderMark("start");
+
+      await fireEvent.press(await screen.findByText("Intentar otra vez"));
+
+      expect(await screen.findByText("Entrada registrada")).toBeTruthy();
+      await expectMarked(null, POSITION);
+    });
+  });
+
   describe("when the phone gives no position in time", () => {
     const refusedWithout: MarkResult = { ok: false, reason: "no_location", next: ["start"], agreement: null, center: null };
 
@@ -305,16 +339,14 @@ describe("Marcar", () => {
       jest.mocked(locate).mockResolvedValue({ kind: "lost" });
     });
 
-    it("offers no way to mark without it: the mark goes and the policy of the server decides", async () => {
-      jest.mocked(takeMark).mockResolvedValue({ ...taken, flag: "no_location", evidence: "medium" });
+    it("asks the mark to go only with a position: without one it is not sent", async () => {
+      jest.mocked(takeMark).mockResolvedValue(refusedWithout);
       await renderMark("start");
 
-      // Taken by the policy, flagged: the person reads it was marked without a position.
-      expect(await screen.findByText("Entrada registrada y señalada")).toBeTruthy();
-      expect(screen.getByText(/Marcó sin ubicación/)).toBeTruthy();
-      expect(screen.queryByText("No encontramos su ubicación")).toBeNull();
+      expect(await screen.findByText("No se registró la marca")).toBeTruthy();
+      expect(jest.mocked(takeMark).mock.calls[0]?.[0].needsPosition).toBe(true);
       expect(screen.queryByText("Marcar sin ubicación")).toBeNull();
-      await expectMarked(null, null);
+      expect(screen.queryByText("Abrir ajustes")).toBeNull();
     });
 
     it("says why when the policy asks for it, and searches again on another try, never offering to mark without it", async () => {

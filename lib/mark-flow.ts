@@ -15,21 +15,36 @@ export interface MarkAttempt {
   position: Position | null | Promise<Position | null>;
   /** The key signed (the face or the finger passed): the sheet ticks «Que es usted» and starts sending. */
   onSigned?: () => void;
+  /** Whether the mark asks for a position: all but remote work. Without one it is not sent (Victor, 2026-12-10). */
+  needsPosition?: boolean;
 }
 
+/** The answer of a mark that never left the phone: it asked for a position and none came. */
+const NO_LOCATION: MarkResult = { ok: false, reason: "no_location", next: [], agreement: null, center: null };
+
 /**
- * One mark: the person confirms, the phone signs a fresh challenge (`mark:`) and the server takes it or says why not. With no
- * position the mark goes as it is: whether that is taken is the company's policy, set in the admin, and only the server applies
- * it; the phone offers no way around it (Victor, 2026-12-10).
+ * One mark: the person confirms, the phone signs a fresh challenge (`mark:`) and the server takes it or says why not. No mark is
+ * taken without a position, in a store or in the field (Victor, 2026-12-10): one that asks for it and has none after the face
+ * is not sent, and the person reads why and tries again.
  */
-export async function takeMark({ slug, token, type, qr, position, onSigned }: MarkAttempt): Promise<MarkResult> {
+export async function takeMark({ slug, token, type, qr, position, onSigned, needsPosition = false }: MarkAttempt): Promise<MarkResult> {
   const sign = () =>
     signFresh("Confirme que es usted para marcar", () => markChallenge(slug, token), "mark:").then((signed) => {
       onSigned?.();
       return signed;
     });
   const [signed, at] = await Promise.all([sign(), position]);
+  if (needsPosition && at === null) return NO_LOCATION;
   return sendMark(slug, token, { type, ...signed, qr, position: at });
+}
+
+/** Whether Humetría may read the position, asking the first time: without it no mark goes, so the face is not asked for nothing. */
+export async function locationAllowed(): Promise<boolean> {
+  try {
+    return (await requestForegroundPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
 }
 
 /** Signs the version of the agreement the person read, with their stroke or without («No puedo trazar»): the phone signs the acta's hash (`sign:`). */

@@ -5,7 +5,7 @@ import { ApiError } from "../../lib/api";
 import { readDevice } from "../../lib/auth";
 import { HardwareKey } from "../../modules/hardware-key";
 import { signChallenge } from "../../lib/crypto";
-import { currentPosition, locate, signAgreement, takeMark } from "../../lib/mark-flow";
+import { currentPosition, locate, locationAllowed, signAgreement, takeMark } from "../../lib/mark-flow";
 import type { MarkResult } from "../../lib/punch";
 import { acceptAgreement, beginAgreement, markChallenge, sendMark } from "../../lib/punch";
 import type { Stroke } from "../../lib/stroke";
@@ -90,12 +90,26 @@ describe("takeMark", () => {
     expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", expect.objectContaining({ position }));
   });
 
-  // Victor, 2026-12-10: the phone offers no way around the policy; with no position the server decides what it takes.
-  it("sends the mark with no position when none came, signing once and asking nothing", async () => {
-    await expect(takeMark({ slug: "acme", token: "s-1", type: "start", qr: "q", position: Promise.resolve(null) })).resolves.toEqual(TAKEN);
+  // Victor, 2026-12-10: no mark is taken without a position, in a store or in the field.
+  it("sends nothing when the mark asks for a position and none came after the face: it answers no_location", async () => {
+    await expect(takeMark({ slug: "acme", token: "s-1", type: "start", qr: "q", position: Promise.resolve(null), needsPosition: true }))
+      .resolves.toEqual({ ok: false, reason: "no_location", next: [], agreement: null, center: null });
 
     expect(mockedAuthenticate).toHaveBeenCalledTimes(1);
-    expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", { type: "start", challenge: "chal", signature: "sig", qr: "q", position: null });
+    expect(mockedSend).not.toHaveBeenCalled();
+  });
+
+  it("sends a mark that asks for no position (remote work) without one", async () => {
+    await expect(takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: null, needsPosition: false })).resolves.toEqual(TAKEN);
+
+    expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", { type: "start", challenge: "chal", signature: "sig", qr: null, position: null });
+  });
+
+  it("sends a mark that asks for a position once it came", async () => {
+    const position = { latitude: 19.4, longitude: -99.1, accuracy: 12 };
+
+    await expect(takeMark({ slug: "acme", token: "s-1", type: "start", qr: null, position: Promise.resolve(position), needsPosition: true })).resolves.toEqual(TAKEN);
+    expect(mockedSend).toHaveBeenCalledWith("acme", "s-1", expect.objectContaining({ position }));
   });
 
   it("marks nothing when the person does not confirm", async () => {
@@ -132,6 +146,22 @@ describe("signAgreement", () => {
 
     await expect(signAgreement("acme", "s-1", 4, null)).resolves.toEqual({ kind: "outdated", agreement: { version: 5, body: "Nuevo." } });
     expect(mockedAuthenticate).not.toHaveBeenCalled();
+  });
+});
+
+describe("locationAllowed", () => {
+  it("asks for the permission and says whether it was given", async () => {
+    mockedPermission.mockResolvedValueOnce({ granted: true, status: PermissionStatus.GRANTED, canAskAgain: true, expires: "never" });
+    await expect(locationAllowed()).resolves.toBe(true);
+
+    mockedPermission.mockResolvedValueOnce({ granted: false, status: PermissionStatus.DENIED, canAskAgain: false, expires: "never" });
+    await expect(locationAllowed()).resolves.toBe(false);
+  });
+
+  it("says no when the phone cannot answer", async () => {
+    mockedPermission.mockRejectedValueOnce(new Error("no services"));
+
+    await expect(locationAllowed()).resolves.toBe(false);
   });
 });
 

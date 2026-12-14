@@ -20,6 +20,10 @@ const REFUSALS: Record<string, string> = {
   agreement_not_accepted: "Para marcar, primero firme el acuerdo de registro electrónico.",
 };
 
+/** Humetría may not read the position: nothing is marked without it, and the way back is in Ajustes. */
+export const LOCATION_DENIED =
+  "Humetría no tiene permiso de usar su ubicación, y sin ella no se puede marcar. Abra Ajustes, permita la ubicación y vuelva a intentarlo.";
+
 const NAMES: Record<PunchMark["type"], string> = {
   start: "entrada",
   break_start: "salida a comer",

@@ -107,8 +107,8 @@ export function VerifyingStep({ markName, withCode, location, signed, zones }: V
   );
 }
 
-/** The server said no: why, in its words (with the distance the phone read), another try where it can help, and back. */
-export function RefusedStep({ message, onRetry, onBack }: { message: string; onRetry?: () => void; onBack: () => void }) {
+/** The server said no: why, in its words (with the distance the phone read), Ajustes when the way out is there, another try where it can help, and back. */
+export function RefusedStep({ message, onRetry, onSettings, onBack }: { message: string; onRetry?: () => void; onSettings?: () => void; onBack: () => void }) {
   const theme = useTheme();
   return (
     <Sheet>
@@ -116,8 +116,9 @@ export function RefusedStep({ message, onRetry, onBack }: { message: string; onR
         <Text accessibilityRole="header" style={[styles.title, { color: theme.ink }]}>No se registró la marca</Text>
         <Text style={[styles.body, { color: theme.ink }]}>{message}</Text>
       </Shake>
-      {onRetry === undefined ? null : <Button title="Intentar otra vez" onPress={onRetry} />}
-      <Button title="Volver" kind={onRetry === undefined ? "prominent" : "plain"} onPress={onBack} />
+      {onSettings === undefined ? null : <Button title="Abrir ajustes" icon={ICONS.settings} onPress={onSettings} />}
+      {onRetry === undefined ? null : <Button title="Intentar otra vez" kind={onSettings === undefined ? "prominent" : "plain"} onPress={onRetry} />}
+      <Button title="Volver" kind={onRetry === undefined && onSettings === undefined ? "prominent" : "plain"} onPress={onBack} />
     </Sheet>
   );
 }
