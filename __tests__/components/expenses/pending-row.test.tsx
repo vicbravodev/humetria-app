@@ -46,6 +46,23 @@ describe("PendingRow", () => {
     expect(screen.getByText("Pasa de su política: fuimos cinco personas.")).toBeTruthy();
   });
 
+  it("under the amount, what accounting decided; struck through, what was asked when less was accepted", async () => {
+    await render(<PendingRow category="Alimentos" line="12 dic · Factura XML" amount="1500.00" asked="1600.00" verdict={{ text: "Aceptado en parte", tone: "warn" }} receipt="xml" />);
+
+    expect(screen.getByText("$1,500.00")).toBeTruthy();
+    const struck = screen.getByText("$1,600.00");
+    expect(struck).toHaveStyle({ textDecorationLine: "line-through" });
+    expect(screen.getByLabelText("Pidió $1,600.00")).toBeTruthy();
+    expect(screen.getByText("Aceptado en parte")).toBeTruthy();
+  });
+
+  it("draws no struck amount and no verdict when it is given none", async () => {
+    await render(<PendingRow category="Alimentos" line="12 dic" amount="1500.00" receipt="xml" />);
+
+    expect(screen.queryByText("Aceptado")).toBeNull();
+    expect(screen.getAllByText(/\$/)).toHaveLength(1);
+  });
+
   it("says where one on the phone stands: waiting for signal, or going up", async () => {
     await render(<PendingRow category="Estacionamiento" line="Hoy · Foto del ticket" amount="120.00" receipt="photo" phase={{ kind: "queued" }} />);
     expect(screen.getByText(QUEUE_WORDS.queued)).toBeTruthy();

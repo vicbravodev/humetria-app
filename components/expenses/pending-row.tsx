@@ -32,6 +32,10 @@ interface PendingRowProps {
   /** «Cambiar comprobante»: another receipt for one sent that has it. */
   onReplace?: (() => void) | null;
   first?: boolean;
+  /** What was asked, struck through under the amount, when accounting accepted less (`amount` is then what it accepted). */
+  asked?: string | null;
+  /** What accounting decided, under the amount: green accepted, amber accepted in part, red rejected. */
+  verdict?: { text: string; tone: "ok" | "warn" | "danger" } | null;
 }
 
 /** «Corregir · Cambiar comprobante · Quitar» under an expense, each read with its category. */
@@ -83,7 +87,7 @@ function ReceiptMark({ receipt }: { receipt: DraftReceipt | null }) {
  * One expense (GV2Lista, GV2Detalle): what proves it, its category, its day and its amount. On the phone it says whether it
  * waits for signal or goes up; one the server did not take says why. «Corregir» and «Quitar» go under it when they are offered.
  */
-export function PendingRow({ category, line, amount, receipt, phase = { kind: "saved" }, note = null, onAdd = null, onCorrect = null, onRemove = null, onReplace = null, first = true }: PendingRowProps) {
+export function PendingRow({ category, line, amount, receipt, phase = { kind: "saved" }, note = null, onAdd = null, onCorrect = null, onRemove = null, onReplace = null, first = true, asked = null, verdict = null }: PendingRowProps) {
   const theme = useTheme();
   const status = phase.kind === "queued" ? QUEUE_WORDS.queued : phase.kind === "uploading" ? QUEUE_WORDS.uploading : null;
   const addable = phase.kind === "saved" && receipt === null && onAdd !== null;
@@ -108,7 +112,11 @@ export function PendingRow({ category, line, amount, receipt, phase = { kind: "s
         ) : null}
         {settled && (onCorrect !== null || onRemove !== null || onReplace !== null) ? <RowActions category={category} onCorrect={onCorrect} onReplace={onReplace} onRemove={onRemove} /> : null}
       </View>
-      <Text style={[styles.amount, { color: theme.ink }]}>{money(amount)}</Text>
+      <View style={[styles.end, asked === null && verdict === null ? null : styles.top]}>
+        <Text style={[styles.amount, { color: theme.ink }]}>{money(amount)}</Text>
+        {asked === null ? null : <Text accessibilityLabel={`Pidió ${money(asked)}`} style={[styles.asked, { color: theme.ink2 }]}>{money(asked)}</Text>}
+        {verdict === null ? null : <Text style={[styles.verdict, { color: verdict.tone === "ok" ? theme.ok : verdict.tone === "warn" ? theme.warn : theme.danger }]}>{verdict.text}</Text>}
+      </View>
     </View>
   );
 }
@@ -132,5 +140,9 @@ const styles = StyleSheet.create({
   line: { fontSize: 14, lineHeight: 19 },
   strong: { fontWeight: "600" },
   actions: { flexDirection: "row", gap: 20, paddingTop: 2 },
+  end: { alignItems: "flex-end" },
+  top: { alignSelf: "flex-start", paddingTop: 2 },
+  asked: { fontSize: 13, lineHeight: 18, textDecorationLine: "line-through", fontVariant: ["tabular-nums"] },
+  verdict: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18 },
   amount: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22, fontVariant: ["tabular-nums"] },
 });
