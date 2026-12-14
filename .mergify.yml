@@ -1,0 +1,31 @@
+# Mergify merge queue (https://docs.mergify.com/merge-queue/rules).
+#
+# Nothing is queued on its own: a pull request enters the queue only when vicbravodev comments
+# "@mergifyio queue" on it (or ticks the queue checkbox Mergify posts, which obeys the same restriction).
+# Mergify then merges main into the branch, waits for the check `ci` on that commit and merges the pull
+# request with a merge commit, the same kind of merge main already has.
+#
+# The checks run on the pull request itself, with no draft pull requests, only while max_parallel_checks is 1
+# and merge_conditions are identical to queue_conditions: keep both in sync.
+#
+# `ci` is the job of .github/workflows/ci.yml (tests, types and lint).
+merge_queue:
+  max_parallel_checks: 1
+
+queue_rules:
+  - name: default
+    merge_method: merge
+    update_method: merge
+    queue_conditions:
+      - base = main
+      - -draft
+      - check-success = ci
+    merge_conditions:
+      - base = main
+      - -draft
+      - check-success = ci
+
+commands_restrictions:
+  queue:
+    conditions:
+      - sender = vicbravodev
