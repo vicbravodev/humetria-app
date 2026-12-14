@@ -89,10 +89,29 @@ describe("Un reembolso enviado", () => {
       await renderDetail();
 
       expect(await screen.findByText("$2,500.00")).toBeTruthy();
-      expect(screen.queryByText("$3,000.00")).toBeNull();
+      expect(screen.getByLabelText("Pidió $3,000.00")).toBeTruthy();
       expect(screen.getByText("Se aceptaron $2,500.00 de $3,000.00. La diferencia la cubre usted.\nPasa de su política: No había otro hotel cerca")).toBeTruthy();
       expect(screen.getByText("$300.00")).toBeTruthy();
       expect(screen.getByText("Se aceptaron $300.00 de $350.00. La diferencia la cubre usted.")).toBeTruthy();
+    });
+
+    it("marks each one «Aceptado en parte» and says on top what will be paid, and what was asked", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue(PARTIAL);
+      await renderDetail();
+
+      expect(await screen.findByText("Le pagarán")).toBeTruthy();
+      expect(screen.getByText("$2,800.00")).toBeTruthy();
+      expect(screen.queryByText("$3,350.00")).toBeNull();
+      expect(screen.getByText("Pidió $3,350.00 · 2 gastos del 28 y 29 oct · enviado el 2 nov")).toBeTruthy();
+      expect(screen.getAllByText("Aceptado en parte")).toHaveLength(2);
+    });
+
+    it("says it was paid, once it was", async () => {
+      jest.mocked(fetchExpenseRequest).mockResolvedValue({ ...PARTIAL, request: { ...PARTIAL.request, status: "settled", statusLabel: "Pagado" } });
+      await renderDetail();
+
+      expect(await screen.findByText("Le pagaron")).toBeTruthy();
+      expect(screen.getByText("$2,800.00")).toBeTruthy();
     });
 
     it("says nothing more when all of it was accepted", async () => {
@@ -101,6 +120,9 @@ describe("Un reembolso enviado", () => {
 
       expect(await screen.findByText("$3,000.00")).toBeTruthy();
       expect(screen.queryByText(/Se aceptaron/)).toBeNull();
+      expect(screen.getAllByText("Aceptado")).toHaveLength(2);
+      expect(screen.getByText("Le pagarán")).toBeTruthy();
+      expect(screen.queryByText(/^Pidió/)).toBeNull();
     });
 
     it("shows what was asked while it is in review", async () => {
@@ -108,6 +130,9 @@ describe("Un reembolso enviado", () => {
 
       expect(await screen.findByText("$3,000.00")).toBeTruthy();
       expect(screen.queryByText(/Se aceptaron/)).toBeNull();
+      expect(screen.queryByText("Le pagarán")).toBeNull();
+      expect(screen.getByText("$3,350.00")).toBeTruthy();
+      expect(screen.queryByText("Aceptado")).toBeNull();
     });
   });
 

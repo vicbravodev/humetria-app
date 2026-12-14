@@ -19,7 +19,8 @@ import { Screen } from "../../lib/components/Screen";
 import { errorMessage } from "../../lib/error-messages";
 import { removeLine } from "../../lib/expense-advances";
 import { reimbursementSteps } from "../../lib/expense-steps";
-import { acceptedNote, holderLine, lineReceipt, money, receiptsWords, rowLine, sentSummary } from "../../lib/expense-words";
+import { acceptedNote, holderLine, lineVerdict, toPay, lineReceipt, money, receiptsWords, rowLine, sentSummary } from "../../lib/expense-words";
+import { toCents } from "../../lib/expense-form";
 import { cancelExpense, lineActions, type ExpenseDetail, type ExpenseLine } from "../../lib/expenses";
 import { fonts, radius, spacing, useTheme } from "../../lib/tokens";
 import type { WorkerSession } from "../../types/worker";
@@ -58,6 +59,8 @@ function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSe
   const { request, lines } = detail;
   const holder = holderLine(request);
   const days = lines.flatMap((line) => (line.spentOn === null ? [] : [line.spentOn]));
+  const summary = sentSummary({ days, count: lines.length, askedOn: request.askedOn }, detail.today);
+  const paid = toPay(request.amount, lines);
 
   async function cancel() {
     setAsking(false);
@@ -99,8 +102,9 @@ function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSe
         router.back();
       }}>
         <View style={[styles.card, { backgroundColor: Platform.OS === "android" ? theme.container : theme.card, borderRadius: radius.card }]}>
-          <Text style={[styles.amount, { color: theme.ink }]}>{money(request.amount)}</Text>
-          <Text style={[styles.summary, { color: theme.ink2 }]}>{sentSummary({ days, count: lines.length, askedOn: request.askedOn }, detail.today)}</Text>
+          {paid === null ? null : <Text style={[styles.paidLabel, { color: theme.ink2 }]}>{request.status === "settled" ? "Le pagaron" : "Le pagarán"}</Text>}
+          <Text style={[styles.amount, { color: theme.ink }]}>{money(paid ?? request.amount)}</Text>
+          <Text style={[styles.summary, { color: theme.ink2 }]}>{paid === null || toCents(paid) === toCents(request.amount) ? summary : `Pidió ${money(request.amount)} · ${summary}`}</Text>
           <StepsCard steps={reimbursementSteps(request, lines)} />
           {holder === null ? null : <Text style={[styles.holder, { color: theme.ink2 }]}>{holder}</Text>}
         </View>
@@ -119,6 +123,8 @@ function ReimbursementDetail({ session, detail, onChanged }: { session: WorkerSe
                   category={line.category}
                   line={line.spentOn === null ? receiptsWords(line.receipts) : rowLine(line.spentOn, receipt, detail.today, "list")}
                   amount={lineAmount(line)}
+                  asked={lineAmount(line) === line.amount ? null : line.amount}
+                  verdict={lineVerdict(line)}
                   receipt={receipt}
                   note={lineNote(line)}
                   onAdd={actions.replace && receipt === null ? attach : null}
@@ -185,6 +191,7 @@ export default function DetailScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1 },
   card: { padding: spacing.md, gap: 10 },
+  paidLabel: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 18 },
   amount: { fontFamily: fonts.bold, fontSize: 40, lineHeight: 46, fontVariant: ["tabular-nums"] },
   summary: { fontSize: 15, lineHeight: 20, marginTop: -6 },
   holder: { fontSize: 14, lineHeight: 19 },
